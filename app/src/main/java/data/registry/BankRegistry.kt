@@ -6,6 +6,7 @@ import com.gebetabirr.ethiopia.domain.model.BankInfo
 
 object BankRegistry {
 
+    const val TELEBIRR_CODE = "TELEBIRR"
     private const val TELEBIRR_SMS_SHORT_CODE = "127"
 
     val allBanks: List<BankInfo> = listOf(
@@ -84,7 +85,7 @@ object BankRegistry {
         BankInfo("GOH", "Goh Betoch Bank", BankCategory.BANK,
             R.drawable.ic_logo_goh, "#D9531E",
             listOf("GohBank", "Goh")),
-        BankInfo("TELEBIRR", "telebirr", BankCategory.WALLET,
+        BankInfo(TELEBIRR_CODE, "telebirr", BankCategory.WALLET,
             R.drawable.ic_logo_telebirr, "#00AEEF",
             listOf("telebirr", TELEBIRR_SMS_SHORT_CODE, "994")),
         BankInfo("MPESA", "M-PESA", BankCategory.WALLET,
