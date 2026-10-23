@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="gebeta_terracotta">#9E5838</color>
+    <color name="gebeta_cream">#F5F4EE</color>
     <color name="emerald_dark">#1B5E20</color>
     <color name="emerald_deep">#0D3B0F</color>
     <color name="gold_warm">#FFD54F</color>

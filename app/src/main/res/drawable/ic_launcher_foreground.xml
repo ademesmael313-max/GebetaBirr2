@@ -1,69 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="VectorPath"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-
-    <!-- Shield shape -->
+    android:viewportWidth="1080"
+    android:viewportHeight="1080">
     <path
-        android:pathData="M54,22C54,22 32,22 32,22C29,22 27,24 27,27L27,55C27,65 38,76 54,84C70,76 81,65 81,55L81,27C81,24 79,22 76,22Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:startX="27"
-                android:startY="22"
-                android:endX="81"
-                android:endY="84"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#FFFFD54F" />
-                <item android:offset="1.0" android:color="#FFD4AF37" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Shield inner darker area -->
+        android:fillColor="#9E5838"
+        android:fillType="evenOdd"
+        android:pathData="M550,300c34,0 67,7 98,20c12,5 25,12 35,20c33,28 30,77 -5,101c-16,11 -35,15 -54,9c-11,-3 -21,-9 -31,-14c-11,-4 -22,-8 -34,-9c-84,-7 -143,82 -107,157c24,51 86,73 136,47c18,-8 32,-23 41,-41c2,-5 5,-11 5,-17c-1,-16 -27,-2 -34,1c-11,3 -21,6 -32,6c-29,1 -60,-14 -59,-47c0,-6 1,-13 4,-19c12,-25 40,-30 65,-29c14,1 28,3 40,10c13,7 24,23 39,26c12,2 25,-5 38,-7c21,-3 42,4 57,19c32,32 21,76 4,111c-35,73 -107,124 -187,133c-31,4 -62,1 -92,-7c-68,-20 -125,-71 -152,-135c-38,-90 -17,-198 52,-266c20,-19 43,-36 69,-47c32,-15 68,-22 104,-22zM439,355c-3,0 -6,3 -8,4c-12,7 -22,15 -32,24c-39,36 -62,86 -67,139c-11,123 86,232 211,232c75,-1 147,-43 184,-109c15,-25 32,-63 11,-89c-12,-16 -34,-20 -52,-16c-8,1 -16,4 -21,10c-8,9 -6,23 -8,33c-3,13 -7,24 -15,34c-44,62 -136,67 -188,13c-15,-15 -24,-33 -33,-52c-18,-41 -29,-88 -21,-133c4,-22 10,-42 22,-60c4,-8 10,-15 15,-23c1,-1 5,-7 2,-7zM558,326c-54,0 -101,37 -122,86c-8,18 -12,37 -13,56c-1,3 -2,18 1,18c3,1 5,-6 6,-7c4,-9 8,-17 14,-25c15,-19 35,-35 58,-44c29,-11 61,-11 91,-2c21,7 39,26 63,17c26,-10 34,-46 12,-65c-7,-5 -16,-9 -24,-13c-27,-13 -56,-21 -86,-21zM572,510c-11,0 -24,1 -32,9c-9,10 -6,26 5,32c6,3 14,4 21,4c16,0 32,-6 47,-12c4,-2 13,-3 14,-8c1,-4 -7,-10 -10,-12c-13,-9 -30,-13 -45,-13z" />
     <path
-        android:pathData="M54,26C54,26 35,26 35,26C33,26 31,28 31,30L31,54C31,62 40,72 54,79C68,72 77,62 77,54L77,30C77,28 75,26 72,26Z"
-        android:fillColor="#1B5E20" />
-
-    <!-- Wallet body -->
+        android:fillColor="#9E5838"
+        android:pathData="M383.1,573.5a22.5,22.5 0 1,1 0,45.1a22.5,22.5 0 1,1 0,-45.1z" />
     <path
-        android:pathData="M40,42L68,42C70,42 71,43 71,45L71,61C71,63 70,64 68,64L40,64C38,64 37,63 37,61L37,45C37,43 38,42 40,42Z"
-        android:fillColor="#FFD54F" />
-
-    <!-- Wallet flap -->
+        android:fillColor="#9E5838"
+        android:pathData="M417.7,633.4a22.5,22.5 0 1,1 0,45.1a22.5,22.5 0 1,1 0,-45.1z" />
     <path
-        android:pathData="M37,45L71,45L71,50L37,50Z"
-        android:fillColor="#C88A2B" />
-
-    <!-- Wallet clasp circle -->
+        android:fillColor="#9E5838"
+        android:pathData="M473.8,674a22.5,22.5 0 1,1 0,45.1a22.5,22.5 0 1,1 0,-45.1z" />
     <path
-        android:pathData="M65,55A3,3 0,1 1,65,55.01Z"
-        android:fillColor="#1B5E20" />
-
-    <!-- Rising bars -->
+        android:fillColor="#9E5838"
+        android:pathData="M542.2,688.4a22.5,22.5 0 1,1 0,45.1a22.5,22.5 0 1,1 0,-45.1z" />
     <path
-        android:pathData="M42,60L42,56"
-        android:strokeWidth="3"
-        android:strokeColor="#1B5E20"
-        android:strokeLineCap="round" />
+        android:fillColor="#9E5838"
+        android:pathData="M610.2,674a22.5,22.5 0 1,1 0,45.1a22.5,22.5 0 1,1 0,-45.1z" />
     <path
-        android:pathData="M48,60L48,53"
-        android:strokeWidth="3"
-        android:strokeColor="#1B5E20"
-        android:strokeLineCap="round" />
+        android:fillColor="#9E5838"
+        android:pathData="M666.2,633.4a22.5,22.5 0 1,1 0,45.1a22.5,22.5 0 1,1 0,-45.1z" />
     <path
-        android:pathData="M54,60L54,49"
-        android:strokeWidth="3"
-        android:strokeColor="#1B5E20"
-        android:strokeLineCap="round" />
-
-    <!-- Birr text ብር -->
-    <path
-        android:pathData="M48,36L48,33C48,32 49,31 50,31L52,31C53,31 54,31.5 54,32.5C54,33.5 53,34 52,34L50,34L50,36Z"
-        android:fillColor="#FFD54F" />
-    <path
-        android:pathData="M56,36L56,31L58,31C59.5,31 60,32 60,33C60,34 59.5,34.5 58.5,34.5L58,34.5L60,36L58,36L56.5,34.5L56.5,36Z"
-        android:fillColor="#FFD54F" />
+        android:fillColor="#9E5838"
+        android:pathData="M701.2,573.5a22.5,22.5 0 1,1 0,45.1a22.5,22.5 0 1,1 0,-45.1z" />
 </vector>
