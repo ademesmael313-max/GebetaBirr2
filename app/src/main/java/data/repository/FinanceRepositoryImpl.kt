@@ -48,30 +48,47 @@ class FinanceRepositoryImpl @Inject constructor(
         transactionDao.getTransactionsByAccount(bankCode, accountMask).map { list -> list.map { it.toDomain() } }
 
     override suspend fun processParsedSms(parsed: ParsedSms) {
+        val existing = accountDao.findAccount(parsed.bankCode, parsed.accountMask)
+
+        // The balance shown for an account must come from the MOST RECENT SMS that
+        // carries a balance. Scanning the inbox walks over older messages too, so a
+        // stale message must never overwrite a fresher balance.
         if (parsed.balance != null) {
-            val existing = accountDao.findAccount(parsed.bankCode, parsed.accountMask)
-            val entity = BankAccountEntity(
-                id = existing?.id ?: 0L,
-                bankCode = parsed.bankCode,
-                accountMask = parsed.accountMask,
-                balance = parsed.balance,
-                lastUpdated = parsed.timestamp
-            )
-            accountDao.upsert(entity)
+            val isNewer = existing == null || parsed.timestamp >= existing.lastUpdated
+            if (isNewer) {
+                val entity = BankAccountEntity(
+                    id = existing?.id ?: 0L,
+                    bankCode = parsed.bankCode,
+                    accountMask = parsed.accountMask,
+                    balance = parsed.balance,
+                    lastUpdated = parsed.timestamp
+                )
+                accountDao.upsert(entity)
+            }
         }
 
         if (parsed.transactionType != null && parsed.transactionAmount != null) {
-            val txEntity = TransactionEntity(
+            // Re-scanning the inbox must not duplicate the same SMS as a new transaction.
+            val alreadyStored = transactionDao.countMatching(
                 bankCode = parsed.bankCode,
                 accountMask = parsed.accountMask,
                 type = parsed.transactionType.name,
                 amount = parsed.transactionAmount,
-                description = parsed.description,
-                timestamp = parsed.timestamp,
-                smsBody = parsed.description,
-                runningBalance = parsed.balance
-            )
-            transactionDao.insert(txEntity)
+                timestamp = parsed.timestamp
+            ) > 0
+            if (!alreadyStored) {
+                val txEntity = TransactionEntity(
+                    bankCode = parsed.bankCode,
+                    accountMask = parsed.accountMask,
+                    type = parsed.transactionType.name,
+                    amount = parsed.transactionAmount,
+                    description = parsed.description,
+                    timestamp = parsed.timestamp,
+                    smsBody = parsed.description,
+                    runningBalance = parsed.balance
+                )
+                transactionDao.insert(txEntity)
+            }
         }
     }
 
