@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +27,7 @@ class UserPreferences @Inject constructor(
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         val PIN_CODE = stringPreferencesKey("pin_code")
+        val DEMO_DATA_LOADED = booleanPreferencesKey("demo_data_loaded")
     }
 
     val isOnboardingComplete: Flow<Boolean> = context.dataStore.data.map {
@@ -52,6 +54,14 @@ class UserPreferences @Inject constructor(
         it[Keys.PIN_CODE] ?: ""
     }
 
+    /** True while the database holds the built-in demo data instead of the user's real SMS data. */
+    val demoDataLoaded: Flow<Boolean> = context.dataStore.data.map {
+        it[Keys.DEMO_DATA_LOADED] ?: false
+    }
+
+    suspend fun isDemoDataLoaded(): Boolean =
+        context.dataStore.data.map { it[Keys.DEMO_DATA_LOADED] ?: false }.first()
+
     suspend fun setOnboardingComplete(complete: Boolean) {
         context.dataStore.edit { it[Keys.ONBOARDING_COMPLETE] = complete }
     }
@@ -74,5 +84,9 @@ class UserPreferences @Inject constructor(
 
     suspend fun setPinCode(pin: String) {
         context.dataStore.edit { it[Keys.PIN_CODE] = pin }
+    }
+
+    suspend fun setDemoDataLoaded(loaded: Boolean) {
+        context.dataStore.edit { it[Keys.DEMO_DATA_LOADED] = loaded }
     }
 }

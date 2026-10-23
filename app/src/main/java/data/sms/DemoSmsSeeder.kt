@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.data.sms
 
+import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -9,9 +10,19 @@ import javax.inject.Singleton
 
 @Singleton
 class DemoSmsSeeder @Inject constructor(
-    private val repository: FinanceRepository
+    private val repository: FinanceRepository,
+    private val prefs: UserPreferences
 ) {
-    suspend fun seedDemoData() {
+    /**
+     * Loads the built-in sample data. Returns false (and leaves the database untouched) when
+     * real SMS data is already present, so demo rows can never inflate a real balance.
+     */
+    suspend fun seedDemoData(): Boolean {
+        val demoLoaded = prefs.isDemoDataLoaded()
+        if (!demoLoaded && repository.getAccountCount() > 0) return false
+        // Re-seeding replaces the previous demo data instead of stacking duplicates on top.
+        if (demoLoaded) repository.deleteAllData()
+
         val now = System.currentTimeMillis()
         val hour = 3_600_000L
         val day = 86_400_000L
@@ -128,5 +139,28 @@ class DemoSmsSeeder @Inject constructor(
         for (tx in transactions) {
             repository.insertTransaction(tx)
         }
+
+        prefs.setDemoDataLoaded(true)
+        return true
+    }
+
+    companion object {
+        /** Every account the sample data above creates — used to recognise a demo-only database. */
+        private val DEMO_ACCOUNT_KEYS: Set<Pair<String, String>> = setOf(
+            "CBE" to "****4521", "CBE" to "****8832", "BOA" to "****7712",
+            "AWASH" to "****3390", "DASHEN" to "****6654", "COOP" to "****2201",
+            "ZEMEN" to "****9987", "HIBRET" to "****1145", "NIB" to "****5567",
+            "WEGAGEN" to "****3344", "ABAY" to "****7788", "AMHARA" to "****4455",
+            "BUNNA" to "****6611", "TELEBIRR" to "****0912", "MPESA" to "****7743",
+            "CBEBIRR" to "****3356", "AMOLE" to "****5590", "KACHA" to "****8821",
+            "HELLOCASH" to "****1178"
+        )
+
+        /**
+         * True when the database holds nothing but the built-in samples — the state left behind
+         * by versions that seeded demo rows without recording it.
+         */
+        fun isDemoOnly(accounts: List<BankAccount>): Boolean =
+            accounts.isNotEmpty() && accounts.all { (it.bankCode to it.accountMask) in DEMO_ACCOUNT_KEYS }
     }
 }

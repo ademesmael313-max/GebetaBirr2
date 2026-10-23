@@ -48,22 +48,36 @@ class FinanceRepositoryImpl @Inject constructor(
         transactionDao.getTransactionsByAccount(bankCode, accountMask).map { list -> list.map { it.toDomain() } }
 
     override suspend fun processParsedSms(parsed: ParsedSms) {
-        val existing = accountDao.findAccount(parsed.bankCode, parsed.accountMask)
+        val requestedMask = normalizeMask(parsed.accountMask)
+        val account = resolveAccount(parsed.bankCode, requestedMask)
+        val effectiveMask = when {
+            account == null -> requestedMask
+            requestedMask == UNKNOWN_MASK -> account.accountMask
+            account.accountMask == UNKNOWN_MASK -> requestedMask
+            else -> account.accountMask
+        }
+
+        // A placeholder row that has just been matched to a real account number is renamed
+        // in place so the two never live side by side.
+        if (account != null && account.accountMask != effectiveMask) {
+            accountDao.updateMask(account.id, effectiveMask)
+        }
 
         // The balance shown for an account must come from the MOST RECENT SMS that
         // carries a balance. Scanning the inbox walks over older messages too, so a
         // stale message must never overwrite a fresher balance.
         if (parsed.balance != null) {
-            val isNewer = existing == null || parsed.timestamp >= existing.lastUpdated
+            val isNewer = account == null || parsed.timestamp >= account.lastUpdated
             if (isNewer) {
-                val entity = BankAccountEntity(
-                    id = existing?.id ?: 0L,
-                    bankCode = parsed.bankCode,
-                    accountMask = parsed.accountMask,
-                    balance = parsed.balance,
-                    lastUpdated = parsed.timestamp
+                accountDao.upsert(
+                    BankAccountEntity(
+                        id = account?.id ?: 0L,
+                        bankCode = parsed.bankCode,
+                        accountMask = effectiveMask,
+                        balance = parsed.balance,
+                        lastUpdated = parsed.timestamp
+                    )
                 )
-                accountDao.upsert(entity)
             }
         }
 
@@ -71,7 +85,7 @@ class FinanceRepositoryImpl @Inject constructor(
             // Re-scanning the inbox must not duplicate the same SMS as a new transaction.
             val alreadyStored = transactionDao.countMatching(
                 bankCode = parsed.bankCode,
-                accountMask = parsed.accountMask,
+                accountMask = effectiveMask,
                 type = parsed.transactionType.name,
                 amount = parsed.transactionAmount,
                 timestamp = parsed.timestamp
@@ -79,7 +93,7 @@ class FinanceRepositoryImpl @Inject constructor(
             if (!alreadyStored) {
                 val txEntity = TransactionEntity(
                     bankCode = parsed.bankCode,
-                    accountMask = parsed.accountMask,
+                    accountMask = effectiveMask,
                     type = parsed.transactionType.name,
                     amount = parsed.transactionAmount,
                     description = parsed.description,
@@ -91,6 +105,77 @@ class FinanceRepositoryImpl @Inject constructor(
             }
         }
     }
+
+    /**
+     * Maps the account number found in an SMS onto an account row.
+     *
+     * Many Ethiopian bank/wallet SMS do not contain an account number at all ("your telebirr
+     * wallet was debited..."). Every such message used to be attributed to a synthetic
+     * `****0000` account, and a "known" mask could not be linked to it either. That produced a
+     * growing pile of phantom accounts per bank and inflated the totals.
+     */
+    private suspend fun resolveAccount(bankCode: String, mask: String): BankAccountEntity? {
+        accountDao.findAccount(bankCode, mask)?.let { return it }
+
+        val siblings = accountDao.getAccountsByBankOnce(bankCode)
+        if (siblings.isEmpty()) return null
+
+        if (mask == UNKNOWN_MASK) {
+            // Unknown account number: attach it to what we already know for this bank instead of
+            // inventing an extra `****0000` account every time.
+            return siblings.singleOrNull() ?: siblings.maxByOrNull { it.lastUpdated }
+        }
+
+        // A real account number showed up: adopt the placeholder row when it is all we know.
+        val knownReal = siblings.filter { it.accountMask != UNKNOWN_MASK }
+        if (knownReal.isEmpty()) return siblings.firstOrNull()
+
+        return null
+    }
+
+    override suspend fun repairAccounts() {
+        val accounts = accountDao.getAllAccountsOnce()
+        if (accounts.size < 2) return
+
+        // 1. Rows that identify the same account collapse into the most recently updated one.
+        for (rows in accounts.groupBy { it.bankCode to normalizeMask(it.accountMask) }.values) {
+            if (rows.size < 2) continue
+            val canonical = rows.maxByOrNull { it.lastUpdated } ?: continue
+            for (row in rows) {
+                if (row.id == canonical.id) continue
+                transactionDao.rewriteAccountMask(row.bankCode, row.accountMask, canonical.accountMask)
+                accountDao.deleteById(row.id)
+            }
+        }
+
+        // 2. A `****0000` row is a stand-in for an account we could not identify — fold it into
+        //    the bank's most recently updated real account so it cannot inflate the total.
+        for (rows in accountDao.getAllAccountsOnce().groupBy { it.bankCode }.values) {
+            val placeholders = rows.filter { it.accountMask == UNKNOWN_MASK }
+            val real = rows.filter { it.accountMask != UNKNOWN_MASK }
+            if (placeholders.isEmpty() || real.isEmpty()) continue
+
+            val target = real.maxByOrNull { it.lastUpdated } ?: continue
+            val newest = placeholders.maxByOrNull { it.lastUpdated }
+            if (newest != null && newest.lastUpdated > target.lastUpdated) {
+                accountDao.upsert(target.copy(balance = newest.balance, lastUpdated = newest.lastUpdated))
+            }
+            for (placeholder in placeholders) {
+                transactionDao.rewriteAccountMask(
+                    placeholder.bankCode,
+                    placeholder.accountMask,
+                    target.accountMask
+                )
+                accountDao.deleteById(placeholder.id)
+            }
+        }
+    }
+
+    private fun normalizeMask(mask: String): String {
+        val digits = mask.filter { it.isDigit() }
+        return if (digits.length >= 4) "****${digits.takeLast(4)}" else UNKNOWN_MASK
+    }
+
 
     override suspend fun upsertAccount(account: BankAccount) {
         val existing = accountDao.findAccount(account.bankCode, account.accountMask)
@@ -127,6 +212,9 @@ class FinanceRepositoryImpl @Inject constructor(
 
     override suspend fun getAccountCount(): Int = accountDao.getCount()
 
+    override suspend fun getAccountSnapshot(): List<BankAccount> =
+        accountDao.getAllAccountsOnce().map { it.toDomain() }
+
     private fun BankAccountEntity.toDomain() = BankAccount(
         id = id,
         bankCode = bankCode,
@@ -134,6 +222,11 @@ class FinanceRepositoryImpl @Inject constructor(
         balance = balance,
         lastUpdated = lastUpdated
     )
+
+    companion object {
+        /** Mask used when an SMS does not contain an account/wallet number at all. */
+        const val UNKNOWN_MASK = "****0000"
+    }
 
     private fun TransactionEntity.toDomain() = BankTransaction(
         id = id,

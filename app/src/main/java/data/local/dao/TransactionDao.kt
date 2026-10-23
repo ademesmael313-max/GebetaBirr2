@@ -32,7 +32,7 @@ interface TransactionDao {
           AND accountMask = :accountMask
           AND type = :type
           AND amount = :amount
-          AND timestamp = :timestamp
+          AND ABS(timestamp - :timestamp) <= 5000
     """)
     suspend fun countMatching(
         bankCode: String,
@@ -41,6 +41,12 @@ interface TransactionDao {
         amount: Double,
         timestamp: Long
     ): Int
+
+    @Query("""
+        UPDATE transactions SET accountMask = :newMask
+        WHERE bankCode = :bankCode AND accountMask = :oldMask
+    """)
+    suspend fun rewriteAccountMask(bankCode: String, oldMask: String, newMask: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(transaction: TransactionEntity): Long

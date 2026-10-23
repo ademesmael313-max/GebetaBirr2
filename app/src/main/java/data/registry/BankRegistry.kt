@@ -114,8 +114,13 @@ object BankRegistry {
 
     fun findBySender(sender: String): BankInfo? {
         val clean = sender.trim().lowercase()
-        return senderMap[clean]
-            ?: senderMap.entries.firstOrNull { clean.contains(it.key) }?.value
+        senderMap[clean]?.let { return it }
+
+        // Longest match wins: "cbebirr" must not be captured by the shorter "cbe" alias.
+        return senderMap.entries
+            .filter { clean.contains(it.key) }
+            .maxByOrNull { it.key.length }
+            ?.value
     }
 
     fun findByCode(code: String): BankInfo? {
