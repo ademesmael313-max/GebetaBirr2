@@ -1,0 +1,85 @@
+package com.gebetabirr.ethiopia.presentation.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.gebetabirr.ethiopia.data.registry.BankRegistry
+import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.TransactionType
+import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
+import com.gebetabirr.ethiopia.presentation.theme.DebitRed
+import com.gebetabirr.ethiopia.util.CurrencyUtils
+import com.gebetabirr.ethiopia.util.DateUtils
+
+@Composable
+fun TransactionItem(
+    transaction: BankTransaction,
+    modifier: Modifier = Modifier
+) {
+    val bankInfo = BankRegistry.findByCode(transaction.bankCode) ?: return
+    val isCredit = transaction.type == TransactionType.CREDIT
+    val amountColor = if (isCredit) CreditGreen else DebitRed
+    val icon = if (isCredit) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MiniBankLogo(bankInfo = bankInfo, size = 36.dp)
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = bankInfo.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = transaction.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+
+        Column(horizontalAlignment = Alignment.End) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = amountColor,
+                    modifier = Modifier.padding(end = 2.dp)
+                )
+                Text(
+                    text = CurrencyUtils.formatSignedAmount(transaction.amount, transaction.type),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = amountColor
+                )
+            }
+            Text(
+                text = DateUtils.formatDateTime(transaction.timestamp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

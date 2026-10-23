@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Octagonal frame -->
+    <path
+        android:pathData="M18,6L30,6L40,16L40,32L30,42L18,42L8,32L8,16Z"
+        android:fillColor="#005B96" />
+
+    <!-- Inner octagonal frame -->
+    <path
+        android:pathData="M20,9L28,9L36,17L36,31L28,39L20,39L12,31L12,17Z"
+        android:fillColor="#008060" />
+
+    <!-- Water droplet outer -->
+    <path
+        android:pathData="M24,12C24,12 16,22 16,28C16,32.4 19.6,36 24,36C28.4,36 32,32.4 32,28C32,22 24,12 24,12Z"
+        android:fillColor="#005B96" />
+
+    <!-- Water droplet inner highlight -->
+    <path
+        android:pathData="M24,16C24,16 19,24 19,28C19,30.8 21.2,33 24,33C26.8,33 29,30.8 29,28C29,24 24,16 24,16Z"
+        android:fillColor="#4FC3F7" />
+
+    <!-- Water ripple inside droplet -->
+    <path
+        android:pathData="M20,29C22,27 26,27 28,29"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="0.8"
+        android:strokeLineCap="round" />
+
+    <path
+        android:pathData="M21,31C23,29.5 25,29.5 27,31"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="0.6"
+        android:strokeLineCap="round" />
+</vector>

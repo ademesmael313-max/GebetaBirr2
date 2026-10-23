@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#0066B3" />
+
+    <!-- Waterfall wave 1 (top) -->
+    <path
+        android:pathData="M12,16C16,12 20,18 24,14C28,10 32,16 36,12"
+        android:fillColor="#00000000"
+        android:strokeColor="#4FC3F7"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+
+    <!-- Waterfall wave 2 (middle) -->
+    <path
+        android:pathData="M10,24C14,20 18,26 22,22C26,18 30,24 34,20C38,16 40,22 42,20"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+
+    <!-- Waterfall wave 3 (bottom) -->
+    <path
+        android:pathData="M8,32C12,28 16,34 20,30C24,26 28,32 32,28C36,24 40,30 42,28"
+        android:fillColor="#00000000"
+        android:strokeColor="#4FC3F7"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+
+    <!-- Splash drops -->
+    <path
+        android:pathData="M18,37A1.5,1.5 0,1 1,18,37.01Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M24,39A1.5,1.5 0,1 1,24,39.01Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M30,36A1.5,1.5 0,1 1,30,36.01Z"
+        android:fillColor="#FFFFFF" />
+</vector>

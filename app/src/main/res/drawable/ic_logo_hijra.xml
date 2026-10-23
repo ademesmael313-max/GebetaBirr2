@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#00965E" />
+
+    <!-- 8-pointed Islamic geometric star (outer) -->
+    <path
+        android:pathData="M24,8L28,18L38,18L30,24L33,34L24,28L15,34L18,24L10,18L20,18Z"
+        android:fillColor="#D4AF37" />
+
+    <!-- Inner star (rotated 45 degrees - second square) -->
+    <path
+        android:pathData="M24,10L30,20L38,24L30,28L24,38L18,28L10,24L18,20Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="1" />
+
+    <!-- Inner octagon -->
+    <path
+        android:pathData="M20,16L28,16L34,20L34,28L28,32L20,32L14,28L14,20Z"
+        android:fillColor="#00965E" />
+
+    <!-- Pointed arch (Islamic arch) -->
+    <path
+        android:pathData="M20,30L24,18L28,30"
+        android:fillColor="#00000000"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Arch base -->
+    <path
+        android:pathData="M20,30L28,30"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="1.5" />
+
+    <!-- Center circle -->
+    <path
+        android:pathData="M24,22A2,2 0,1 1,24,26A2,2 0,1 1,24,22Z"
+        android:fillColor="#D4AF37" />
+</vector>

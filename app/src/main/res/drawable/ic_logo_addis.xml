@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#0072BC" />
+
+    <!-- Angular 'A' tower -->
+    <path
+        android:pathData="M24,8L14,40L18,40L24,14L30,40L34,40Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- A crossbar -->
+    <path
+        android:pathData="M18,30L30,30L29,27L19,27Z"
+        android:fillColor="#0072BC" />
+
+    <!-- Yellow star crown on top -->
+    <path
+        android:pathData="M24,5L25.5,9L29,9L26,11.5L27.5,15L24,12.5L20.5,15L22,11.5L19,9L22.5,9Z"
+        android:fillColor="#FFD600" />
+
+    <!-- Tower base detail -->
+    <path
+        android:pathData="M16,40L32,40L32,42L16,42Z"
+        android:fillColor="#FFFFFF" />
+</vector>

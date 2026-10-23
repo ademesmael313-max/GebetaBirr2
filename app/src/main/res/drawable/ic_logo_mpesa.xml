@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Mobile phone body -->
+    <path
+        android:pathData="M18,8L30,8A2,2 0,0 1,32,10L32,38A2,2 0,0 1,30,40L18,40A2,2 0,0 1,16,38L16,10A2,2 0,0 1,18,8Z"
+        android:fillColor="#43B02A" />
+
+    <!-- Phone screen -->
+    <path
+        android:pathData="M19,12L29,12L29,34L19,34Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Phone bottom button -->
+    <path
+        android:pathData="M24,36A1.5,1.5 0,1 1,24,39A1.5,1.5 0,1 1,24,36Z"
+        android:fillColor="#2E7D32" />
+
+    <!-- Red currency swoosh crossing the phone -->
+    <path
+        android:pathData="M12,20C16,26 20,22 24,24C28,26 32,22 36,28"
+        android:fillColor="#00000000"
+        android:strokeColor="#E60000"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+
+    <!-- Swoosh arrow tip -->
+    <path
+        android:pathData="M34,26L38,28L34,30"
+        android:fillColor="#00000000"
+        android:strokeColor="#E60000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

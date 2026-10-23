@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ገበታብር</string>
+
+    <string name="onboarding_title_1">ሁሉም የኢትዮጵያ ባንኮች እና ቦርሳዎች</string>
+    <string name="onboarding_subtitle_1">ከ25+ ባንኮች እና 6 የሞባይል ቦርሳዎች ቀሪ ሂሳብዎን በአንድ ዳሽቦርድ ይከታተሉ።</string>
+    <string name="onboarding_title_2">ራስ-ሰር የኤስኤምኤስ ማመሳሰል</string>
+    <string name="onboarding_subtitle_2">ቀሪ ሂሳብ እና ግብይቶችን ለማውጣት በስልክዎ ላይ የባንክ ኤስኤምኤስ መልዕክቶችን እናነባለን።</string>
+    <string name="onboarding_title_3">100% ከመስመር ውጭ እና ግላዊ</string>
+    <string name="onboarding_subtitle_3">ምንም የኢንተርኔት ፈቃድ የለም። ሁሉም መረጃ በስልክዎ ላይ ይቀራል።</string>
+    <string name="grant_permissions">የኤስኤምኤስ ፈቃድ ስጡ</string>
+    <string name="try_demo_data">በናሙና መረጃ ይሞክሩ</string>
+    <string name="next">ቀጣይ</string>
+
+    <string name="total_balance">ጠቅላላ ቀሪ ሂሳብ</string>
+    <string name="no_accounts_title">ገና ምንም ሂሳብ የለም</string>
+    <string name="no_accounts_subtitle">የባንክ ቀሪ ሂሳብዎን ለማግኘት የኤስኤምኤስ ፈቃድ ይስጡ ወይም ናሙና መረጃ ይሞክሩ።</string>
+    <string name="scan_sms">ኤስኤምኤስ ይቃኙ</string>
+    <string name="tab_all">ሁሉም</string>
+    <string name="tab_banks">ባንኮች</string>
+    <string name="tab_wallets">ቦርሳዎች</string>
+    <string name="tab_home">መነሻ</string>
+
+    <string name="transactions">ግብይቶች</string>
+    <string name="search_transactions">ግብይቶችን ይፈልጉ…</string>
+    <string name="transaction_history">የግብይት ታሪክ</string>
+
+    <string name="analytics">ትንተና</string>
+    <string name="balance_distribution">የቀሪ ሂሳብ ስርጭት</string>
+
+    <string name="settings">ቅንብሮች</string>
+    <string name="appearance">መልክ</string>
+    <string name="theme">ገጽታ</string>
+    <string name="language">ቋንቋ</string>
+    <string name="security">ደህንነት</string>
+    <string name="app_lock">የመተግበሪያ ቁልፍ</string>
+    <string name="app_lock_desc">መተግበሪያውን ለመክፈት ፒን ያስፈልጋል</string>
+    <string name="data">መረጃ</string>
+    <string name="rescan_sms">ኤስኤምኤስ እንደገና ይቃኙ</string>
+    <string name="export_csv">CSV ወደ ውጭ ላኩ</string>
+    <string name="export_csv_desc">የግብይት ታሪክ ያውርዱ</string>
+    <string name="load_demo">ናሙና መረጃ ጫኑ</string>
+    <string name="load_demo_desc">የናሙና የኢትዮጵያ ባንክ መረጃ ያክሉ</string>
+    <string name="clear_data">ሁሉንም መረጃ ያጽዱ</string>
+    <string name="clear_data_desc">ሁሉንም ሂሳቦች እና ግብይቶች ይሰርዙ</string>
+    <string name="clear_data_confirm">ይህ ሁሉንም ሂሳቦችዎን እና ግብይቶችዎን በቋሚነት ይሰርዛል። ይቀጥሉ?</string>
+
+    <string name="enter_pin">ፒን ያስገቡ</string>
+    <string name="incorrect_pin">ስህተት ፒን። እንደገና ይሞክሩ።</string>
+</resources>

@@ -1,0 +1,27 @@
+package com.gebetabirr.ethiopia.util
+
+import android.content.Context
+import android.net.Uri
+import com.gebetabirr.ethiopia.data.registry.BankRegistry
+import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import java.io.OutputStreamWriter
+
+object CsvExporter {
+
+    fun exportToUri(context: Context, uri: Uri, transactions: List<BankTransaction>) {
+        context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+            val writer = OutputStreamWriter(outputStream)
+            writer.write("Date,Bank,Account,Type,Amount,Description,Balance\n")
+            for (tx in transactions) {
+                val bankName = BankRegistry.findByCode(tx.bankCode)?.name ?: tx.bankCode
+                val date = DateUtils.formatDateTime(tx.timestamp)
+                val type = tx.type.name
+                val amount = CurrencyUtils.formatAmount(tx.amount)
+                val desc = tx.description.replace(",", ";").replace("\n", " ")
+                val balance = tx.runningBalance?.let { CurrencyUtils.formatAmount(it) } ?: ""
+                writer.write("$date,$bankName,${tx.accountMask},$type,$amount,$desc,$balance\n")
+            }
+            writer.flush()
+        }
+    }
+}

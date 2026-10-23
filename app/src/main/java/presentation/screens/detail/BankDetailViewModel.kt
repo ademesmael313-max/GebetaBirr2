@@ -1,0 +1,76 @@
+package com.gebetabirr.ethiopia.presentation.screens.detail
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
+import com.gebetabirr.ethiopia.domain.model.BankAccount
+import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.TransactionType
+import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.Calendar
+import javax.inject.Inject
+
+data class DetailUiState(
+    val accounts: List<BankAccount> = emptyList(),
+    val selectedAccount: BankAccount? = null,
+    val transactions: List<BankTransaction> = emptyList(),
+    val monthCredit: Double = 0.0,
+    val monthDebit: Double = 0.0,
+    val hidden: Boolean = false
+)
+
+@HiltViewModel
+class BankDetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val repository: FinanceRepository,
+    private val prefs: UserPreferences
+) : ViewModel() {
+
+    private val bankCode: String = savedStateHandle["bankCode"] ?: ""
+
+    private val _uiState = MutableStateFlow(DetailUiState())
+    val uiState: StateFlow<DetailUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            combine(
+                repository.getAccountsByBank(bankCode),
+                repository.getTransactionsByBank(bankCode),
+                prefs.areBalancesHidden
+            ) { accounts, transactions, hidden ->
+                val cal = Calendar.getInstance()
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                cal.set(Calendar.HOUR_OF_DAY, 0)
+                cal.set(Calendar.MINUTE, 0)
+                cal.set(Calendar.SECOND, 0)
+                val monthStart = cal.timeInMillis
+
+                val monthTxs = transactions.filter { it.timestamp >= monthStart }
+                val credit = monthTxs.filter { it.type == TransactionType.CREDIT }.sumOf { it.amount }
+                val debit = monthTxs.filter { it.type == TransactionType.DEBIT }.sumOf { it.amount }
+
+                DetailUiState(
+                    accounts = accounts,
+                    selectedAccount = accounts.firstOrNull(),
+                    transactions = transactions,
+                    monthCredit = credit,
+                    monthDebit = debit,
+                    hidden = hidden
+                )
+            }.collect { _uiState.value = it }
+        }
+    }
+
+    fun selectAccount(account: BankAccount) {
+        _uiState.value = _uiState.value.copy(selectedAccount = account)
+    }
+}

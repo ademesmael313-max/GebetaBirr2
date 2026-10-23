@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Shield background -->
+    <path
+        android:pathData="M24,4L8,12L8,26C8,35 15,42 24,46C33,42 40,35 40,26L40,12Z"
+        android:fillColor="#002B5C" />
+
+    <!-- Shield gold border -->
+    <path
+        android:pathData="M24,4L8,12L8,26C8,35 15,42 24,46C33,42 40,35 40,26L40,12Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#C59B27"
+        android:strokeWidth="1.5" />
+
+    <!-- Left mountain peak -->
+    <path
+        android:pathData="M12,32L20,16L24,22Z"
+        android:fillColor="#C59B27" />
+
+    <!-- Right mountain peak (taller) -->
+    <path
+        android:pathData="M24,22L28,14L36,32Z"
+        android:fillColor="#C59B27" />
+
+    <!-- Snow cap left -->
+    <path
+        android:pathData="M17,21L20,16L23,21Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Snow cap right -->
+    <path
+        android:pathData="M25,19L28,14L31,19Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Mountain base line -->
+    <path
+        android:pathData="M12,32L36,32"
+        android:strokeColor="#C59B27"
+        android:strokeWidth="1.5" />
+</vector>

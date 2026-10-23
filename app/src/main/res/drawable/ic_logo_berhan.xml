@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#1B365D" />
+
+    <!-- Torch handle -->
+    <path
+        android:pathData="M22,28L26,28L25,42L23,42Z"
+        android:fillColor="#FDB813" />
+
+    <!-- Torch cup -->
+    <path
+        android:pathData="M19,28L29,28L27,26L21,26Z"
+        android:fillColor="#FDB813" />
+
+    <!-- Flame body -->
+    <path
+        android:pathData="M24,8C20,14 18,20 20,26L28,26C30,20 28,14 24,8Z"
+        android:fillColor="#FDB813" />
+
+    <!-- Flame inner -->
+    <path
+        android:pathData="M24,12C22,16 21,20 22,24L26,24C27,20 26,16 24,12Z"
+        android:fillColor="#FFE082" />
+
+    <!-- Light beam left -->
+    <path
+        android:pathData="M14,16L18,20"
+        android:strokeColor="#FDB813"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+
+    <!-- Light beam right -->
+    <path
+        android:pathData="M34,16L30,20"
+        android:strokeColor="#FDB813"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+
+    <!-- Light beam far left -->
+    <path
+        android:pathData="M10,20L16,22"
+        android:strokeColor="#FDB813"
+        android:strokeWidth="1"
+        android:strokeLineCap="round" />
+
+    <!-- Light beam far right -->
+    <path
+        android:pathData="M38,20L32,22"
+        android:strokeColor="#FDB813"
+        android:strokeWidth="1"
+        android:strokeLineCap="round" />
+
+    <!-- Light beam top -->
+    <path
+        android:pathData="M24,4L24,8"
+        android:strokeColor="#FDB813"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+</vector>

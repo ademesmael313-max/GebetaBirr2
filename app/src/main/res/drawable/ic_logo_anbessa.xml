@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#007A33" />
+
+    <!-- Lion mane outer ring -->
+    <path
+        android:pathData="M24,8C14,8 8,16 8,24C8,28 10,32 14,34L14,28C14,22 18,16 24,14C30,16 34,22 34,28L34,34C38,32 40,28 40,24C40,16 34,8 24,8Z"
+        android:fillColor="#FDB913" />
+
+    <!-- Mane spikes -->
+    <path
+        android:pathData="M24,6L26,10L22,10Z"
+        android:fillColor="#FDB913" />
+    <path
+        android:pathData="M16,9L19,12L15,13Z"
+        android:fillColor="#FDB913" />
+    <path
+        android:pathData="M32,9L29,12L33,13Z"
+        android:fillColor="#FDB913" />
+    <path
+        android:pathData="M10,16L14,17L11,20Z"
+        android:fillColor="#FDB913" />
+    <path
+        android:pathData="M38,16L34,17L37,20Z"
+        android:fillColor="#FDB913" />
+
+    <!-- Lion face -->
+    <path
+        android:pathData="M24,16A8,9 0,1 1,24,34A8,9 0,1 1,24,16Z"
+        android:fillColor="#FDB913" />
+
+    <!-- Eyes -->
+    <path
+        android:pathData="M20,23A1.5,1 0,1 1,20,23.01Z"
+        android:fillColor="#007A33" />
+    <path
+        android:pathData="M28,23A1.5,1 0,1 1,28,23.01Z"
+        android:fillColor="#007A33" />
+
+    <!-- Nose -->
+    <path
+        android:pathData="M23,27L25,27L24,28.5Z"
+        android:fillColor="#007A33" />
+
+    <!-- Mouth -->
+    <path
+        android:pathData="M22,30C23,31 25,31 26,30"
+        android:fillColor="#00000000"
+        android:strokeColor="#007A33"
+        android:strokeWidth="0.8" />
+
+    <!-- Chin/jaw -->
+    <path
+        android:pathData="M18,34L24,38L30,34"
+        android:fillColor="#00000000"
+        android:strokeColor="#FDB913"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+</vector>

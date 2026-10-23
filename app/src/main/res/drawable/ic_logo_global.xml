@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Globe circle -->
+    <path
+        android:pathData="M24,6A18,18 0,1 1,24,42A18,18 0,1 1,24,6Z"
+        android:fillColor="#0054A6" />
+
+    <!-- Globe horizontal lines -->
+    <path android:pathData="M6,24L42,24" android:strokeColor="#FFFFFF" android:strokeWidth="0.8" />
+    <path android:pathData="M8,16L40,16" android:strokeColor="#FFFFFF" android:strokeWidth="0.6" />
+    <path android:pathData="M8,32L40,32" android:strokeColor="#FFFFFF" android:strokeWidth="0.6" />
+
+    <!-- Globe vertical ellipse -->
+    <path
+        android:pathData="M24,6A7,18 0,1 1,24,42A7,18 0,1 1,24,6Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="0.8" />
+
+    <!-- Globe outer ring -->
+    <path
+        android:pathData="M24,6A18,18 0,1 1,24,42A18,18 0,1 1,24,6Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1" />
+
+    <!-- Orbital green swoosh -->
+    <path
+        android:pathData="M38,12C42,18 44,28 38,36C34,30 32,22 34,16C36,14 38,12 38,12Z"
+        android:fillColor="#6DBE45" />
+
+    <!-- Swoosh tail -->
+    <path
+        android:pathData="M38,12C40,10 42,12 42,14C40,14 38,13 38,12Z"
+        android:fillColor="#6DBE45" />
+</vector>

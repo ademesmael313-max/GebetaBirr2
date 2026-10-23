@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Outer shield circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#111111" />
+
+    <!-- Concentric shield ring 1 -->
+    <path
+        android:pathData="M24,6A18,18 0,1 1,24,42A18,18 0,1 1,24,6Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#D62828"
+        android:strokeWidth="2" />
+
+    <!-- Concentric shield ring 2 -->
+    <path
+        android:pathData="M24,10A14,14 0,1 1,24,38A14,14 0,1 1,24,10Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5" />
+
+    <!-- Inner red filled circle -->
+    <path
+        android:pathData="M24,14A10,10 0,1 1,24,34A10,10 0,1 1,24,14Z"
+        android:fillColor="#D62828" />
+
+    <!-- Five-point star -->
+    <path
+        android:pathData="M24,16L26,22L32,22L27,26L29,32L24,28L19,32L21,26L16,22L22,22Z"
+        android:fillColor="#FFFFFF" />
+</vector>

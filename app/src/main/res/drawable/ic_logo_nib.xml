@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Hexagonal honeycomb cell -->
+    <path
+        android:pathData="M24,6L38,15L38,33L24,42L10,33L10,15Z"
+        android:fillColor="#F5A623" />
+
+    <!-- Inner hex -->
+    <path
+        android:pathData="M24,10L34,17L34,31L24,38L14,31L14,17Z"
+        android:fillColor="#4A2511" />
+
+    <!-- Bee body -->
+    <path
+        android:pathData="M24,18A4,6 0,1 1,24,30A4,6 0,1 1,24,18Z"
+        android:fillColor="#F5A623" />
+
+    <!-- Bee stripe 1 -->
+    <path
+        android:pathData="M21,22L27,22L27,23.5L21,23.5Z"
+        android:fillColor="#4A2511" />
+
+    <!-- Bee stripe 2 -->
+    <path
+        android:pathData="M21,25L27,25L27,26.5L21,26.5Z"
+        android:fillColor="#4A2511" />
+
+    <!-- Left wing -->
+    <path
+        android:pathData="M20,20C17,17 15,18 16,21C17,22 19,22 20,21Z"
+        android:fillColor="#F5A623"
+        android:fillAlpha="0.7" />
+
+    <!-- Right wing -->
+    <path
+        android:pathData="M28,20C31,17 33,18 32,21C31,22 29,22 28,21Z"
+        android:fillColor="#F5A623"
+        android:fillAlpha="0.7" />
+
+    <!-- Stinger -->
+    <path
+        android:pathData="M24,30L23,33L25,33Z"
+        android:fillColor="#F5A623" />
+</vector>

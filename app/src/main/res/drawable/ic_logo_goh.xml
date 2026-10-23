@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#2B3A4A" />
+
+    <!-- House body -->
+    <path
+        android:pathData="M14,26L34,26L34,40L14,40Z"
+        android:fillColor="#D9531E" />
+
+    <!-- Pitched roof -->
+    <path
+        android:pathData="M10,26L24,12L38,26Z"
+        android:fillColor="#D9531E" />
+
+    <!-- Roof highlight -->
+    <path
+        android:pathData="M14,26L24,16L34,26Z"
+        android:fillColor="#E8743B" />
+
+    <!-- Door -->
+    <path
+        android:pathData="M21,32L27,32L27,40L21,40Z"
+        android:fillColor="#2B3A4A" />
+
+    <!-- Door arc top -->
+    <path
+        android:pathData="M21,32A3,3 0,0 1,27,32"
+        android:fillColor="#2B3A4A" />
+
+    <!-- Window left -->
+    <path
+        android:pathData="M16,28L19,28L19,32L16,32Z"
+        android:fillColor="#FFE082" />
+
+    <!-- Window right -->
+    <path
+        android:pathData="M29,28L32,28L32,32L29,32Z"
+        android:fillColor="#FFE082" />
+
+    <!-- Rising dawn sun behind roof -->
+    <path
+        android:pathData="M24,12A8,8 0,0 1,32,10"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFE082"
+        android:strokeWidth="2"
+        android:strokeLineCap="round" />
+
+    <path
+        android:pathData="M24,12A8,8 0,0 0,16,10"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFE082"
+        android:strokeWidth="2"
+        android:strokeLineCap="round" />
+
+    <!-- Sun rays -->
+    <path android:pathData="M24,4L24,8" android:strokeColor="#FFE082" android:strokeWidth="1.5" android:strokeLineCap="round" />
+    <path android:pathData="M18,6L20,9" android:strokeColor="#FFE082" android:strokeWidth="1" android:strokeLineCap="round" />
+    <path android:pathData="M30,6L28,9" android:strokeColor="#FFE082" android:strokeWidth="1" android:strokeLineCap="round" />
+</vector>

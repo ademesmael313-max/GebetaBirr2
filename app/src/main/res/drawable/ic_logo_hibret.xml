@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#2E3192" />
+
+    <!-- Interlocking ring 1 (left) -->
+    <path
+        android:pathData="M20,24A8,8 0,1 1,20,24.01Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#008B8B"
+        android:strokeWidth="3" />
+
+    <!-- Interlocking ring 2 (right) -->
+    <path
+        android:pathData="M28,24A8,8 0,1 1,28,24.01Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#00BFBF"
+        android:strokeWidth="3" />
+
+    <!-- Overlap highlight -->
+    <path
+        android:pathData="M22,19C24,20.5 24,27.5 22,29C23,28 25,28 26,29C24,27.5 24,20.5 26,19C25,20 23,20 22,19Z"
+        android:fillColor="#008B8B" />
+
+    <!-- Center unity diamond -->
+    <path
+        android:pathData="M24,18L28,24L24,30L20,24Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="0.8" />
+</vector>

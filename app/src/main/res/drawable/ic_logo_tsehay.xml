@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#004B50" />
+
+    <!-- 12-point sunburst rays -->
+    <path android:pathData="M24,6L26,14L22,14Z" android:fillColor="#F58220" />
+    <path android:pathData="M33,9L29,16L27,14Z" android:fillColor="#F58220" />
+    <path android:pathData="M39,15L32,19L32,17Z" android:fillColor="#F58220" />
+    <path android:pathData="M42,24L34,26L34,22Z" android:fillColor="#F58220" />
+    <path android:pathData="M39,33L32,29L32,31Z" android:fillColor="#F58220" />
+    <path android:pathData="M33,39L29,32L27,34Z" android:fillColor="#F58220" />
+    <path android:pathData="M24,42L22,34L26,34Z" android:fillColor="#F58220" />
+    <path android:pathData="M15,39L19,32L21,34Z" android:fillColor="#F58220" />
+    <path android:pathData="M9,33L16,29L16,31Z" android:fillColor="#F58220" />
+    <path android:pathData="M6,24L14,22L14,26Z" android:fillColor="#F58220" />
+    <path android:pathData="M9,15L16,19L16,17Z" android:fillColor="#F58220" />
+    <path android:pathData="M15,9L19,16L21,14Z" android:fillColor="#F58220" />
+
+    <!-- Sun center -->
+    <path
+        android:pathData="M24,16A8,8 0,1 1,24,32A8,8 0,1 1,24,16Z"
+        android:fillColor="#F58220" />
+
+    <!-- Sun inner spiral hint -->
+    <path
+        android:pathData="M24,19A5,5 0,1 1,24,29A5,5 0,1 1,24,19Z"
+        android:fillColor="#FFB74D" />
+
+    <!-- Spiral center -->
+    <path
+        android:pathData="M24,22A2,2 0,1 1,24,26A2,2 0,1 1,24,22Z"
+        android:fillColor="#004B50" />
+</vector>

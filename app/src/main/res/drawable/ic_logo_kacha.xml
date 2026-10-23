@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#0F1E36" />
+
+    <!-- Wallet square -->
+    <path
+        android:pathData="M12,14L36,14A2,2 0,0 1,38,16L38,36A2,2 0,0 1,36,38L12,38A2,2 0,0 1,10,36L10,16A2,2 0,0 1,12,14Z"
+        android:fillColor="#FF6B00" />
+
+    <!-- Wallet flap -->
+    <path
+        android:pathData="M10,16L38,16L38,20L10,20Z"
+        android:fillColor="#E05500" />
+
+    <!-- Fast forward chevron arrow 1 -->
+    <path
+        android:pathData="M20,24L28,29L20,34"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Fast forward chevron arrow 2 -->
+    <path
+        android:pathData="M27,24L35,29L27,34"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

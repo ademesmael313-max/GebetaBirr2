@@ -1,0 +1,149 @@
+package com.gebetabirr.ethiopia.presentation.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsScreen
+import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsViewModel
+import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
+import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailViewModel
+import com.gebetabirr.ethiopia.presentation.screens.home.HomeScreen
+import com.gebetabirr.ethiopia.presentation.screens.home.HomeViewModel
+import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsScreen
+import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsViewModel
+import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsScreen
+import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsViewModel
+
+sealed class Screen(
+    val route: String,
+    val labelResId: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+) {
+    data object Home : Screen("home", R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home)
+    data object Transactions : Screen("transactions", R.string.transactions, Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong)
+    data object Analytics : Screen("analytics", R.string.analytics, Icons.Filled.Analytics, Icons.Outlined.Analytics)
+    data object Settings : Screen("settings", R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
+    data object Detail : Screen("detail/{bankCode}", R.string.tab_banks, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance)
+}
+
+@Composable
+fun AppNavGraph() {
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+
+    val bottomNavItems = listOf(
+        Screen.Home,
+        Screen.Transactions,
+        Screen.Analytics,
+        Screen.Settings
+    )
+
+    val showBottomBar = currentDestination?.route in bottomNavItems.map { it.route }
+
+    Scaffold(
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar {
+                    bottomNavItems.forEach { screen ->
+                        val selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(screen.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selected) screen.selectedIcon else screen.unselectedIcon,
+                                    contentDescription = stringResource(screen.labelResId)
+                                )
+                            },
+                            label = { Text(stringResource(screen.labelResId)) }
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Screen.Home.route,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable(Screen.Home.route) {
+                val viewModel: HomeViewModel = hiltViewModel()
+                HomeScreen(
+                    viewModel = viewModel,
+                    onAccountClick = { _, bankCode ->
+                        navController.navigate("detail/$bankCode")
+                    }
+                )
+            }
+
+            composable(Screen.Transactions.route) {
+                val viewModel: TransactionsViewModel = hiltViewModel()
+                TransactionsScreen(viewModel = viewModel)
+            }
+
+            composable(Screen.Analytics.route) {
+                val viewModel: AnalyticsViewModel = hiltViewModel()
+                AnalyticsScreen(viewModel = viewModel)
+            }
+
+            composable(Screen.Settings.route) {
+                val viewModel: SettingsViewModel = hiltViewModel()
+                SettingsScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(
+                route = Screen.Detail.route,
+                arguments = listOf(navArgument("bankCode") { type = NavType.StringType })
+            ) {
+                val viewModel: BankDetailViewModel = hiltViewModel()
+                BankDetailScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+    }
+}

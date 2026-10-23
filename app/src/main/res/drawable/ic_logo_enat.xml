@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Background circle -->
+    <path
+        android:pathData="M24,2A22,22 0,1 1,24,46A22,22 0,1 1,24,2Z"
+        android:fillColor="#800020" />
+
+    <!-- Left embracing crescent -->
+    <path
+        android:pathData="M24,12C16,12 10,18 10,24C10,30 16,36 24,36C18,34 14,30 14,24C14,18 18,14 24,12Z"
+        android:fillColor="#D4AF37" />
+
+    <!-- Right embracing crescent -->
+    <path
+        android:pathData="M24,12C32,12 38,18 38,24C38,30 32,36 24,36C30,34 34,30 34,24C34,18 30,14 24,12Z"
+        android:fillColor="#D4AF37" />
+
+    <!-- Heart top meeting point -->
+    <path
+        android:pathData="M24,12C22,10 20,10 18,12"
+        android:fillColor="#00000000"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M24,12C26,10 28,10 30,12"
+        android:fillColor="#00000000"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+
+    <!-- Center heart point at bottom -->
+    <path
+        android:pathData="M20,34L24,40L28,34"
+        android:fillColor="#00000000"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Inner glow circle -->
+    <path
+        android:pathData="M24,20A4,4 0,1 1,24,28A4,4 0,1 1,24,20Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="0.8" />
+</vector>
