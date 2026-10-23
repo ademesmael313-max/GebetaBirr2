@@ -26,6 +26,22 @@ interface TransactionDao {
         accountMask: String
     ): Flow<List<TransactionEntity>>
 
+    @Query("""
+        SELECT COUNT(*) FROM transactions
+        WHERE bankCode = :bankCode
+          AND accountMask = :accountMask
+          AND type = :type
+          AND amount = :amount
+          AND timestamp = :timestamp
+    """)
+    suspend fun countMatching(
+        bankCode: String,
+        accountMask: String,
+        type: String,
+        amount: Double,
+        timestamp: Long
+    ): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(transaction: TransactionEntity): Long
 
