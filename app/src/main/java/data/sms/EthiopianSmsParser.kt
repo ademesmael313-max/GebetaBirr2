@@ -27,31 +27,50 @@ class EthiopianSmsParser @Inject constructor() {
     private val creditKeywords = listOf(
         "credited", "received", "deposited", "cr.", "cr ",
         "transferred to you", "inflow", "ገቢ", "deposit",
-        "funded", "topped up", "top-up", "recharge"
+        "funded", "topped up", "top-up", "recharge", "credit transaction"
     )
 
     private val debitKeywords = listOf(
         "debited", "transferred", "paid", "withdrawn", "sent",
         "dr.", "dr ", "payment of", "purchase", "ወጪ",
-        "withdrawal", "charged", "fee", "bought", "airtime"
+        "withdrawal", "charged", "fee", "bought", "airtime", "debit transaction"
     )
 
     private val amountPatterns = listOf(
         Regex(
-            """(?:ETB|Birr|ብር)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)""",
+            """(?:ETB|Birr|ብር)\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)""",
             RegexOption.IGNORE_CASE
         ),
         Regex(
-            """([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*(?:ETB|Birr|ብር)""",
+            """([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*(?:ETB|Birr|ብር)""",
             RegexOption.IGNORE_CASE
         )
     )
 
     private val accountPatterns = listOf(
-        Regex("""(\*{2,}[0-9]{3,4})"""),
+        // Keep any short visible prefix before the stars (CBE commonly sends 1****1234).
+        Regex("""((?<!\d)(?:\d{1,4}\*{2,}[0-9]{3,4}|\*{2,}[0-9]{3,4})(?!\d))"""),
         Regex("""(?:A/C|Acct|Account|acct|a/c)\s*[:.\-]?\s*\*{0,4}([0-9]{4,})""", RegexOption.IGNORE_CASE),
-        Regex("""([0-9]{4}\*{2,}[0-9]{3,4})"""),
         Regex("""(?:ending\s+with|ending)\s+([0-9]{4})""", RegexOption.IGNORE_CASE)
+    )
+
+    private val ownAccountContext = Regex(
+        """(?:your|my)\s+(?:(?:current|savings?|bank)\s+)?(?:account|a/c|acct)(?:\s+(?:number|no\.?))?$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val fromAccountContext = Regex(
+        """from\s+(?:the\s+)?(?:account|a/c|acct)(?:\s+(?:number|no\.?))?$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val toAccountContext = Regex(
+        """to\s+(?:the\s+)?(?:account|a/c|acct)(?:\s+(?:number|no\.?))?$""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private data class AccountCandidate(
+        val raw: String,
+        val start: Int,
+        val end: Int
     )
 
     fun parse(sender: String, body: String, timestamp: Long): ParsedSms? {
@@ -61,7 +80,7 @@ class EthiopianSmsParser @Inject constructor() {
         val balance = extractBalance(body)
         val txType = detectTransactionType(bodyLower)
         val txAmount = if (txType != null) extractTransactionAmount(body, balance) else null
-        val accountMask = extractAccountMask(body)
+        val accountMask = extractAccountMask(body, txType)
         val description = buildDescription(body, txType)
 
         if (balance == null && txAmount == null) return null
@@ -116,20 +135,63 @@ class EthiopianSmsParser @Inject constructor() {
         return allAmounts.firstOrNull()
     }
 
-    private fun extractAccountMask(body: String): String {
-        for (pattern in accountPatterns) {
-            val match = pattern.find(body)
-            if (match != null) {
-                val raw = match.groupValues[1]
-                val digits = raw.replace("*", "")
-                return if (digits.length >= 4) {
-                    "****${digits.takeLast(4)}"
-                } else {
-                    "****${digits.padStart(4, '0')}"
-                }
+    private fun extractAccountMask(body: String, txType: TransactionType?): String {
+        val candidates = accountPatterns
+            .flatMap { pattern ->
+                pattern.findAll(body).map { match ->
+                    AccountCandidate(
+                        raw = match.groupValues[1],
+                        start = match.range.first,
+                        end = match.range.last + 1
+                    )
+                }.toList()
+            }
+            .distinctBy { it.start to it.end }
+
+        val selected = candidates.maxByOrNull { accountCandidateScore(body, it, txType) }
+            ?: return "****0000"
+        val digits = selected.raw.filter(Char::isDigit)
+        return if (digits.length >= 4) {
+            "****${digits.takeLast(4)}"
+        } else {
+            "****${digits.padStart(4, '0')}"
+        }
+    }
+
+    /** Choose the account belonging to this SMS recipient, not the counterparty. */
+    private fun accountCandidateScore(
+        body: String,
+        candidate: AccountCandidate,
+        txType: TransactionType?
+    ): Int {
+        val contextStart = (candidate.start - 80).coerceAtLeast(0)
+        val context = body.substring(contextStart, candidate.start).lowercase().trimEnd()
+        var score = 0
+
+        // Explicit ownership beats every other clue: "to your account", "on your account", etc.
+        if (ownAccountContext.containsMatchIn(context)) {
+            score += 100
+        }
+
+        val fromAccount = fromAccountContext.containsMatchIn(context)
+        if (fromAccount) {
+            score += when (txType) {
+                TransactionType.DEBIT -> 30
+                TransactionType.CREDIT -> -30
+                else -> 0
             }
         }
-        return "****0000"
+
+        val toAccount = toAccountContext.containsMatchIn(context)
+        if (toAccount) {
+            score += when (txType) {
+                TransactionType.CREDIT -> 30
+                TransactionType.DEBIT -> -30
+                else -> 0
+            }
+        }
+
+        return score
     }
 
     private fun buildDescription(body: String, txType: TransactionType?): String {
