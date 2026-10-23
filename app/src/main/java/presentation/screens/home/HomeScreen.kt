@@ -6,152 +6,224 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
-import com.gebetabirr.ethiopia.presentation.components.BalanceCard
-import com.gebetabirr.ethiopia.util.CurrencyUtils
+import com.gebetabirr.ethiopia.presentation.components.AccountListRow
+import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
+import com.gebetabirr.ethiopia.presentation.components.NetWorthCard
+import com.gebetabirr.ethiopia.presentation.components.NoticeBanner
+import com.gebetabirr.ethiopia.presentation.components.PageIndicator
+import com.gebetabirr.ethiopia.presentation.components.SectionHeader
+import com.gebetabirr.ethiopia.presentation.components.SoftDivider
+import com.gebetabirr.ethiopia.presentation.components.TransactionItem
+import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onAccountClick: (Long, String) -> Unit
+    onAccountClick: (Long, String) -> Unit,
+    onSeeAllTransactions: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
-    val filteredAccounts = viewModel.getFilteredAccounts()
 
-    val infiniteTransition = rememberInfiniteTransition(label = "scan")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
-    )
+    val pagerState = rememberPagerState(pageCount = { state.accounts.size })
+    var showAllAccounts by rememberSaveable { mutableStateOf(false) }
+    var bannerDismissed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.isDemoData) {
+        if (!state.isDemoData) bannerDismissed = false
+    }
+
+    // Keep the animation off entirely when idle so the dashboard doesn't recompose every frame.
+    val rotation = if (state.isScanning) {
+        val infiniteTransition = rememberInfiniteTransition(label = "scan")
+        val angle by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "rotation"
+        )
+        angle
+    } else {
+        0f
+    }
+
+    // Keep the carousel on a valid page when accounts disappear (e.g. after a rescan).
+    LaunchedEffect(state.accounts.size) {
+        if (state.accounts.isNotEmpty() && pagerState.currentPage > state.accounts.lastIndex) {
+            pagerState.scrollToPage(state.accounts.lastIndex)
+        }
+    }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            LargeTopAppBar(
-                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+            DashboardTopBar(
+                isScanning = state.isScanning,
+                rotation = rotation,
+                onScan = { viewModel.scanInbox() }
             )
         }
     ) { padding ->
         if (state.isEmpty) {
-            Column(
+            EmptyDashboard(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.no_accounts_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.no_accounts_subtitle),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-                Button(
-                    onClick = { viewModel.loadDemoData() },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text(stringResource(R.string.try_demo_data))
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { viewModel.scanInbox() },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text(stringResource(R.string.scan_sms))
-                }
-            }
+                    .padding(padding),
+                onLoadDemo = { viewModel.loadDemoData() },
+                onScan = { viewModel.scanInbox() }
+            )
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (state.isDemoData) {
+                item {
+                    GreetingRow(accountCount = state.accounts.size)
+                }
+
+                item {
+                    NetWorthCard(
+                        total = state.totalBalance,
+                        todayIn = state.todayIn,
+                        todayOut = state.todayOut,
+                        netFlow = state.netFlow,
+                        hidden = state.hidden,
+                        onToggleHidden = { viewModel.toggleHidden() },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+
+                if (state.isDemoData && !bannerDismissed) {
+                    item {
+                        NoticeBanner(
+                            title = stringResource(R.string.demo_banner_title),
+                            message = stringResource(R.string.demo_banner_desc),
+                            icon = Icons.Rounded.Info,
+                            actionLabel = stringResource(R.string.scan_sms),
+                            onAction = { viewModel.scanInbox() },
+                            onDismiss = { bannerDismissed = true },
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                }
+
+                item {
+                    SectionHeader(
+                        title = stringResource(R.string.accounts_and_wallets),
+                        countLabel = "${pagerState.currentPage + 1}/${state.accounts.size}",
+                        actionLabel = stringResource(
+                            if (showAllAccounts) R.string.show_less else R.string.view_all
+                        ),
+                        onActionClick = { showAllAccounts = !showAllAccounts }
+                    )
+                }
+
+                item {
+                    HorizontalPager(
+                        state = pagerState,
+                        contentPadding = PaddingValues(horizontal = 28.dp),
+                        pageSpacing = 10.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { page ->
+                        val account = state.accounts.getOrNull(page)
+                        if (account != null) {
+                            AccountWalletCard(
+                                account = account,
+                                hidden = state.hidden,
+                                onClick = { onAccountClick(account.id, account.bankCode) }
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    PageIndicator(
+                        pageCount = state.accounts.size,
+                        currentPage = pagerState.currentPage,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (showAllAccounts) {
                     item {
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer
-                            )
+                                containerColor = MaterialTheme.colorScheme.surface
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = stringResource(R.string.demo_banner_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = stringResource(R.string.demo_banner_desc),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                TextButton(onClick = { viewModel.scanInbox() }) {
-                                    Text(stringResource(R.string.scan_sms))
+                            Column {
+                                state.accounts.forEachIndexed { index, account ->
+                                    AccountListRow(
+                                        account = account,
+                                        hidden = state.hidden,
+                                        onClick = { onAccountClick(account.id, account.bankCode) }
+                                    )
+                                    if (index < state.accounts.lastIndex) {
+                                        SoftDivider(modifier = Modifier.padding(start = 68.dp))
+                                    }
                                 }
                             }
                         }
                     }
+                }
+
+                item {
+                    SectionHeader(
+                        title = stringResource(R.string.transactions),
+                        subtitle = stringResource(R.string.recent_activity_subtitle),
+                        actionLabel = stringResource(R.string.view_all),
+                        onActionClick = onSeeAllTransactions
+                    )
                 }
 
                 item {
@@ -161,116 +233,213 @@ fun HomeScreen(
                             .padding(horizontal = 16.dp),
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.total_balance),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                IconButton(onClick = { viewModel.toggleHidden() }) {
-                                    Icon(
-                                        imageVector = if (state.hidden) Icons.Default.VisibilityOff
-                                        else Icons.Default.Visibility,
-                                        contentDescription = "Toggle",
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
-                            Text(
-                                text = CurrencyUtils.formatBalance(state.totalBalance, state.hidden),
-                                style = MaterialTheme.typography.displayLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = true,
-                                    onClick = {},
-                                    label = {
-                                        Text(
-                                            "Banks: ${CurrencyUtils.formatBalance(state.bankTotal, state.hidden)}",
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    }
-                                )
-                                FilterChip(
-                                    selected = true,
-                                    onClick = {},
-                                    label = {
-                                        Text(
-                                            "Wallets: ${CurrencyUtils.formatBalance(state.walletTotal, state.hidden)}",
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    }
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row {
-                                IconButton(
-                                    onClick = { viewModel.scanInbox() },
-                                    enabled = !state.isScanning
-                                ) {
-                                    Icon(
-                                        Icons.Default.Refresh,
-                                        contentDescription = "Scan",
-                                        modifier = if (state.isScanning) Modifier.rotate(rotation) else Modifier
-                                    )
-                                }
-                                Text(
-                                    text = if (state.isScanning) "Scanning…" else "Rescan SMS",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.align(Alignment.CenterVertically)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val tabs = listOf(
-                            stringResource(R.string.tab_all),
-                            stringResource(R.string.tab_banks),
-                            stringResource(R.string.tab_wallets)
-                        )
-                        tabs.forEachIndexed { index, label ->
-                            FilterChip(
-                                selected = state.selectedTab == index,
-                                onClick = { viewModel.setTab(index) },
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-                }
-
-                items(filteredAccounts, key = { "${it.bankCode}_${it.accountMask}" }) { account ->
-                    BalanceCard(
-                        account = account,
-                        lastTransaction = viewModel.getLastTransactionForAccount(
-                            account.bankCode, account.accountMask
+                            containerColor = MaterialTheme.colorScheme.surface
                         ),
-                        hidden = state.hidden,
-                        onClick = { onAccountClick(account.id, account.bankCode) },
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            if (state.recentTransactions.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.no_transactions_yet),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp)
+                                )
+                            } else {
+                                state.recentTransactions.forEachIndexed { index, transaction ->
+                                    TransactionItem(transaction = transaction)
+                                    if (index < state.recentTransactions.lastIndex) {
+                                        SoftDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardTopBar(
+    isScanning: Boolean,
+    rotation: Float,
+    onScan: () -> Unit
+) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .height(48.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.dashboard_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
+                            shape = CircleShape
+                        )
+                        .clickable(enabled = !isScanning, onClick = onScan),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = stringResource(R.string.scan_sms),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .then(if (isScanning) Modifier.rotate(rotation) else Modifier)
                     )
                 }
-
-                item { Spacer(modifier = Modifier.height(80.dp)) }
             }
+            SoftDivider()
+        }
+    }
+}
+
+@Composable
+private fun GreetingRow(accountCount: Int) {
+    val greetingRes = remember {
+        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+            in 0..11 -> R.string.greeting_morning
+            in 12..16 -> R.string.greeting_afternoon
+            else -> R.string.greeting_evening
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(30.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(greetingRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = stringResource(R.string.greeting_subtitle),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = stringResource(R.string.accounts_count, accountCount),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyDashboard(
+    modifier: Modifier = Modifier,
+    onLoadDemo: () -> Unit,
+    onScan: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(88.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(52.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+        Text(
+            text = stringResource(R.string.no_accounts_title),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.no_accounts_subtitle),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(28.dp))
+        Button(
+            onClick = onScan,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+        ) {
+            Text(stringResource(R.string.scan_sms), fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = onLoadDemo,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+        ) {
+            Text(stringResource(R.string.try_demo_data), fontWeight = FontWeight.SemiBold)
         }
     }
 }
