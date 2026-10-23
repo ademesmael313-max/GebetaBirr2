@@ -44,6 +44,8 @@
     <string name="clear_data">ሁሉንም መረጃ ያጽዱ</string>
     <string name="clear_data_desc">ሁሉንም ሂሳቦች እና ግብይቶች ይሰርዙ</string>
     <string name="clear_data_confirm">ይህ ሁሉንም ሂሳቦችዎን እና ግብይቶችዎን በቋሚነት ይሰርዛል። ይቀጥሉ?</string>
+    <string name="demo_banner_title">የናሙና መረጃ</string>
+    <string name="demo_banner_desc">እነዚህ ሂሳቦችና ቀሪ ሂሳቦች ምሳሌዎች ናቸው፣ እውነተኛ ገንዘብዎ አይደሉም። ለመተካት ኤስኤምኤስዎን ይቃኙ።</string>
 
     <string name="enter_pin">ፒን ያስገቡ</string>
     <string name="incorrect_pin">ስህተት ፒን። እንደገና ይሞክሩ።</string>

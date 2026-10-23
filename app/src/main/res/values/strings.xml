@@ -49,6 +49,8 @@
     <string name="clear_data">Clear All Data</string>
     <string name="clear_data_desc">Delete all accounts and transactions</string>
     <string name="clear_data_confirm">This will permanently delete all your accounts and transactions. Continue?</string>
+    <string name="demo_banner_title">Sample data</string>
+    <string name="demo_banner_desc">These accounts and balances are examples, not your real money. Scan your SMS to replace them.</string>
 
     <!-- Lock -->
     <string name="enter_pin">Enter PIN</string>

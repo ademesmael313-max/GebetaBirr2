@@ -2,7 +2,9 @@ package com.gebetabirr.ethiopia.data.sms
 
 import android.content.Context
 import android.provider.Telephony
+import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
+import com.gebetabirr.ethiopia.domain.model.ParsedSms
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -14,10 +16,11 @@ import javax.inject.Singleton
 class SmsInboxScanner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val parser: EthiopianSmsParser,
-    private val repository: FinanceRepository
+    private val repository: FinanceRepository,
+    private val prefs: UserPreferences
 ) {
     suspend fun scanInbox(): Int = withContext(Dispatchers.IO) {
-        var processedCount = 0
+        val parsedMessages = mutableListOf<ParsedSms>()
         val knownSenders = BankRegistry.allBanks.flatMap { it.senderIds }
             .map { it.lowercase() }
             .toSet()
@@ -63,11 +66,25 @@ class SmsInboxScanner @Inject constructor(
 
                 val parsed = parser.parse(sender, body, date)
                 if (parsed != null) {
-                    repository.processParsedSms(parsed)
-                    processedCount++
+                    parsedMessages.add(parsed)
                 }
             }
         }
-        processedCount
+
+        if (parsedMessages.isEmpty()) return@withContext 0
+
+        // Demo data must never be mixed with the user's real messages: the first real import
+        // replaces it. Collecting the messages first guarantees we only clear demo data when
+        // there is something real to put in its place.
+        if (prefs.isDemoDataLoaded() || DemoSmsSeeder.isDemoOnly(repository.getAccountSnapshot())) {
+            repository.deleteAllData()
+            prefs.setDemoDataLoaded(false)
+        }
+
+        for (parsed in parsedMessages) {
+            repository.processParsedSms(parsed)
+        }
+        repository.repairAccounts()
+        parsedMessages.size
     }
 }

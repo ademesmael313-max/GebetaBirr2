@@ -23,6 +23,9 @@ interface FinanceRepository {
 
     suspend fun processParsedSms(parsed: ParsedSms)
 
+    /** Collapses duplicate/placeholder account rows and re-points their transactions. */
+    suspend fun repairAccounts()
+
     suspend fun upsertAccount(account: BankAccount)
 
     suspend fun insertTransaction(transaction: BankTransaction)
@@ -32,4 +35,7 @@ interface FinanceRepository {
     suspend fun getTransactionCount(): Int
 
     suspend fun getAccountCount(): Int
+
+    /** One-shot snapshot of the stored accounts (used by the SMS import). */
+    suspend fun getAccountSnapshot(): List<BankAccount>
 }

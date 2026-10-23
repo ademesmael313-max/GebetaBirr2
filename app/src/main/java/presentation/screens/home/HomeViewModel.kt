@@ -27,7 +27,8 @@ data class HomeUiState(
     val hidden: Boolean = false,
     val isScanning: Boolean = false,
     val selectedTab: Int = 0,
-    val isEmpty: Boolean = true
+    val isEmpty: Boolean = true,
+    val isDemoData: Boolean = false
 )
 
 @HiltViewModel
@@ -45,12 +46,25 @@ class HomeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     init {
+        // Cleans up duplicate/placeholder accounts left behind by earlier imports.
+        viewModelScope.launch { repository.repairAccounts() }
+
+        // Older builds seeded the samples without recording it; flag such a database as demo.
+        viewModelScope.launch {
+            if (!prefs.isDemoDataLoaded() &&
+                DemoSmsSeeder.isDemoOnly(repository.getAccountSnapshot())
+            ) {
+                prefs.setDemoDataLoaded(true)
+            }
+        }
+
         viewModelScope.launch {
             combine(
                 repository.getAllAccounts(),
                 repository.getAllTransactions(),
-                prefs.areBalancesHidden
-            ) { accounts, transactions, hidden ->
+                prefs.areBalancesHidden,
+                prefs.demoDataLoaded
+            ) { accounts, transactions, hidden, demoLoaded ->
                 val walletCodes = com.gebetabirr.ethiopia.data.registry.BankRegistry.walletCodes
                 val bankTotal = accounts.filter { !walletCodes.contains(it.bankCode) }.sumOf { it.balance }
                 val walletTotal = accounts.filter { walletCodes.contains(it.bankCode) }.sumOf { it.balance }
@@ -61,7 +75,8 @@ class HomeViewModel @Inject constructor(
                     bankTotal = bankTotal,
                     walletTotal = walletTotal,
                     hidden = hidden,
-                    isEmpty = accounts.isEmpty()
+                    isEmpty = accounts.isEmpty(),
+                    isDemoData = demoLoaded
                 )
             }.collect { _uiState.value = it }
         }

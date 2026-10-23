@@ -34,6 +34,18 @@ interface BankAccountDao {
     @Query("SELECT * FROM bank_accounts WHERE bankCode = :bankCode AND accountMask = :accountMask LIMIT 1")
     suspend fun findAccount(bankCode: String, accountMask: String): BankAccountEntity?
 
+    @Query("SELECT * FROM bank_accounts WHERE bankCode = :bankCode")
+    suspend fun getAccountsByBankOnce(bankCode: String): List<BankAccountEntity>
+
+    @Query("SELECT * FROM bank_accounts")
+    suspend fun getAllAccountsOnce(): List<BankAccountEntity>
+
+    @Query("UPDATE bank_accounts SET accountMask = :accountMask WHERE id = :id")
+    suspend fun updateMask(id: Long, accountMask: String)
+
+    @Query("DELETE FROM bank_accounts WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(account: BankAccountEntity): Long
 

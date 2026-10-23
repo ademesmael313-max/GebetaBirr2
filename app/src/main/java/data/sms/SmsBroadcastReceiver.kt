@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import android.util.Log
+import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.util.NotificationHelper
 import dagger.hilt.android.AndroidEntryPoint
@@ -19,6 +20,7 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
 
     @Inject lateinit var parser: EthiopianSmsParser
     @Inject lateinit var repository: FinanceRepository
+    @Inject lateinit var prefs: UserPreferences
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -34,6 +36,7 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
 
         scope.launch {
             try {
+                var demoCleared = false
                 for ((sender, parts) in grouped) {
                     if (sender.isBlank()) continue
                     val fullBody = parts.joinToString("") { it.messageBody ?: "" }
@@ -41,6 +44,16 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
 
                     val parsed = parser.parse(sender, fullBody, timestamp)
                     if (parsed != null) {
+                        // A real message replaces the built-in samples instead of mixing with them.
+                        if (!demoCleared) {
+                            if (prefs.isDemoDataLoaded() ||
+                                DemoSmsSeeder.isDemoOnly(repository.getAccountSnapshot())
+                            ) {
+                                repository.deleteAllData()
+                                prefs.setDemoDataLoaded(false)
+                            }
+                            demoCleared = true
+                        }
                         repository.processParsedSms(parsed)
                         NotificationHelper.showBalanceUpdate(
                             context,
