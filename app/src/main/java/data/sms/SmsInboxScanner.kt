@@ -53,10 +53,9 @@ class SmsInboxScanner @Inject constructor(
                 val body = it.getString(bodyIdx) ?: continue
                 val date = it.getLong(dateIdx)
 
-                val senderLower = sender.trim().lowercase()
-                val isBankSender = knownSenders.any { ks ->
-                    senderLower == ks || senderLower.contains(ks)
-                }
+                // Use the same sender-ID resolver as the parser (including numeric short codes
+                // such as Telebirr's 127 and country-prefixed variants).
+                val isBankSender = BankRegistry.findBySender(sender) != null
 
                 if (!isBankSender) {
                     val bodyLower = body.lowercase()

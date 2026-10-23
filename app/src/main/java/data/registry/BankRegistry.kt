@@ -6,6 +6,9 @@ import com.gebetabirr.ethiopia.domain.model.BankInfo
 
 object BankRegistry {
 
+    const val TELEBIRR_CODE = "TELEBIRR"
+    private const val TELEBIRR_SMS_SHORT_CODE = "127"
+
     val allBanks: List<BankInfo> = listOf(
         BankInfo("CBE", "Commercial Bank of Ethiopia", BankCategory.BANK,
             R.drawable.ic_logo_cbe, "#6A1B9A",
@@ -82,9 +85,9 @@ object BankRegistry {
         BankInfo("GOH", "Goh Betoch Bank", BankCategory.BANK,
             R.drawable.ic_logo_goh, "#D9531E",
             listOf("GohBank", "Goh")),
-        BankInfo("TELEBIRR", "telebirr", BankCategory.WALLET,
+        BankInfo(TELEBIRR_CODE, "telebirr", BankCategory.WALLET,
             R.drawable.ic_logo_telebirr, "#00AEEF",
-            listOf("telebirr", "127", "994")),
+            listOf("telebirr", TELEBIRR_SMS_SHORT_CODE, "994")),
         BankInfo("MPESA", "M-PESA", BankCategory.WALLET,
             R.drawable.ic_logo_mpesa, "#43B02A",
             listOf("M-PESA", "MPESA", "Safaricom")),
@@ -112,13 +115,30 @@ object BankRegistry {
         map
     }
 
+    private val numericSenderIds: Set<String> by lazy {
+        senderMap.keys.filter { key -> key.all(Char::isDigit) }.toSet()
+    }
+
     fun findBySender(sender: String): BankInfo? {
         val clean = sender.trim().lowercase()
         senderMap[clean]?.let { return it }
 
-        // Longest match wins: "cbebirr" must not be captured by the shorter "cbe" alias.
+        // Numeric SMS headers can arrive as short codes (Telebirr: 127) or with
+        // Ethiopia's country code prefixed (for example, +251127). Match those
+        // as complete IDs so an unrelated long number containing "127" doesn't
+        // get mistaken for a Telebirr sender.
+        val digits = clean.filter(Char::isDigit)
+        val withoutInternationalPrefix = digits.removePrefix("00").removePrefix("251")
+        if (withoutInternationalPrefix in numericSenderIds) {
+            senderMap[withoutInternationalPrefix]?.let { return it }
+        }
+        if (digits in numericSenderIds) {
+            senderMap[digits]?.let { return it }
+        }
+
+        // Longest text match wins: "cbebirr" must not be captured by the shorter "cbe" alias.
         return senderMap.entries
-            .filter { clean.contains(it.key) }
+            .filter { (key, _) -> key.any(Char::isLetter) && clean.contains(key) }
             .maxByOrNull { it.key.length }
             ?.value
     }

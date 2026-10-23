@@ -60,6 +60,11 @@ class FinanceRepositoryImpl @Inject constructor(
         // A placeholder row that has just been matched to a real account number is renamed
         // in place so the two never live side by side.
         if (account != null && account.accountMask != effectiveMask) {
+            transactionDao.rewriteAccountMask(
+                parsed.bankCode,
+                account.accountMask,
+                effectiveMask
+            )
             accountDao.updateMask(account.id, effectiveMask)
         }
 
@@ -115,6 +120,13 @@ class FinanceRepositoryImpl @Inject constructor(
      * growing pile of phantom accounts per bank and inflated the totals.
      */
     private suspend fun resolveAccount(bankCode: String, mask: String): BankAccountEntity? {
+        // Telebirr messages can expose different phone/account numbers in their bodies. Those
+        // values identify recipients or senders, not separate Telebirr wallets, so keep one row
+        // for the Telebirr bank and attach every message to its newest account row.
+        if (bankCode.equals(BankRegistry.TELEBIRR_CODE, ignoreCase = true)) {
+            return resolveTelebirrAccount()
+        }
+
         accountDao.findAccount(bankCode, mask)?.let { return it }
 
         val siblings = accountDao.getAccountsByBankOnce(bankCode)
@@ -131,6 +143,24 @@ class FinanceRepositoryImpl @Inject constructor(
         if (knownReal.isEmpty()) return siblings.firstOrNull()
 
         return null
+    }
+
+    /** Keep a single Telebirr account, retaining the newest balance and moving its history. */
+    private suspend fun resolveTelebirrAccount(): BankAccountEntity? {
+        val telebirrAccounts = accountDao.getAccountsByBankOnce(BankRegistry.TELEBIRR_CODE)
+        val canonical = telebirrAccounts.maxByOrNull { it.lastUpdated } ?: return null
+
+        for (duplicate in telebirrAccounts) {
+            if (duplicate.id == canonical.id) continue
+            transactionDao.rewriteAccountMask(
+                BankRegistry.TELEBIRR_CODE,
+                duplicate.accountMask,
+                canonical.accountMask
+            )
+            accountDao.deleteById(duplicate.id)
+        }
+
+        return canonical
     }
 
     override suspend fun repairAccounts() {
@@ -169,6 +199,9 @@ class FinanceRepositoryImpl @Inject constructor(
                 accountDao.deleteById(placeholder.id)
             }
         }
+
+        // Telebirr is a single wallet even when legacy SMS-derived masks differ.
+        resolveTelebirrAccount()
     }
 
     private fun normalizeMask(mask: String): String {
