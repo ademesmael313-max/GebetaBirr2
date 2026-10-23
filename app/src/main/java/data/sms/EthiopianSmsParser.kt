@@ -48,22 +48,22 @@ class EthiopianSmsParser @Inject constructor() {
     )
 
     private val accountPatterns = listOf(
-        // Keep any short visible prefix before the stars (CBE commonly sends 1****1234).
-        Regex("""((?<!\d)(?:\d{1,4}\*{2,}[0-9]{3,4}|\*{2,}[0-9]{3,4})(?!\d))"""),
+        // Keep visible prefixes before the stars (CBE uses 1****1234; wallets may use phones).
+        Regex("""((?<!\d)(?:\d{1,15}\s*\*{2,}[0-9]{3,4}|\*{2,}[0-9]{3,4})(?!\d))"""),
         Regex("""(?:A/C|Acct|Account|acct|a/c)\s*[:.\-]?\s*\*{0,4}([0-9]{4,})""", RegexOption.IGNORE_CASE),
         Regex("""(?:ending\s+with|ending)\s+([0-9]{4})""", RegexOption.IGNORE_CASE)
     )
 
     private val ownAccountContext = Regex(
-        """(?:your|my)\s+(?:(?:current|savings?|bank)\s+)?(?:account|a/c|acct)(?:\s+(?:number|no\.?))?$""",
+        """(?:your|my)\s+(?:[a-z-]+\s+)?(?:account|a/c|acct|wallet|phone(?:\s+number)?)(?:\s+(?:number|no\.?))?$""",
         RegexOption.IGNORE_CASE
     )
     private val fromAccountContext = Regex(
-        """from\s+(?:the\s+)?(?:account|a/c|acct)(?:\s+(?:number|no\.?))?$""",
+        """from\s+(?:(?:your|my|the)\s+)?(?:account|a/c|acct|wallet|phone(?:\s+number)?|mobile(?:\s+number)?)(?:\s+(?:number|no\.?))?$""",
         RegexOption.IGNORE_CASE
     )
     private val toAccountContext = Regex(
-        """to\s+(?:the\s+)?(?:account|a/c|acct)(?:\s+(?:number|no\.?))?$""",
+        """to\s+(?:(?:your|my|the)\s+)?(?:account|a/c|acct|wallet|phone(?:\s+number)?|mobile(?:\s+number)?)(?:\s+(?:number|no\.?))?$""",
         RegexOption.IGNORE_CASE
     )
 
