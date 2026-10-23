@@ -6,19 +6,32 @@ import java.util.Locale
 
 object CurrencyUtils {
 
-    private val formatter = DecimalFormat(
+    private fun formatter(): DecimalFormat = DecimalFormat(
         "#,##0.00",
         DecimalFormatSymbols(Locale.US)
     )
 
-    fun formatAmount(amount: Double): String = formatter.format(amount)
+    private const val MASK = "••••••"
+
+    fun formatAmount(amount: Double): String = formatter().format(amount)
+
+    /** Amount without currency prefix, masked when balances are hidden. */
+    fun formatAmountHidden(amount: Double, hidden: Boolean): String =
+        if (hidden) MASK else formatAmount(amount)
 
     fun formatBalance(amount: Double, hidden: Boolean): String {
-        return if (hidden) "••••••" else "ETB ${formatAmount(amount)}"
+        return if (hidden) MASK else "ETB ${formatAmount(amount)}"
     }
 
     fun formatSignedAmount(amount: Double, type: com.gebetabirr.ethiopia.domain.model.TransactionType): String {
         val sign = if (type == com.gebetabirr.ethiopia.domain.model.TransactionType.CREDIT) "+" else "-"
         return "${sign}ETB ${formatAmount(amount)}"
+    }
+
+    /** "+1,200.00" / "-1,200.00" without the currency prefix, masked when hidden. */
+    fun formatSignedAmount(amount: Double, isCredit: Boolean, hidden: Boolean): String {
+        if (hidden) return MASK
+        val sign = if (isCredit) "+" else "-"
+        return "$sign${formatAmount(amount)}"
     }
 }

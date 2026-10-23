@@ -13,7 +13,7 @@
     <string name="try_demo_data">Try with Sample Data</string>
     <string name="next">Next</string>
 
-    <!-- Home -->
+    <!-- Home dashboard -->
     <string name="total_balance">Total Balance</string>
     <string name="no_accounts_title">No Accounts Yet</string>
     <string name="no_accounts_subtitle">Grant SMS permission to auto-detect your bank balances, or try sample data.</string>
@@ -22,6 +22,29 @@
     <string name="tab_banks">Banks</string>
     <string name="tab_wallets">Wallets</string>
     <string name="tab_home">Home</string>
+    <string name="dashboard_title">Gebeta SMS</string>
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="greeting_subtitle">Your money, one place</string>
+    <string name="accounts_count">%1$d accounts</string>
+    <string name="show_balances">Show balances</string>
+    <string name="hide_balances">Hide balances</string>
+    <string name="total_net_worth">TOTAL NET WORTH</string>
+    <string name="today_in">Today In</string>
+    <string name="today_out">Today Out</string>
+    <string name="net_flow">Net Flow</string>
+    <string name="currency_etb_code">ETB</string>
+    <string name="accounts_and_wallets">Accounts &amp; Wallets</string>
+    <string name="verified_account">Verified Account</string>
+    <string name="verified_account_for_bank">%1$s • Verified Account</string>
+    <string name="available_balance">AVAILABLE BALANCE</string>
+    <string name="view_detail">View Detail</string>
+    <string name="view_all">View All</string>
+    <string name="show_less">Show less</string>
+    <string name="via_sms">via SMS</string>
+    <string name="recent_activity_subtitle">Recent activity at a glance</string>
+    <string name="no_transactions_yet">No transactions yet. Scan your SMS to import them.</string>
 
     <!-- Transactions -->
     <string name="transactions">Transactions</string>
