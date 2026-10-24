@@ -159,4 +159,17 @@ class EthiopianSmsParserTest {
         assertEquals(900.0, parsed.transactionAmount!!, 0.01)
         assertEquals(2100.0, parsed.balance!!, 0.01)
     }
+
+    @Test
+    fun squareBracketedCounterpartyNameIsExtracted() {
+        val body =
+            "Dear Customer ETB 900.00 has been paid to account 1****7744 [Sara Tesfaye]. " +
+                "Your current balance is ETB 2,100.00. Thanks for Banking with CBE."
+        val parsed = parser.parse("CBE", body, timestamp)
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals("****0000", parsed.accountMask)
+        assertEquals("****7744", parsed.counterpartyMask)
+        assertEquals("Sara Tesfaye", parsed.counterpartyName)
+    }
 }
