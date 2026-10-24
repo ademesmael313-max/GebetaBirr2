@@ -6,8 +6,8 @@
     <string name="onboarding_subtitle_1">ከ25+ ባንኮች እና 6 የሞባይል ቦርሳዎች ቀሪ ሂሳብዎን በአንድ ዳሽቦርድ ይከታተሉ።</string>
     <string name="onboarding_title_2">ራስ-ሰር የኤስኤምኤስ ማመሳሰል</string>
     <string name="onboarding_subtitle_2">ቀሪ ሂሳብ እና ግብይቶችን ለማውጣት በስልክዎ ላይ የባንክ ኤስኤምኤስ መልዕክቶችን እናነባለን።</string>
-    <string name="onboarding_title_3">100% ከመስመር ውጭ እና ግላዊ</string>
-    <string name="onboarding_subtitle_3">ምንም የኢንተርኔት ፈቃድ የለም። ሁሉም መረጃ በስልክዎ ላይ ይቀራል።</string>
+    <string name="onboarding_title_3">መረጃዎ በስልክዎ ላይ ይቆያል</string>
+    <string name="onboarding_subtitle_3">የገንዘብ መረጃዎ በዚህ ስልክ ላይ ይቀመጣል። አማራጭ የጂሜይል ማመሳሰል የክሪፕቶ ልውውጥ ኢሜይሎችን ለማንበብ ኢንተርኔት ይጠቀማል፤ የኢሜይል ይዘትዎ ወደ GebetaBirr አገልጋይ አይላክም።</string>
     <string name="grant_permissions">የኤስኤምኤስ ፈቃድ ስጡ</string>
     <string name="try_demo_data">በናሙና መረጃ ይሞክሩ</string>
     <string name="next">ቀጣይ</string>
@@ -69,6 +69,30 @@
     <string name="largest_first">ትልቁን መጀመሪያ</string>
     <string name="internal_transfer">በራስ ሂሳቦች መካከል ዝውውር</string>
 
+    <string name="crypto_balances">ክሪፕቶ</string>
+    <string name="crypto_gmail_heading">የጂሜይል ቀሪ ሂሳብ ፍለጋ</string>
+    <string name="crypto_gmail_disclosure">የንባብ ብቻ የጂሜይል ፈቃድ ሁሉንም መልዕክቶች ማየት ይችላል። GebetaBirr ከBinance፣ Coinbase፣ Kraken፣ Bybit እና OKX የቀሪ ሂሳብ መልዕክቶችን ብቻ ይፈልጋል፤ በእያንዳንዱ ቃኝት ከእያንዳንዱ ልውውጥ እስከ 100 የቅርብ ጊዜ መልዕክቶችን ይመለከታል። ኢሜይሉ በዚህ ስልክ ላይ ይተነተናል፤ ወደ GebetaBirr አገልጋይ አይላክም።</string>
+    <string name="crypto_email_balance_note">ኢሜይል ቀጥተኛ የልውውጥ ግንኙነት አይደለም። የሚታየው መጠን በኢሜይሉ ቀን ላይ የተመሰረተ ነው፤ ከግብይት ወይም ከተቀማጭ መጠን ቀሪ ሂሳብ አይገመትም።</string>
+    <string name="crypto_gmail_consent_title">የጂሜይል የንባብ ፈቃድ ይፈቅዱ?</string>
+    <string name="crypto_gmail_consent_body">Google የጂሜይል የንባብ ብቻ ፈቃድ እንዲሰጡ ይጠይቃል። ይህ ፈቃድ በተመረጠው የጂሜይል ሳጥን ያሉ ሁሉንም መልዕክቶች ማንበብ ይችላል። GebetaBirr ከአምስቱ ልውውጦች እስከ 100 የቅርብ ጊዜ የቀሪ ሂሳብ መልዕክቶችን ይፈልጋል፣ በስልኩ ላይ ይተነትናል፣ የልውውጡን ስም፣ የንብረት ምልክት፣ የተገኘውን መጠንና የኢሜይል ቀን ብቻ ያስቀምጣል። ኢሜይል መላክ ወይም መሰረዝ አይችልም።</string>
+    <string name="crypto_continue">ቀጥል</string>
+    <string name="cancel">ሰርዝ</string>
+    <string name="crypto_gmail_auth_cancelled">የጂሜይል ፈቃድ ተሰርዟል።</string>
+    <string name="crypto_gmail_auth_failed">የጂሜይል ፈቃድ ማግኘት አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="crypto_gmail_setup_required">ለዚህ መተግበሪያ የGoogle OAuth አልተዋቀረም። በፕሮጀክቱ ውስጥ ያለውን የጂሜይል ማዋቀሪያ መመሪያ ይከተሉ።</string>
+    <string name="crypto_connect_and_scan">ጂሜይልን አገናኝ እና ቃኝ</string>
+    <string name="crypto_scan_again">ጂሜይልን እንደገና ቃኝ</string>
+    <string name="crypto_sync_complete">በ%2$d ተዛማጅ ኢሜይሎች ውስጥ %1$d የንብረት ቀሪ ሂሳቦች ተገኝተዋል።</string>
+    <string name="crypto_no_snapshots">%1$d ተዛማጅ ኢሜይሎች ተቃኝተዋል፣ ግን ግልጽ የንብረት ቀሪ ሂሳብ አልተገኘም።</string>
+    <string name="crypto_empty_title">ገና የክሪፕቶ ቀሪ ሂሳብ የለም</string>
+    <string name="crypto_empty_body">ከአምስቱ ልውውጦች ግልጽ የቀሪ ሂሳብ መልዕክቶችን ለመፈለግ ጂሜይልን ያገናኙ። የልውውጥና የንብረት ስሞች፣ የተተነተኑ መጠኖች እና የኢሜይል ቀኖች ብቻ በስልኩ ላይ ይቀመጣሉ።</string>
+    <string name="crypto_last_updated_note">እነዚህ ከኢሜይል የተገኙ ቅጽበታዊ መዝገቦች ናቸው፤ ቀጥተኛ ቀሪ ሂሳብ አይደሉም። መጠኑን ከመጠቀምዎ በፊት የኢሜይሉን ቀን ይመልከቱ።</string>
+    <string name="crypto_email_as_of">የኢሜይል ቀን፦ %1$s</string>
+    <string name="crypto_manage_google_access">የጂሜይል ፈቃድን አስተዳድር ወይም ሰርዝ</string>
+    <string name="crypto_clear_local">የተቀመጡ የክሪፕቶ ቀሪ ሂሳቦችን ሰርዝ</string>
+    <string name="crypto_clear_local_confirm">ይህ በስልክ ላይ የተቀመጡ የክሪፕቶ መዝገቦችን ይሰርዛል። የGoogle ፈቃድን አይሰርዝም፤ ለዚያ የጂሜይል ፈቃድን ያስተዳድሩ።</string>
+    <string name="crypto_clear">ሰርዝ</string>
+
     <string name="analytics">ትንተና</string>
     <string name="balance_distribution">የቀሪ ሂሳብ ስርጭት</string>
     <string name="possible_recurring_payments">ሊደጋገሙ የሚችሉ ክፍያዎች</string>
@@ -90,8 +114,8 @@
     <string name="load_demo">ናሙና መረጃ ጫኑ</string>
     <string name="load_demo_desc">የናሙና የኢትዮጵያ ባንክ መረጃ ያክሉ</string>
     <string name="clear_data">ሁሉንም መረጃ ያጽዱ</string>
-    <string name="clear_data_desc">ሂሳቦችን፣ ግብይቶችን እና የኤስኤምኤስ ግምገማዎችን ይሰርዙ</string>
-    <string name="clear_data_confirm">ይህ ሂሳቦችዎን፣ ግብይቶችዎን እና የኤስኤምኤስ ግምገማዎችን በቋሚነት ይሰርዛል። ይቀጥሉ?</string>
+    <string name="clear_data_desc">ሂሳቦችን፣ ግብይቶችን፣ የኤስኤምኤስ ግምገማዎችን እና የክሪፕቶ መዝገቦችን ይሰርዙ</string>
+    <string name="clear_data_confirm">ይህ ሂሳቦችዎን፣ ግብይቶችዎን፣ የኤስኤምኤስ ግምገማዎችን እና በስልክ የተቀመጡ የክሪፕቶ መዝገቦችን በቋሚነት ይሰርዛል። የጂሜይል ፈቃድን አይሰርዝም። ይቀጥሉ?</string>
     <string name="demo_banner_title">የናሙና መረጃ</string>
     <string name="demo_banner_desc">እነዚህ ሂሳቦችና ቀሪ ሂሳቦች ምሳሌዎች ናቸው፣ እውነተኛ ገንዘብዎ አይደሉም። ለመተካት ኤስኤምኤስዎን ይቃኙ።</string>
 
