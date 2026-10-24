@@ -119,15 +119,22 @@ class FinanceRepositoryImpl @Inject constructor(
         }
 
         if (parsed.transactionType != null && parsed.transactionAmount != null) {
-            // Re-scanning the inbox must not duplicate the same SMS as a new transaction.
-            val alreadyStored = transactionDao.countMatching(
+            // A rescan should enrich previously imported rows with the latest parser fields
+            // (especially CBE counterparty data and the original SMS), not just skip duplicates.
+            val smsBody = parsed.rawBody.ifBlank { parsed.description }
+            val updatedRows = transactionDao.updateMatching(
                 bankCode = parsed.bankCode,
                 accountMask = effectiveMask,
                 type = parsed.transactionType.name,
                 amount = parsed.transactionAmount,
-                timestamp = parsed.timestamp
-            ) > 0
-            if (!alreadyStored) {
+                timestamp = parsed.timestamp,
+                description = parsed.description,
+                smsBody = smsBody,
+                runningBalance = parsed.balance,
+                counterpartyName = parsed.counterpartyName,
+                counterpartyMask = parsedCounterpartyMask
+            )
+            if (updatedRows == 0) {
                 val txEntity = TransactionEntity(
                     bankCode = parsed.bankCode,
                     accountMask = effectiveMask,
@@ -135,7 +142,7 @@ class FinanceRepositoryImpl @Inject constructor(
                     amount = parsed.transactionAmount,
                     description = parsed.description,
                     timestamp = parsed.timestamp,
-                    smsBody = parsed.rawBody.ifEmpty { parsed.description },
+                    smsBody = smsBody,
                     runningBalance = parsed.balance,
                     counterpartyName = parsed.counterpartyName,
                     counterpartyMask = parsedCounterpartyMask
