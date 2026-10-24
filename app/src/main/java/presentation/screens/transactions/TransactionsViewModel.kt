@@ -68,7 +68,9 @@ class TransactionsViewModel @Inject constructor(
             filtered = filtered.filter {
                 it.description.lowercase().contains(q) ||
                         it.bankCode.lowercase().contains(q) ||
-                        it.smsBody.lowercase().contains(q)
+                        it.smsBody.lowercase().contains(q) ||
+                        it.counterpartyName?.lowercase()?.contains(q) == true ||
+                        it.counterpartyMask?.lowercase()?.contains(q) == true
             }
         }
 

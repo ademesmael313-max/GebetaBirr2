@@ -14,5 +14,9 @@ data class TransactionEntity(
     val description: String,
     val timestamp: Long,
     val smsBody: String,
-    val runningBalance: Double?
+    val runningBalance: Double?,
+    /** Sender/receiver account holder name — belongs to the transaction, never to the account list. */
+    val counterpartyName: String? = null,
+    /** Sender/receiver masked account number — belongs to the transaction, never to the account list. */
+    val counterpartyMask: String? = null
 )

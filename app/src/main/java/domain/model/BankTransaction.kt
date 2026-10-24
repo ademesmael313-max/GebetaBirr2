@@ -9,5 +9,9 @@ data class BankTransaction(
     val description: String,
     val timestamp: Long,
     val smsBody: String,
-    val runningBalance: Double? = null
+    val runningBalance: Double? = null,
+    /** Name of the transfer counterparty (sender on credits, receiver on debits), if known. */
+    val counterpartyName: String? = null,
+    /** Masked account number of the transfer counterparty, if known. */
+    val counterpartyMask: String? = null
 )

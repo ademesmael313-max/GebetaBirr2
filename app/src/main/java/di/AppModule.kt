@@ -2,6 +2,8 @@ package com.gebetabirr.ethiopia.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gebetabirr.ethiopia.data.local.AppDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
@@ -19,6 +21,17 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    /**
+     * v1 → v2: sender/receiver (counterparty) columns on transactions. These belong to the
+     * transaction record only — never to the bank account list.
+     */
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN counterpartyName TEXT")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN counterpartyMask TEXT")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -26,7 +39,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "gebeta_birr.db"
-        ).build()
+        ).addMigrations(MIGRATION_1_2).build()
     }
 
     @Provides

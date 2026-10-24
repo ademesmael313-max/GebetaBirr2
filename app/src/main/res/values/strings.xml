@@ -50,6 +50,8 @@
     <string name="transactions">Transactions</string>
     <string name="search_transactions">Search transactions…</string>
     <string name="transaction_history">Transaction History</string>
+    <string name="tx_from">From</string>
+    <string name="tx_to">To</string>
 
     <!-- Analytics -->
     <string name="analytics">Analytics</string>

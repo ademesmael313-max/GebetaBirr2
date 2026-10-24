@@ -7,5 +7,11 @@ data class ParsedSms(
     val transactionAmount: Double?,
     val balance: Double?,
     val description: String,
-    val timestamp: Long
+    val timestamp: Long,
+    /** Name of the transfer counterparty (sender on credits, receiver on debits), if the SMS names them. */
+    val counterpartyName: String? = null,
+    /** Masked account number of the transfer counterparty. Never a user-owned account. */
+    val counterpartyMask: String? = null,
+    /** Unmodified SMS body, kept for search and debugging. */
+    val rawBody: String = ""
 )
