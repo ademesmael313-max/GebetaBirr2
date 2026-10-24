@@ -75,6 +75,14 @@
     <string name="demo_banner_title">Sample data</string>
     <string name="demo_banner_desc">These accounts and balances are examples, not your real money. Scan your SMS to replace them.</string>
 
+    <!-- Contact the builder -->
+    <string name="contact">Contact</string>
+    <string name="contact_builder">Contact the Builder</string>
+    <string name="contact_builder_desc">Instagram &amp; GitHub</string>
+    <string name="contact_instagram">Instagram</string>
+    <string name="contact_github">GitHub</string>
+    <string name="contact_no_browser">Unable to open the link</string>
+
     <!-- Lock -->
     <string name="enter_pin">Enter PIN</string>
     <string name="incorrect_pin">Incorrect PIN. Try again.</string>

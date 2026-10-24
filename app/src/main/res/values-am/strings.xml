@@ -70,6 +70,13 @@
     <string name="demo_banner_title">የናሙና መረጃ</string>
     <string name="demo_banner_desc">እነዚህ ሂሳቦችና ቀሪ ሂሳቦች ምሳሌዎች ናቸው፣ እውነተኛ ገንዘብዎ አይደሉም። ለመተካት ኤስኤምኤስዎን ይቃኙ።</string>
 
+    <string name="contact">አግኙን</string>
+    <string name="contact_builder">የገንቢውን ያገኙ</string>
+    <string name="contact_builder_desc">ኢንስታግራም እና ጂትሃብ</string>
+    <string name="contact_instagram">ኢንስታግራም</string>
+    <string name="contact_github">GitHub</string>
+    <string name="contact_no_browser">አገናኙን መክፈት አልቻለም</string>
+
     <string name="enter_pin">ፒን ያስገቡ</string>
     <string name="incorrect_pin">ስህተት ፒን። እንደገና ይሞክሩ።</string>
 </resources>
