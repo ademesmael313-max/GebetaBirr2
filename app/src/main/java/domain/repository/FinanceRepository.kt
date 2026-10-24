@@ -23,7 +23,7 @@ interface FinanceRepository {
 
     suspend fun processParsedSms(parsed: ParsedSms)
 
-    /** Collapses duplicate/placeholder account rows and re-points their transactions. */
+    /** Keeps one canonical account row per bank and re-points its transactions. */
     suspend fun repairAccounts()
 
     suspend fun upsertAccount(account: BankAccount)

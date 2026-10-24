@@ -13,6 +13,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     fun getAllTransactions(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT bankCode, counterpartyMask FROM transactions WHERE counterpartyMask IS NOT NULL")
+    suspend fun getCounterpartyMasks(): List<CounterpartyMaskRow>
+
     @Query("SELECT * FROM transactions WHERE bankCode = :bankCode ORDER BY timestamp DESC")
     fun getTransactionsByBank(bankCode: String): Flow<List<TransactionEntity>>
 
@@ -86,3 +89,8 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions")
     suspend fun getCount(): Int
 }
+
+data class CounterpartyMaskRow(
+    val bankCode: String,
+    val counterpartyMask: String?
+)

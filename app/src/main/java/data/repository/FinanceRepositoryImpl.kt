@@ -32,21 +32,27 @@ class FinanceRepositoryImpl @Inject constructor(
     private val counterpartyMaskSeen = ConcurrentHashMap<String, MutableSet<String>>()
 
     override fun getAllAccounts(): Flow<List<BankAccount>> =
-        accountDao.getAllAccounts().map { list -> list.map { it.toDomain() } }
+        accountDao.getAllAccounts().map { rows ->
+            oneAccountPerBank(rows).map { it.toDomain() }
+        }
 
     override fun getAccountsByCategory(isWallet: Boolean): Flow<List<BankAccount>> =
-        accountDao.getAllAccounts().map { list ->
-            list.filter { entity ->
-                val isW = BankRegistry.walletCodes.contains(entity.bankCode)
-                isW == isWallet
-            }.map { it.toDomain() }
+        accountDao.getAllAccounts().map { rows ->
+            oneAccountPerBank(rows)
+                .filter { entity ->
+                    val isW = BankRegistry.walletCodes.contains(entity.bankCode)
+                    isW == isWallet
+                }
+                .map { it.toDomain() }
         }
 
     override fun getAccountById(id: Long): Flow<BankAccount?> =
         accountDao.getAccountById(id).map { it?.toDomain() }
 
     override fun getAccountsByBank(bankCode: String): Flow<List<BankAccount>> =
-        accountDao.getAccountsByBank(bankCode).map { list -> list.map { it.toDomain() } }
+        accountDao.getAccountsByBank(bankCode).map { rows ->
+            oneAccountPerBank(rows).map { it.toDomain() }
+        }
 
     override fun getAllTransactions(): Flow<List<BankTransaction>> =
         transactionDao.getAllTransactions().map { list -> list.map { it.toDomain() } }
@@ -81,11 +87,16 @@ class FinanceRepositoryImpl @Inject constructor(
                 .add(parsedCounterpartyMask)
         }
 
-        val account = resolveAccount(parsed.bankCode, requestedMask)
+        val account = resolveAccount(parsed.bankCode)
+        val normalizedAccountMask = account?.let { normalizeMask(it.accountMask) }
+        val accountIsCounterparty = normalizedAccountMask != null &&
+            normalizedAccountMask in counterpartyMaskSeen[parsed.bankCode].orEmpty() &&
+            normalizedAccountMask !in ownMaskSeen[parsed.bankCode].orEmpty()
         val effectiveMask = when {
             account == null -> requestedMask
             requestedMask == UNKNOWN_MASK -> account.accountMask
             account.accountMask == UNKNOWN_MASK -> requestedMask
+            accountIsCounterparty -> requestedMask
             else -> account.accountMask
         }
 
@@ -160,7 +171,7 @@ class FinanceRepositoryImpl @Inject constructor(
      * `****0000` account, and a "known" mask could not be linked to it either. That produced a
      * growing pile of phantom accounts per bank and inflated the totals.
      */
-    private suspend fun resolveAccount(bankCode: String, mask: String): BankAccountEntity? {
+    private suspend fun resolveAccount(bankCode: String): BankAccountEntity? {
         // Telebirr messages can expose different phone/account numbers in their bodies. Those
         // values identify recipients or senders, not separate Telebirr wallets, so keep one row
         // for the Telebirr bank and attach every message to its newest account row.
@@ -168,22 +179,17 @@ class FinanceRepositoryImpl @Inject constructor(
             return resolveTelebirrAccount()
         }
 
-        accountDao.findAccount(bankCode, mask)?.let { return it }
-
         val siblings = accountDao.getAccountsByBankOnce(bankCode)
         if (siblings.isEmpty()) return null
 
-        if (mask == UNKNOWN_MASK) {
-            // Unknown account number: attach it to what we already know for this bank instead of
-            // inventing an extra `****0000` account every time.
-            return siblings.singleOrNull() ?: siblings.maxByOrNull { it.lastUpdated }
-        }
-
-        // A real account number showed up: adopt the placeholder row when it is all we know.
-        val knownReal = siblings.filter { it.accountMask != UNKNOWN_MASK }
-        if (knownReal.isEmpty()) return siblings.firstOrNull()
-
-        return null
+        // This app intentionally keeps one account row per institution. If SMS mentions a
+        // different own-account mask, attach it to the bank's canonical row instead of creating
+        // another account. A known own mask outranks masks seen only as transfer counterparties.
+        return chooseCanonicalAccount(
+            siblings,
+            ownMasks = ownMaskSeen[bankCode].orEmpty(),
+            counterpartyMasks = counterpartyMaskSeen[bankCode].orEmpty()
+        )
     }
 
     /** Keep a single Telebirr account, retaining the newest balance and moving its history. */
@@ -277,9 +283,85 @@ class FinanceRepositoryImpl @Inject constructor(
         // Telebirr is a single wallet even when legacy SMS-derived masks differ.
         resolveTelebirrAccount()
 
+        // The dashboard is intentionally one account row per bank/wallet. Fold any remaining
+        // distinct masks into one canonical row while retaining the newest balance and history.
+        collapseAccountsPerBank()
+
         // Folding accounts re-points transactions under one mask — collapse exact twins that
         // this re-attribution creates (same SMS parsed before and after the fold).
         transactionDao.dedupeTransactions()
+    }
+
+    private suspend fun collapseAccountsPerBank() {
+        val accountRows = accountDao.getAllAccountsOnce()
+        if (accountRows.isEmpty()) return
+
+        val persistedCounterpartyMasks = transactionDao.getCounterpartyMasks()
+            .groupBy { it.bankCode }
+            .mapValues { (_, rows) ->
+                rows.mapNotNull { row -> row.counterpartyMask?.let(::normalizeMask) }.toSet()
+            }
+
+        for ((bankCode, rows) in accountRows.groupBy { it.bankCode }) {
+            if (rows.size < 2) continue
+            val ownMasks = ownMaskSeen[bankCode].orEmpty()
+            val counterpartyMasks = counterpartyMaskSeen[bankCode].orEmpty() +
+                persistedCounterpartyMasks[bankCode].orEmpty()
+            var canonical = chooseCanonicalAccount(rows, ownMasks, counterpartyMasks) ?: continue
+
+            for (duplicate in rows.filter { it.id != canonical.id }.sortedByDescending { it.lastUpdated }) {
+                if (duplicate.lastUpdated > canonical.lastUpdated) {
+                    canonical = canonical.copy(
+                        balance = duplicate.balance,
+                        lastUpdated = duplicate.lastUpdated
+                    )
+                    accountDao.upsert(canonical)
+                }
+                if (duplicate.accountMask != canonical.accountMask) {
+                    transactionDao.rewriteAccountMask(
+                        bankCode,
+                        duplicate.accountMask,
+                        canonical.accountMask
+                    )
+                }
+                accountDao.deleteById(duplicate.id)
+            }
+        }
+    }
+
+    private fun oneAccountPerBank(rows: List<BankAccountEntity>): List<BankAccountEntity> =
+        rows.groupBy { it.bankCode }
+            .values
+            .mapNotNull { bankRows ->
+                val bankCode = bankRows.first().bankCode
+                chooseCanonicalAccount(
+                    bankRows,
+                    ownMasks = ownMaskSeen[bankCode].orEmpty(),
+                    counterpartyMasks = counterpartyMaskSeen[bankCode].orEmpty()
+                )
+            }
+            .sortedBy { it.bankCode }
+
+    private fun chooseCanonicalAccount(
+        rows: List<BankAccountEntity>,
+        ownMasks: Set<String> = emptySet(),
+        counterpartyMasks: Set<String> = emptySet()
+    ): BankAccountEntity? {
+        if (rows.isEmpty()) return null
+
+        val normalizedOwnMasks = ownMasks.map(::normalizeMask).toSet()
+        val normalizedCounterpartyMasks = counterpartyMasks.map(::normalizeMask).toSet() - normalizedOwnMasks
+        val positivelyOwnedRows = rows.filter { normalizeMask(it.accountMask) in normalizedOwnMasks }
+        val nonCounterpartyRows = rows.filter { normalizeMask(it.accountMask) !in normalizedCounterpartyMasks }
+        val candidates = when {
+            positivelyOwnedRows.isNotEmpty() -> positivelyOwnedRows
+            nonCounterpartyRows.isNotEmpty() -> nonCounterpartyRows
+            else -> rows
+        }
+        val realAccountRows = candidates.filter { normalizeMask(it.accountMask) != UNKNOWN_MASK }
+        return (realAccountRows.ifEmpty { candidates })
+            .sortedWith(compareByDescending<BankAccountEntity> { it.lastUpdated }.thenBy { it.id })
+            .firstOrNull()
     }
 
     private fun normalizeMask(mask: String): String {
@@ -289,21 +371,68 @@ class FinanceRepositoryImpl @Inject constructor(
 
 
     override suspend fun upsertAccount(account: BankAccount) {
-        val existing = accountDao.findAccount(account.bankCode, account.accountMask)
-        val entity = BankAccountEntity(
-            id = existing?.id ?: account.id,
-            bankCode = account.bankCode,
-            accountMask = account.accountMask,
-            balance = account.balance,
-            lastUpdated = account.lastUpdated
+        val siblings = accountDao.getAccountsByBankOnce(account.bankCode)
+        val existing = chooseCanonicalAccount(siblings)
+        if (existing == null) {
+            accountDao.upsert(
+                BankAccountEntity(
+                    id = account.id,
+                    bankCode = account.bankCode,
+                    accountMask = account.accountMask,
+                    balance = account.balance,
+                    lastUpdated = account.lastUpdated
+                )
+            )
+            return
+        }
+
+        val incomingMask = normalizeMask(account.accountMask)
+        val effectiveMask = if (
+            normalizeMask(existing.accountMask) == UNKNOWN_MASK && incomingMask != UNKNOWN_MASK
+        ) {
+            incomingMask
+        } else {
+            existing.accountMask
+        }
+        if (existing.accountMask != effectiveMask) {
+            transactionDao.rewriteAccountMask(account.bankCode, existing.accountMask, effectiveMask)
+        }
+        val useIncomingBalance = account.lastUpdated >= existing.lastUpdated
+        accountDao.upsert(
+            existing.copy(
+                accountMask = effectiveMask,
+                balance = if (useIncomingBalance) account.balance else existing.balance,
+                lastUpdated = maxOf(existing.lastUpdated, account.lastUpdated)
+            )
         )
-        accountDao.upsert(entity)
+        if (siblings.size > 1) collapseAccountsPerBank()
     }
 
     override suspend fun insertTransaction(transaction: BankTransaction) {
+        var bankRows = accountDao.getAccountsByBankOnce(transaction.bankCode)
+        if (bankRows.size > 1) {
+            collapseAccountsPerBank()
+            bankRows = accountDao.getAccountsByBankOnce(transaction.bankCode)
+        }
+        val bankAccount = chooseCanonicalAccount(bankRows)
+        val transactionMask = normalizeMask(transaction.accountMask)
+        val effectiveMask = when {
+            bankAccount == null -> transaction.accountMask
+            normalizeMask(bankAccount.accountMask) == UNKNOWN_MASK && transactionMask != UNKNOWN_MASK ->
+                transactionMask
+            else -> bankAccount.accountMask
+        }
+        if (bankAccount != null && bankAccount.accountMask != effectiveMask) {
+            transactionDao.rewriteAccountMask(
+                transaction.bankCode,
+                bankAccount.accountMask,
+                effectiveMask
+            )
+            accountDao.updateMask(bankAccount.id, effectiveMask)
+        }
         val entity = TransactionEntity(
             bankCode = transaction.bankCode,
-            accountMask = transaction.accountMask,
+            accountMask = effectiveMask,
             type = transaction.type.name,
             amount = transaction.amount,
             description = transaction.description,
@@ -323,10 +452,11 @@ class FinanceRepositoryImpl @Inject constructor(
 
     override suspend fun getTransactionCount(): Int = transactionDao.getCount()
 
-    override suspend fun getAccountCount(): Int = accountDao.getCount()
+    override suspend fun getAccountCount(): Int =
+        oneAccountPerBank(accountDao.getAllAccountsOnce()).size
 
     override suspend fun getAccountSnapshot(): List<BankAccount> =
-        accountDao.getAllAccountsOnce().map { it.toDomain() }
+        oneAccountPerBank(accountDao.getAllAccountsOnce()).map { it.toDomain() }
 
     private fun BankAccountEntity.toDomain() = BankAccount(
         id = id,
