@@ -6,6 +6,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gebetabirr.ethiopia.data.local.AppDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
+import com.gebetabirr.ethiopia.data.local.dao.CryptoBalanceDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
 import com.gebetabirr.ethiopia.data.repository.FinanceRepositoryImpl
@@ -58,6 +59,24 @@ object DatabaseModule {
         }
     }
 
+    /** v3 → v4: latest parsed crypto balance snapshots from exchange email. */
+    private val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS crypto_balances (
+                    exchangeCode TEXT NOT NULL,
+                    asset TEXT NOT NULL,
+                    exchangeName TEXT NOT NULL,
+                    amount TEXT NOT NULL,
+                    asOfEpochMs INTEGER NOT NULL,
+                    PRIMARY KEY(exchangeCode, asset)
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -65,7 +84,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "gebeta_birr.db"
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
     }
 
     @Provides
@@ -76,6 +95,9 @@ object DatabaseModule {
 
     @Provides
     fun provideSmsReviewDao(db: AppDatabase): SmsReviewDao = db.smsReviewDao()
+
+    @Provides
+    fun provideCryptoBalanceDao(db: AppDatabase): CryptoBalanceDao = db.cryptoBalanceDao()
 }
 
 @Module

@@ -7,8 +7,8 @@
     <string name="onboarding_subtitle_1">Track balances from 25+ banks and 6 mobile wallets in one unified dashboard.</string>
     <string name="onboarding_title_2">Automatic SMS Sync</string>
     <string name="onboarding_subtitle_2">We read bank SMS messages on your device to extract balances and transactions automatically.</string>
-    <string name="onboarding_title_3">100% Offline &amp; Private</string>
-    <string name="onboarding_subtitle_3">Zero internet access. All data stays on your phone. Your finances are completely private.</string>
+    <string name="onboarding_title_3">Local-first &amp; Private</string>
+    <string name="onboarding_subtitle_3">Your finance data stays on this phone. Optional Gmail syncing uses the internet to read exchange emails; GebetaBirr does not send your email content or balances to its own server.</string>
     <string name="grant_permissions">Grant SMS Permissions</string>
     <string name="try_demo_data">Try with Sample Data</string>
     <string name="next">Next</string>
@@ -72,6 +72,31 @@
     <string name="largest_first">Largest first</string>
     <string name="internal_transfer">Internal transfer</string>
 
+    <!-- Crypto balances from exchange emails -->
+    <string name="crypto_balances">Crypto</string>
+    <string name="crypto_gmail_heading">Gmail balance scan</string>
+    <string name="crypto_gmail_disclosure">Read-only Gmail permission can access every message. GebetaBirr searches only balance-related messages from Binance, Coinbase, Kraken, Bybit, and OKX, up to the 100 newest matching messages per exchange per scan. Email content is processed on this phone; no GebetaBirr server receives it.</string>
+    <string name="crypto_email_balance_note">Email is not a live exchange connection. A displayed amount is only as current as the email date; the app will not guess balances from trade or deposit amounts.</string>
+    <string name="crypto_gmail_consent_title">Allow Gmail read access?</string>
+    <string name="crypto_gmail_consent_body">Google will ask you to authorize read-only Gmail access. This permission can read all messages in the selected mailbox. GebetaBirr will search up to the 100 newest balance-related messages per exchange from Binance, Coinbase, Kraken, Bybit, and OKX, parse them on this phone, and save only the exchange, asset, detected amount, and email date. It cannot send or delete email.</string>
+    <string name="crypto_continue">Continue</string>
+    <string name="cancel">Cancel</string>
+    <string name="crypto_gmail_auth_cancelled">Gmail authorization was canceled.</string>
+    <string name="crypto_gmail_auth_failed">Could not authorize Gmail. Please try again.</string>
+    <string name="crypto_gmail_setup_required">Google OAuth is not configured for this app. Follow the Gmail setup instructions in the project.</string>
+    <string name="crypto_connect_and_scan">Connect Gmail and scan</string>
+    <string name="crypto_scan_again">Scan Gmail again</string>
+    <string name="crypto_sync_complete">Found %1$d asset balances in %2$d matching emails.</string>
+    <string name="crypto_no_snapshots">Scanned %1$d matching emails but found no clear per-asset balance summary.</string>
+    <string name="crypto_empty_title">No crypto snapshots yet</string>
+    <string name="crypto_empty_body">Connect Gmail to search for explicit balance summaries from the five exchanges. Only exchange and asset labels, parsed amounts, and email dates are saved on this phone.</string>
+    <string name="crypto_last_updated_note">These are email snapshots, not live balances. Check each email date before relying on an amount.</string>
+    <string name="crypto_email_as_of">Email dated %1$s</string>
+    <string name="crypto_manage_google_access">Manage or revoke Gmail access</string>
+    <string name="crypto_clear_local">Clear saved crypto balances</string>
+    <string name="crypto_clear_local_confirm">This deletes the parsed crypto snapshots saved on this phone. It does not revoke Google access; use Manage or revoke Gmail access to remove the permission.</string>
+    <string name="crypto_clear">Clear</string>
+
     <!-- Analytics -->
     <string name="analytics">Analytics</string>
     <string name="balance_distribution">Balance Distribution</string>
@@ -95,8 +120,8 @@
     <string name="load_demo">Load Demo Data</string>
     <string name="load_demo_desc">Add sample Ethiopian bank data</string>
     <string name="clear_data">Clear All Data</string>
-    <string name="clear_data_desc">Delete accounts, transactions, and pending SMS reviews</string>
-    <string name="clear_data_confirm">This will permanently delete your accounts, transactions, and pending SMS reviews. Continue?</string>
+    <string name="clear_data_desc">Delete accounts, transactions, SMS reviews, and crypto snapshots</string>
+    <string name="clear_data_confirm">This permanently deletes your accounts, transactions, pending SMS reviews, and locally saved crypto snapshots. It does not revoke Gmail access. Continue?</string>
     <string name="demo_banner_title">Sample data</string>
     <string name="demo_banner_desc">These accounts and balances are examples, not your real money. Scan your SMS to replace them.</string>
 

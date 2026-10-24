@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
@@ -34,6 +35,7 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val prefs: UserPreferences,
     private val repository: FinanceRepository,
+    private val cryptoBalanceRepository: CryptoBalanceRepository,
     private val scanner: SmsInboxScanner,
     private val seeder: DemoSmsSeeder
 ) : ViewModel() {
@@ -86,7 +88,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun clearAllData() {
-        viewModelScope.launch { repository.deleteAllData() }
+        viewModelScope.launch {
+            repository.deleteAllData()
+            cryptoBalanceRepository.clearLocalBalances()
+        }
     }
 
     fun exportCsv(uri: Uri) {

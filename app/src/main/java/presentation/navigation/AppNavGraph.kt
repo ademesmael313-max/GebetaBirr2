@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
@@ -47,6 +49,7 @@ import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsScreen
 import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailViewModel
+import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoBalancesScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeViewModel
 import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsScreen
@@ -64,6 +67,12 @@ sealed class Screen(
 ) {
     data object Home : Screen("home", R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home)
     data object Transactions : Screen("transactions", R.string.transactions, Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong)
+    data object CryptoBalances : Screen(
+        "crypto_balances",
+        R.string.crypto_balances,
+        Icons.Filled.AccountBalanceWallet,
+        Icons.Outlined.AccountBalanceWallet
+    )
     data object Analytics : Screen("analytics", R.string.analytics, Icons.Filled.Analytics, Icons.Outlined.Analytics)
     data object Settings : Screen("settings", R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
     data object Detail : Screen("detail/{bankCode}", R.string.tab_banks, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance)
@@ -79,6 +88,7 @@ fun AppNavGraph() {
     val bottomNavItems = listOf(
         Screen.Home,
         Screen.Transactions,
+        Screen.CryptoBalances,
         Screen.Analytics,
         Screen.Settings
     )
@@ -183,6 +193,10 @@ fun AppNavGraph() {
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() }
                 )
+            }
+
+            composable(Screen.CryptoBalances.route) {
+                CryptoBalancesScreen()
             }
 
             composable(Screen.Analytics.route) {
