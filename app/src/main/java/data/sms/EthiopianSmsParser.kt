@@ -85,12 +85,6 @@ class EthiopianSmsParser @Inject constructor() {
         RegexOption.IGNORE_CASE
     )
 
-    /**
-     * CBE-style notices name only the *other* party right after their account number:
-     * "... to account 1****3103 (Abdreman Jemal Doyiso)."
-     */
-    private val trailingNamePattern = Regex("""^\s*[([]\s*([^)\]]{2,60}?)\s*[)\]]""")
-
     private data class AccountCandidate(
         val raw: String,
         val start: Int,
@@ -302,12 +296,24 @@ class EthiopianSmsParser @Inject constructor() {
         )
     }
 
-    /** Name in parentheses directly after an account ID, if the SMS provides one. */
+    /**
+     * Extract the name in parentheses or square brackets directly after an account ID. Parse the
+     * delimiters directly: Android's ICU regex engine rejected the former bracket character class
+     * while constructing this parser, which caused the app to crash during navigation startup.
+     */
     private fun trailingName(body: String, candidate: AccountCandidate): String? {
         if (candidate.end >= body.length) return null
-        val rest = body.substring(candidate.end)
-        val match = trailingNamePattern.find(rest) ?: return null
-        val name = match.groupValues[1].trim()
+        val rest = body.substring(candidate.end).trimStart()
+        val closingDelimiter = when (rest.firstOrNull()) {
+            '(' -> ')'
+            '[' -> ']'
+            else -> return null
+        }
+        val closingIndex = rest.indexOf(closingDelimiter, startIndex = 1)
+        if (closingIndex < 0) return null
+
+        val name = rest.substring(1, closingIndex).trim()
+        if (name.length !in 2..60) return null
         if (name.count { it.isLetter() } < 2) return null
         if (name.contains('*')) return null
         return name
