@@ -51,6 +51,8 @@ import com.gebetabirr.ethiopia.presentation.screens.home.HomeScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeViewModel
 import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsScreen
 import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsViewModel
+import com.gebetabirr.ethiopia.presentation.screens.review.ReviewSmsScreen
+import com.gebetabirr.ethiopia.presentation.screens.review.ReviewSmsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsScreen
 import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsViewModel
 
@@ -65,6 +67,7 @@ sealed class Screen(
     data object Analytics : Screen("analytics", R.string.analytics, Icons.Filled.Analytics, Icons.Outlined.Analytics)
     data object Settings : Screen("settings", R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
     data object Detail : Screen("detail/{bankCode}", R.string.tab_banks, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance)
+    data object ReviewSms : Screen("review_sms", R.string.review_sms, Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong)
 }
 
 @Composable
@@ -168,7 +171,18 @@ fun AppNavGraph() {
 
             composable(Screen.Transactions.route) {
                 val viewModel: TransactionsViewModel = hiltViewModel()
-                TransactionsScreen(viewModel = viewModel)
+                TransactionsScreen(
+                    viewModel = viewModel,
+                    onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
+                )
+            }
+
+            composable(Screen.ReviewSms.route) {
+                val viewModel: ReviewSmsViewModel = hiltViewModel()
+                ReviewSmsScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() }
+                )
             }
 
             composable(Screen.Analytics.route) {

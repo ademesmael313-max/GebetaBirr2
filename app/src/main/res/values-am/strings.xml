@@ -51,9 +51,30 @@
     <string name="close">ዝጋ</string>
     <string name="tx_from">ከ</string>
     <string name="tx_to">ወደ</string>
+    <string name="review_sms">ኤስኤምኤሶችን ይገምግሙ</string>
+    <string name="review_sms_count">%1$d ለመገምገም</string>
+    <string name="review_sms_intro">መተግበሪያው በእርግጠኝነት ሊያነባቸው ያልቻላቸውን መልዕክቶች ይመልከቱ። ዋናው ኤስኤምኤስ ከግብይቱ ጋር ይቀመጣል።</string>
+    <string name="no_sms_review">ለመገምገም የሚያስፈልግ መልዕክት የለም።</string>
+    <string name="edit_transaction">ግብይት ያስተካክሉ</string>
+    <string name="correct_transaction">ግብይት ያስተካክሉ</string>
+    <string name="import_transaction">ግብይት ያስገቡ</string>
+    <string name="ignore_sms">ተወው</string>
+    <string name="select_bank">ባንክ ወይም ቦርሳ ይምረጡ</string>
+    <string name="amount">መጠን</string>
+    <string name="counterparty_name">የሌላኛው ወገን ስም</string>
+    <string name="counterparty_mask">የሌላኛው ወገን የሂሳብ ቁጥር</string>
+    <string name="transaction_type">የግብይት አይነት</string>
+    <string name="income">ገቢ</string>
+    <string name="expense">ወጪ</string>
+    <string name="largest_first">ትልቁን መጀመሪያ</string>
+    <string name="internal_transfer">በራስ ሂሳቦች መካከል ዝውውር</string>
 
     <string name="analytics">ትንተና</string>
     <string name="balance_distribution">የቀሪ ሂሳብ ስርጭት</string>
+    <string name="possible_recurring_payments">ሊደጋገሙ የሚችሉ ክፍያዎች</string>
+    <string name="next_expected">ቀጣዩ የሚጠበቀው %1$s</string>
+    <string name="recurring_estimate_note">ግምቱ በተደጋጋሚ የግብይት ጊዜና መጠን ላይ የተመሰረተ ነው።</string>
+    <string name="internal_transfers_excluded">%1$d የተመሳሰሉ የውስጥ ዝውውሮች ከገቢና ወጪ ጠቅላላ ተቀንሰዋል።</string>
 
     <string name="settings">ቅንብሮች</string>
     <string name="appearance">መልክ</string>
@@ -69,8 +90,8 @@
     <string name="load_demo">ናሙና መረጃ ጫኑ</string>
     <string name="load_demo_desc">የናሙና የኢትዮጵያ ባንክ መረጃ ያክሉ</string>
     <string name="clear_data">ሁሉንም መረጃ ያጽዱ</string>
-    <string name="clear_data_desc">ሁሉንም ሂሳቦች እና ግብይቶች ይሰርዙ</string>
-    <string name="clear_data_confirm">ይህ ሁሉንም ሂሳቦችዎን እና ግብይቶችዎን በቋሚነት ይሰርዛል። ይቀጥሉ?</string>
+    <string name="clear_data_desc">ሂሳቦችን፣ ግብይቶችን እና የኤስኤምኤስ ግምገማዎችን ይሰርዙ</string>
+    <string name="clear_data_confirm">ይህ ሂሳቦችዎን፣ ግብይቶችዎን እና የኤስኤምኤስ ግምገማዎችን በቋሚነት ይሰርዛል። ይቀጥሉ?</string>
     <string name="demo_banner_title">የናሙና መረጃ</string>
     <string name="demo_banner_desc">እነዚህ ሂሳቦችና ቀሪ ሂሳቦች ምሳሌዎች ናቸው፣ እውነተኛ ገንዘብዎ አይደሉም። ለመተካት ኤስኤምኤስዎን ይቃኙ።</string>
 

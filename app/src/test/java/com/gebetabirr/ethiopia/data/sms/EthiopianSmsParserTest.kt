@@ -126,6 +126,7 @@ class EthiopianSmsParserTest {
         assertEquals(1500.0, parsed.transactionAmount!!, 0.01)
         assertEquals("****9988", parsed.counterpartyMask)
         assertEquals("Abebe Kebede", parsed.counterpartyName)
+        assertNull(parsed.reviewReason)
     }
 
     @Test
@@ -171,5 +172,31 @@ class EthiopianSmsParserTest {
         assertEquals("****0000", parsed.accountMask)
         assertEquals("****7744", parsed.counterpartyMask)
         assertEquals("Sara Tesfaye", parsed.counterpartyName)
+    }
+
+    @Test
+    fun conflictingCreditAndDebitLanguageIsQueuedForReview() {
+        val parsed = parser.parse(
+            sender = "CBE",
+            body = "ETB 500.00 credited and debited; transaction reference 12345",
+            timestamp = timestamp
+        )
+
+        assertNotNull(parsed)
+        assertNotNull(parsed?.reviewReason)
+        assertEquals(500.0, parsed?.transactionAmount ?: 0.0, 0.0)
+    }
+
+    @Test
+    fun balanceOnlyMessageDoesNotBecomeAnUncertainTransaction() {
+        val parsed = parser.parse(
+            sender = "CBE",
+            body = "Your balance is ETB 1,250.00",
+            timestamp = timestamp
+        )
+
+        assertNotNull(parsed)
+        assertNull(parsed?.transactionAmount)
+        assertNull(parsed?.reviewReason)
     }
 }

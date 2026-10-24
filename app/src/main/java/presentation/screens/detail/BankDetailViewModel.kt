@@ -8,6 +8,7 @@ import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
+import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,6 +24,7 @@ data class DetailUiState(
     val accounts: List<BankAccount> = emptyList(),
     val selectedAccount: BankAccount? = null,
     val transactions: List<BankTransaction> = emptyList(),
+    val internalTransferIds: Set<Long> = emptySet(),
     val monthCredit: Double = 0.0,
     val monthDebit: Double = 0.0,
     val hidden: Boolean = false
@@ -45,8 +47,10 @@ class BankDetailViewModel @Inject constructor(
             combine(
                 repository.getAccountsByBank(bankCode),
                 repository.getTransactionsByBank(bankCode),
+                repository.getAllTransactions(),
                 prefs.areBalancesHidden
-            ) { accounts, transactions, hidden ->
+            ) { accounts, transactions, allTransactions, hidden ->
+                val internalTransferIds = FinancialInsights.internalTransferIds(allTransactions)
                 val cal = Calendar.getInstance()
                 cal.set(Calendar.DAY_OF_MONTH, 1)
                 cal.set(Calendar.HOUR_OF_DAY, 0)
@@ -54,7 +58,9 @@ class BankDetailViewModel @Inject constructor(
                 cal.set(Calendar.SECOND, 0)
                 val monthStart = cal.timeInMillis
 
-                val monthTxs = transactions.filter { it.timestamp >= monthStart }
+                val monthTxs = transactions.filter {
+                    it.timestamp >= monthStart && it.id !in internalTransferIds
+                }
                 val credit = monthTxs.filter { it.type == TransactionType.CREDIT }.sumOf { it.amount }
                 val debit = monthTxs.filter { it.type == TransactionType.DEBIT }.sumOf { it.amount }
 
@@ -62,6 +68,7 @@ class BankDetailViewModel @Inject constructor(
                     accounts = accounts,
                     selectedAccount = accounts.firstOrNull(),
                     transactions = transactions,
+                    internalTransferIds = internalTransferIds,
                     monthCredit = credit,
                     monthDebit = debit,
                     hidden = hidden
@@ -72,5 +79,9 @@ class BankDetailViewModel @Inject constructor(
 
     fun selectAccount(account: BankAccount) {
         _uiState.value = _uiState.value.copy(selectedAccount = account)
+    }
+
+    fun updateTransaction(transaction: BankTransaction) {
+        viewModelScope.launch { repository.updateTransaction(transaction) }
     }
 }

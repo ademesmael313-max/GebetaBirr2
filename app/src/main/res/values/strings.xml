@@ -54,10 +54,31 @@
     <string name="close">Close</string>
     <string name="tx_from">From</string>
     <string name="tx_to">To</string>
+    <string name="review_sms">Review SMS</string>
+    <string name="review_sms_count">%1$d to review</string>
+    <string name="review_sms_intro">Check messages the parser could not confidently read. The original SMS stays attached to any imported transaction.</string>
+    <string name="no_sms_review">No messages need review.</string>
+    <string name="edit_transaction">Edit transaction</string>
+    <string name="correct_transaction">Correct transaction</string>
+    <string name="import_transaction">Import transaction</string>
+    <string name="ignore_sms">Ignore</string>
+    <string name="select_bank">Select bank or wallet</string>
+    <string name="amount">Amount</string>
+    <string name="counterparty_name">Counterparty name</string>
+    <string name="counterparty_mask">Counterparty account mask</string>
+    <string name="transaction_type">Transaction type</string>
+    <string name="income">Income</string>
+    <string name="expense">Expense</string>
+    <string name="largest_first">Largest first</string>
+    <string name="internal_transfer">Internal transfer</string>
 
     <!-- Analytics -->
     <string name="analytics">Analytics</string>
     <string name="balance_distribution">Balance Distribution</string>
+    <string name="possible_recurring_payments">Possible recurring payments</string>
+    <string name="next_expected">Next expected %1$s</string>
+    <string name="recurring_estimate_note">Estimates are based on repeated transaction timing and amount.</string>
+    <string name="internal_transfers_excluded">%1$d matched internal transfers excluded from income and expense totals.</string>
 
     <!-- Settings -->
     <string name="settings">Settings</string>
@@ -74,8 +95,8 @@
     <string name="load_demo">Load Demo Data</string>
     <string name="load_demo_desc">Add sample Ethiopian bank data</string>
     <string name="clear_data">Clear All Data</string>
-    <string name="clear_data_desc">Delete all accounts and transactions</string>
-    <string name="clear_data_confirm">This will permanently delete all your accounts and transactions. Continue?</string>
+    <string name="clear_data_desc">Delete accounts, transactions, and pending SMS reviews</string>
+    <string name="clear_data_confirm">This will permanently delete your accounts, transactions, and pending SMS reviews. Continue?</string>
     <string name="demo_banner_title">Sample data</string>
     <string name="demo_banner_desc">These accounts and balances are examples, not your real money. Scan your SMS to replace them.</string>
 

@@ -5,9 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BankAccount
-import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.RecurringPayment
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
+import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import com.gebetabirr.ethiopia.presentation.components.DonutSlice
 import com.gebetabirr.ethiopia.presentation.components.MonthlyData
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,7 +23,9 @@ import javax.inject.Inject
 data class AnalyticsUiState(
     val donutSlices: List<DonutSlice> = emptyList(),
     val totalBalance: Double = 0.0,
-    val monthlyData: List<MonthlyData> = emptyList()
+    val monthlyData: List<MonthlyData> = emptyList(),
+    val recurringPayments: List<RecurringPayment> = emptyList(),
+    val internalTransferCount: Int = 0
 )
 
 @HiltViewModel
@@ -54,6 +57,10 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }.sortedByDescending { it.amount }
 
+                val internalTransferIds = FinancialInsights.internalTransferIds(transactions)
+                val externalTransactions = transactions.filter { it.id !in internalTransferIds }
+                val recurringPayments = FinancialInsights.recurringPayments(transactions)
+
                 val cal = Calendar.getInstance()
                 val monthlyList = (0..5).map { monthsAgo ->
                     cal.timeInMillis = System.currentTimeMillis()
@@ -67,7 +74,7 @@ class AnalyticsViewModel @Inject constructor(
                     cal.add(Calendar.MONTH, 1)
                     val monthEnd = cal.timeInMillis
 
-                    val monthTxs = transactions.filter { it.timestamp in monthStart until monthEnd }
+                    val monthTxs = externalTransactions.filter { it.timestamp in monthStart until monthEnd }
                     val income = monthTxs.filter { it.type == TransactionType.CREDIT }.sumOf { it.amount }
                     val expense = monthTxs.filter { it.type == TransactionType.DEBIT }.sumOf { it.amount }
 
@@ -82,7 +89,9 @@ class AnalyticsViewModel @Inject constructor(
                 AnalyticsUiState(
                     donutSlices = slices,
                     totalBalance = accounts.sumOf { it.balance },
-                    monthlyData = monthlyList
+                    monthlyData = monthlyList,
+                    recurringPayments = recurringPayments,
+                    internalTransferCount = internalTransferIds.size / 2
                 )
             }.collect { _uiState.value = it }
         }

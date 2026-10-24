@@ -3,6 +3,8 @@ package com.gebetabirr.ethiopia.domain.repository
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.ParsedSms
+import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
+import com.gebetabirr.ethiopia.domain.model.TransactionType
 import kotlinx.coroutines.flow.Flow
 
 interface FinanceRepository {
@@ -20,6 +22,30 @@ interface FinanceRepository {
     fun getTransactionsByBank(bankCode: String): Flow<List<BankTransaction>>
 
     fun getTransactionsByAccount(bankCode: String, accountMask: String): Flow<List<BankTransaction>>
+
+    fun getSmsReviewQueue(): Flow<List<SmsReviewItem>>
+
+    suspend fun enqueueSmsForReview(
+        sender: String,
+        body: String,
+        timestamp: Long,
+        reason: String,
+        suggestedType: TransactionType? = null,
+        suggestedAmount: Double? = null
+    )
+
+    suspend fun importReviewedSms(
+        reviewId: Long,
+        bankCode: String,
+        type: TransactionType,
+        amount: Double,
+        counterpartyName: String?,
+        counterpartyMask: String?
+    )
+
+    suspend fun dismissReviewedSms(reviewId: Long)
+
+    suspend fun updateTransaction(transaction: BankTransaction)
 
     suspend fun processParsedSms(parsed: ParsedSms)
 

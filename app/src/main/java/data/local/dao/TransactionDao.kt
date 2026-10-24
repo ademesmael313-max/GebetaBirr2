@@ -13,6 +13,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     fun getAllTransactions(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): TransactionEntity?
+
     @Query("SELECT bankCode, counterpartyMask FROM transactions WHERE counterpartyMask IS NOT NULL")
     suspend fun getCounterpartyMasks(): List<CounterpartyMaskRow>
 
@@ -64,6 +67,44 @@ interface TransactionDao {
         WHERE bankCode = :bankCode AND accountMask = :oldMask
     """)
     suspend fun rewriteAccountMask(bankCode: String, oldMask: String, newMask: String)
+
+    @Query("""
+        SELECT * FROM transactions
+        WHERE smsBody = :smsBody AND ABS(timestamp - :timestamp) <= 5000
+        ORDER BY ABS(timestamp - :timestamp) ASC
+        LIMIT 1
+    """)
+    suspend fun findBySmsMessage(smsBody: String, timestamp: Long): TransactionEntity?
+
+    @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM transactions
+            WHERE smsBody = :smsBody AND ABS(timestamp - :timestamp) <= 5000
+        )
+    """)
+    suspend fun hasDuplicateSmsMessage(smsBody: String, timestamp: Long): Boolean
+
+    @Query("""
+        UPDATE transactions
+        SET bankCode = :bankCode,
+            accountMask = :accountMask,
+            type = :type,
+            amount = :amount,
+            description = :description,
+            counterpartyName = :counterpartyName,
+            counterpartyMask = :counterpartyMask
+        WHERE id = :id
+    """)
+    suspend fun updateCorrection(
+        id: Long,
+        bankCode: String,
+        accountMask: String,
+        type: String,
+        amount: Double,
+        description: String,
+        counterpartyName: String?,
+        counterpartyMask: String?
+    ): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(transaction: TransactionEntity): Long
