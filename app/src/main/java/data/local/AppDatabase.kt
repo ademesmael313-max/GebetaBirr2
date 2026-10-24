@@ -9,7 +9,7 @@ import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
 
 @Database(
     entities = [BankAccountEntity::class, TransactionEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

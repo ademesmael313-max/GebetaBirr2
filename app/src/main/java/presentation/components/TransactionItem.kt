@@ -15,8 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -52,8 +54,22 @@ fun TransactionItem(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            // Prefer the transfer counterparty (sender/receiver) — it belongs to this
+            // transaction — and fall back to the generic SMS description.
+            val counterparty = transaction.counterpartyName ?: transaction.counterpartyMask
             Text(
-                text = transaction.description,
+                text = if (counterparty != null) {
+                    val direction = stringResource(
+                        if (isCredit) R.string.tx_from else R.string.tx_to
+                    )
+                    val who = listOfNotNull(
+                        transaction.counterpartyName,
+                        transaction.counterpartyMask
+                    ).joinToString(" • ")
+                    "$direction $who"
+                } else {
+                    transaction.description
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1

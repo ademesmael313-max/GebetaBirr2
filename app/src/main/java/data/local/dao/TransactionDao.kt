@@ -54,6 +54,21 @@ interface TransactionDao {
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 
+    /**
+     * Collapses exact twins that appear when a mis-attributed account row is folded into the
+     * correct one and its transactions are rewritten under the same bank/mask/type/amount/time.
+     * Keeps the oldest row per group.
+     */
+    @Query(
+        """
+        DELETE FROM transactions WHERE id NOT IN (
+            SELECT MIN(id) FROM transactions
+            GROUP BY bankCode, accountMask, type, amount, timestamp
+        )
+    """
+    )
+    suspend fun dedupeTransactions()
+
     @Query("SELECT COUNT(*) FROM transactions")
     suspend fun getCount(): Int
 }

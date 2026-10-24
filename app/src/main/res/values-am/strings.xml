@@ -47,6 +47,8 @@
     <string name="transactions">ግብይቶች</string>
     <string name="search_transactions">ግብይቶችን ይፈልጉ…</string>
     <string name="transaction_history">የግብይት ታሪክ</string>
+    <string name="tx_from">ከ</string>
+    <string name="tx_to">ወደ</string>
 
     <string name="analytics">ትንተና</string>
     <string name="balance_distribution">የቀሪ ሂሳብ ስርጭት</string>

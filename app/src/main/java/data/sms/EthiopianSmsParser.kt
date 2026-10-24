@@ -6,6 +6,9 @@ import com.gebetabirr.ethiopia.domain.model.TransactionType
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Mask used when an SMS gives no safe way to identify the user's own account. */
+private const val UNKNOWN_ACCOUNT_MASK = "****0000"
+
 @Singleton
 class EthiopianSmsParser @Inject constructor() {
 
@@ -26,14 +29,18 @@ class EthiopianSmsParser @Inject constructor() {
 
     private val creditKeywords = listOf(
         "credited", "received", "incoming", "inbound", "deposited", "cr.", "cr ",
-        "transferred to you", "inflow", "ገቢ", "deposit", "credit transfer",
+        "transferred to you", "transferred to your", "inflow", "ገቢ", "deposit", "credit transfer",
         "funded", "topped up", "top-up", "recharge", "credit transaction"
     )
 
     private val debitKeywords = listOf(
         "debited", "paid", "withdrawn", "sent", "outgoing", "outbound",
         "dr.", "dr ", "payment of", "purchase", "ወጪ", "debit transfer",
-        "withdrawal", "charged", "fee", "bought", "airtime", "debit transaction"
+        "withdrawal", "charged", "fee", "bought", "airtime", "debit transaction",
+        // Plain transfer notices ("You have successfully transferred ... from account A to
+        // account B") move money out of the customer's account. Incoming variants that say
+        // "transferred to you/your" are matched by the credit keywords above and win the tie.
+        "transferred"
     )
 
     private val amountPatterns = listOf(
@@ -78,6 +85,12 @@ class EthiopianSmsParser @Inject constructor() {
         RegexOption.IGNORE_CASE
     )
 
+    /**
+     * CBE-style notices name only the *other* party right after their account number:
+     * "... to account 1****3103 (Abdreman Jemal Doyiso)."
+     */
+    private val trailingNamePattern = Regex("""^\s*[([]\s*([^)\]]{2,60}?)\s*[)\]]""")
+
     private data class AccountCandidate(
         val raw: String,
         val start: Int,
@@ -92,6 +105,12 @@ class EthiopianSmsParser @Inject constructor() {
         val to: Boolean
     )
 
+    private data class AccountResult(
+        val ownMask: String,
+        val counterpartyMask: String? = null,
+        val counterpartyName: String? = null
+    )
+
     fun parse(sender: String, body: String, timestamp: Long): ParsedSms? {
         val bankInfo = BankRegistry.findBySender(sender) ?: return null
         val bodyLower = body.lowercase()
@@ -99,19 +118,23 @@ class EthiopianSmsParser @Inject constructor() {
         val balance = extractBalance(body)
         val txType = detectTransactionType(bodyLower)
         val txAmount = if (txType != null) extractTransactionAmount(body, balance) else null
-        val accountMask = extractAccountMask(body, txType) ?: return null
-        val description = buildDescription(body, txType)
 
         if (balance == null && txAmount == null) return null
 
+        val accounts = extractAccounts(body, txType)
+        val description = buildDescription(body, txType)
+
         return ParsedSms(
             bankCode = bankInfo.code,
-            accountMask = accountMask,
+            accountMask = accounts.ownMask,
             transactionType = txType,
             transactionAmount = txAmount,
             balance = balance,
             description = description,
-            timestamp = timestamp
+            timestamp = timestamp,
+            counterpartyName = accounts.counterpartyName,
+            counterpartyMask = accounts.counterpartyMask,
+            rawBody = body
         )
     }
 
@@ -154,7 +177,12 @@ class EthiopianSmsParser @Inject constructor() {
         return allAmounts.firstOrNull()
     }
 
-    private fun extractAccountMask(body: String, txType: TransactionType?): String? {
+    /**
+     * Decides which account in the SMS belongs to the user and which one is the transfer
+     * counterparty. The counterparty mask/name are recorded on the TRANSACTION only — they must
+     * never become (or select) an account row.
+     */
+    private fun extractAccounts(body: String, txType: TransactionType?): AccountResult {
         val candidates = accountPatterns
             .flatMap { pattern ->
                 pattern.findAll(body).mapNotNull { match ->
@@ -170,9 +198,9 @@ class EthiopianSmsParser @Inject constructor() {
             .distinctBy { it.start to it.end }
             .sortedBy { it.start }
 
-        // Messages without an account ID can still carry the recipient's balance; repository
-        // matching will attach this placeholder to the bank's existing account when possible.
-        if (candidates.isEmpty()) return "****0000"
+        // Messages without an account ID can still carry the balance; repository matching will
+        // attach this placeholder to the bank's existing account when possible.
+        if (candidates.isEmpty()) return AccountResult(UNKNOWN_ACCOUNT_MASK)
 
         val scored = candidates.map { candidate ->
             val context = accountCandidateContext(body, candidate)
@@ -185,13 +213,16 @@ class EthiopianSmsParser @Inject constructor() {
             )
         }
 
-        // An explicit "your account/wallet/phone" is the strongest ownership clue.
+        // 1. An explicit "your account/wallet/phone" is the strongest ownership clue.
         val owned = scored.filter { it.explicitlyOwned }
-        if (owned.size == 1) return maskFor(owned.single().candidate)
+        if (owned.size == 1) return buildResult(body, owned.single(), scored, txType)
         if (owned.isNotEmpty() && owned.map { maskFor(it.candidate) }.distinct().size == 1) {
-            return maskFor(owned.first().candidate)
+            return buildResult(body, owned.first(), scored, txType)
         }
 
+        // 2. A single account ID: keep it unless it is clearly the counterparty. The SMS balance
+        //    can still be associated with the user's known account via the placeholder fallback,
+        //    while the counterparty ID stays attached to the transaction.
         if (scored.size == 1) {
             val only = scored.single()
             val isClearlyCounterparty = when (txType) {
@@ -199,33 +230,87 @@ class EthiopianSmsParser @Inject constructor() {
                 TransactionType.DEBIT -> only.to && !only.from
                 null -> only.from || only.to
             }
-            // Never create a sender/receiver account row from a mask explicitly identified as
-            // the counterparty. The SMS balance can still be associated with the user's known
-            // account via the unknown-mask fallback.
-            return if (isClearlyCounterparty) "****0000" else maskFor(only.candidate)
+            return if (isClearlyCounterparty) {
+                AccountResult(
+                    ownMask = UNKNOWN_ACCOUNT_MASK,
+                    counterpartyMask = maskFor(only.candidate),
+                    counterpartyName = trailingName(body, only.candidate)
+                )
+            } else {
+                buildResult(body, only, scored, txType)
+            }
         }
 
-        val highestScore = scored.maxOf { it.score }
-        val best = scored.filter { it.score == highestScore }
-        if (highestScore >= 0 && best.size == 1) {
-            return maskFor(best.single().candidate)
+        // 3. Direction from the transfer wording: a debit leaves your account (the "from" side),
+        //    a credit arrives at it (the "to" side).
+        if (txType != null) {
+            val directionalOwn = when (txType) {
+                TransactionType.DEBIT -> scored.filter { it.from && !it.to }
+                TransactionType.CREDIT -> scored.filter { it.to && !it.from }
+                else -> emptyList()
+            }
+            if (directionalOwn.size == 1) return buildResult(body, directionalOwn.single(), scored, txType)
         }
 
+        // 4. CBE-style messages name only the other party. With exactly two accounts where just
+        //    one carries a trailing "(Name)", the unnamed account is the customer's own.
+        if (scored.size == 2) {
+            val withName = scored.filter { trailingName(body, it.candidate) != null }
+            if (withName.size == 1) {
+                val own = scored.first { candidate -> candidate !in withName }
+                return buildResult(body, own, scored, txType)
+            }
+        }
+
+        // 5. Without any role wording, fall back to the normal transfer ordering: debits
+        //    originate from the first account, credits go to the last.
         val hasRoleWording = scored.any { it.from || it.to }
-        if (hasRoleWording && highestScore <= 0) {
-            // We know these IDs are sender/receiver references, but the message lacks enough
-            // information to safely decide which one belongs to the SMS recipient.
-            return null
+        if (!hasRoleWording) {
+            when (txType) {
+                TransactionType.DEBIT -> return AccountResult(maskFor(scored.first().candidate))
+                TransactionType.CREDIT -> return AccountResult(maskFor(scored.last().candidate))
+                else -> Unit
+            }
         }
 
-        // If ownership wording is absent, use the normal transfer ordering: debits originate
-        // from the first account, credits go to the last. If the SMS has no direction, skip an
-        // ambiguous multi-account message rather than adding a counterparty balance.
-        return when (txType) {
-            TransactionType.DEBIT -> maskFor(candidates.first())
-            TransactionType.CREDIT -> maskFor(candidates.last())
-            null -> null
-        }
+        // 6. Ambiguous multi-account message: attach it to the bank's known account through the
+        //    placeholder instead of dropping it or inventing an account for a sender/receiver ID.
+        return AccountResult(UNKNOWN_ACCOUNT_MASK)
+    }
+
+    /** Combines the chosen own account with the counterparty (the "other" account in the SMS). */
+    private fun buildResult(
+        body: String,
+        own: CandidateContext,
+        scored: List<CandidateContext>,
+        txType: TransactionType?
+    ): AccountResult {
+        val ownMask = maskFor(own.candidate)
+        val others = scored.filter { maskFor(it.candidate) != ownMask }
+        val counterparty = when (txType) {
+            TransactionType.CREDIT ->
+                others.firstOrNull { it.from && !it.to } ?: others.firstOrNull()
+            TransactionType.DEBIT ->
+                others.firstOrNull { it.to && !it.from } ?: others.firstOrNull()
+            else ->
+                others.firstOrNull { (it.from && !it.to) || (it.to && !it.from) } ?: others.firstOrNull()
+        } ?: return AccountResult(ownMask)
+        return AccountResult(
+            ownMask = ownMask,
+            counterpartyMask = maskFor(counterparty.candidate),
+            counterpartyName = trailingName(body, counterparty.candidate)
+        )
+    }
+
+    /** Name in parentheses directly after an account ID, if the SMS provides one. */
+    private fun trailingName(body: String, candidate: AccountCandidate): String? {
+        if (candidate.end >= body.length) return null
+        val rest = body.substring(candidate.end)
+        val match = trailingNamePattern.find(rest) ?: return null
+        val name = match.groupValues[1].trim()
+        if (name.count { it.isLetter() } < 2) return null
+        if (name.contains('*')) return null
+        return name
     }
 
     /** Text immediately before the account ID contains its ownership or transfer role. */

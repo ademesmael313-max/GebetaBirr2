@@ -12,6 +12,7 @@ import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,6 +21,15 @@ class FinanceRepositoryImpl @Inject constructor(
     private val accountDao: BankAccountDao,
     private val transactionDao: TransactionDao
 ) : FinanceRepository {
+
+    /**
+     * Account masks the parser positively identified as the user's own, and masks it identified
+     * purely as a sender/receiver counterparty, accumulated while processing SMS. Used by
+     * [repairAccounts] to fold counterparty-only rows (e.g. CBE receiver/sender numbers) out of
+     * the account list.
+     */
+    private val ownMaskSeen = ConcurrentHashMap<String, MutableSet<String>>()
+    private val counterpartyMaskSeen = ConcurrentHashMap<String, MutableSet<String>>()
 
     override fun getAllAccounts(): Flow<List<BankAccount>> =
         accountDao.getAllAccounts().map { list -> list.map { it.toDomain() } }
@@ -48,7 +58,29 @@ class FinanceRepositoryImpl @Inject constructor(
         transactionDao.getTransactionsByAccount(bankCode, accountMask).map { list -> list.map { it.toDomain() } }
 
     override suspend fun processParsedSms(parsed: ParsedSms) {
-        val requestedMask = normalizeMask(parsed.accountMask)
+        val parsedOwnMask = normalizeMask(parsed.accountMask)
+        val parsedCounterpartyMask = parsed.counterpartyMask
+            ?.let { normalizeMask(it) }
+            ?.takeIf { it != UNKNOWN_MASK }
+
+        // Defense in depth: a sender/receiver account number from this very message must never
+        // select an account row. If the parser's own-mask equals the counterparty mask, trust
+        // neither and fall back to the bank's known account via the placeholder.
+        val requestedMask = if (parsedCounterpartyMask != null && parsedCounterpartyMask == parsedOwnMask) {
+            UNKNOWN_MASK
+        } else {
+            parsedOwnMask
+        }
+
+        if (requestedMask != UNKNOWN_MASK) {
+            ownMaskSeen.computeIfAbsent(parsed.bankCode) { ConcurrentHashMap.newKeySet<String>() }
+                .add(requestedMask)
+        }
+        if (parsedCounterpartyMask != null && parsedCounterpartyMask != requestedMask) {
+            counterpartyMaskSeen.computeIfAbsent(parsed.bankCode) { ConcurrentHashMap.newKeySet<String>() }
+                .add(parsedCounterpartyMask)
+        }
+
         val account = resolveAccount(parsed.bankCode, requestedMask)
         val effectiveMask = when {
             account == null -> requestedMask
@@ -103,8 +135,10 @@ class FinanceRepositoryImpl @Inject constructor(
                     amount = parsed.transactionAmount,
                     description = parsed.description,
                     timestamp = parsed.timestamp,
-                    smsBody = parsed.description,
-                    runningBalance = parsed.balance
+                    smsBody = parsed.rawBody.ifEmpty { parsed.description },
+                    runningBalance = parsed.balance,
+                    counterpartyName = parsed.counterpartyName,
+                    counterpartyMask = parsedCounterpartyMask
                 )
                 transactionDao.insert(txEntity)
             }
@@ -200,8 +234,45 @@ class FinanceRepositoryImpl @Inject constructor(
             }
         }
 
+        // 3. CBE-style notices list the sender's and receiver's account numbers. Rows created
+        //    from such counterparty masks belong to the transaction, not to the account list:
+        //    fold them into the bank's own account (tracked from messages where the parser
+        //    positively identified ownership).
+        for ((bankCode, cpMasks) in counterpartyMaskSeen) {
+            val ownMasks = ownMaskSeen[bankCode].orEmpty()
+            if (ownMasks.isEmpty()) continue
+
+            val rows = accountDao.getAllAccountsOnce().filter { it.bankCode == bankCode }
+            val ownRows = rows.filter { normalizeMask(it.accountMask) in ownMasks }
+            if (ownRows.isEmpty()) continue
+
+            var canonical = ownRows.maxByOrNull { it.lastUpdated } ?: continue
+            val phantoms = rows.filter {
+                val mask = normalizeMask(it.accountMask)
+                mask in cpMasks && mask !in ownMasks && it.id != canonical.id
+            }.sortedByDescending { it.lastUpdated }
+
+            for (phantom in phantoms) {
+                // The balance in a mis-attributed row is still the user's real balance; keep the
+                // freshest one when moving it to the canonical account.
+                if (phantom.lastUpdated > canonical.lastUpdated) {
+                    canonical = canonical.copy(
+                        balance = phantom.balance,
+                        lastUpdated = phantom.lastUpdated
+                    )
+                    accountDao.upsert(canonical)
+                }
+                transactionDao.rewriteAccountMask(bankCode, phantom.accountMask, canonical.accountMask)
+                accountDao.deleteById(phantom.id)
+            }
+        }
+
         // Telebirr is a single wallet even when legacy SMS-derived masks differ.
         resolveTelebirrAccount()
+
+        // Folding accounts re-points transactions under one mask — collapse exact twins that
+        // this re-attribution creates (same SMS parsed before and after the fold).
+        transactionDao.dedupeTransactions()
     }
 
     private fun normalizeMask(mask: String): String {
@@ -231,7 +302,9 @@ class FinanceRepositoryImpl @Inject constructor(
             description = transaction.description,
             timestamp = transaction.timestamp,
             smsBody = transaction.smsBody,
-            runningBalance = transaction.runningBalance
+            runningBalance = transaction.runningBalance,
+            counterpartyName = transaction.counterpartyName,
+            counterpartyMask = transaction.counterpartyMask
         )
         transactionDao.insert(entity)
     }
@@ -270,6 +343,8 @@ class FinanceRepositoryImpl @Inject constructor(
         description = description,
         timestamp = timestamp,
         smsBody = smsBody,
-        runningBalance = runningBalance
+        runningBalance = runningBalance,
+        counterpartyName = counterpartyName,
+        counterpartyMask = counterpartyMask
     )
 }
