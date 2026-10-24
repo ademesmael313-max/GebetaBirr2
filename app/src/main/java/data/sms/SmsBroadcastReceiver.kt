@@ -6,6 +6,8 @@ import android.content.Intent
 import android.provider.Telephony
 import android.util.Log
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
+import com.gebetabirr.ethiopia.data.registry.BankRegistry
+import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.util.NotificationHelper
 import dagger.hilt.android.AndroidEntryPoint
@@ -14,6 +16,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private data class BroadcastSmsReview(
+    val sender: String,
+    val body: String,
+    val timestamp: Long,
+    val reason: String,
+    val suggestedType: TransactionType? = null,
+    val suggestedAmount: Double? = null
+)
 
 @AndroidEntryPoint
 class SmsBroadcastReceiver : BroadcastReceiver() {
@@ -37,6 +48,7 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 var demoCleared = false
+                val reviewMessages = mutableListOf<BroadcastSmsReview>()
                 for ((sender, parts) in grouped) {
                     if (sender.isBlank()) continue
                     val fullBody = parts.joinToString("") { it.messageBody ?: "" }
@@ -44,7 +56,24 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
 
                     val parsed = parser.parse(sender, fullBody, timestamp)
                     if (parsed != null) {
-                        // A real message replaces the built-in samples instead of mixing with them.
+                        val missingDirection = parsed.transactionAmount != null && parsed.transactionType == null
+                        val missingAmount = parsed.transactionType != null && parsed.transactionAmount == null
+                        val reviewReason = parsed.reviewReason ?: when {
+                            missingDirection -> "Transaction amount found, but debit or credit direction was unclear."
+                            missingAmount -> "Transaction direction found, but amount could not be read."
+                            else -> null
+                        }
+                        if (reviewReason != null) {
+                            reviewMessages += BroadcastSmsReview(
+                                sender = sender,
+                                body = fullBody,
+                                timestamp = timestamp,
+                                reason = reviewReason,
+                                suggestedType = parsed.transactionType,
+                                suggestedAmount = parsed.transactionAmount
+                            )
+                        }
+                        // A real message replaces the built-in samples instead of mixing them.
                         if (!demoCleared) {
                             if (prefs.isDemoDataLoaded() ||
                                 DemoSmsSeeder.isDemoOnly(repository.getAccountSnapshot())
@@ -59,11 +88,33 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
                             context,
                             parsed.bankCode,
                             parsed.balance,
-                            parsed.transactionType,
-                            parsed.transactionAmount
+                            parsed.transactionType.takeIf { parsed.reviewReason == null },
+                            parsed.transactionAmount.takeIf { parsed.reviewReason == null }
                         )
                         Log.d("SmsReceiver", "Processed SMS from ${parsed.bankCode}")
+                    } else if (
+                        (BankRegistry.findBySender(sender) != null ||
+                            BankRegistry.allBanks.any { bank ->
+                                bank.senderIds.any { alias -> fullBody.contains(alias, ignoreCase = true) }
+                            }) && parser.looksLikeFinancialMessage(fullBody)
+                    ) {
+                        reviewMessages += BroadcastSmsReview(
+                            sender = sender,
+                            body = fullBody,
+                            timestamp = timestamp,
+                            reason = "Financial SMS could not be parsed automatically."
+                        )
                     }
+                }
+                reviewMessages.forEach { review ->
+                    repository.enqueueSmsForReview(
+                        review.sender,
+                        review.body,
+                        review.timestamp,
+                        review.reason,
+                        review.suggestedType,
+                        review.suggestedAmount
+                    )
                 }
             } finally {
                 pendingResult.finish()

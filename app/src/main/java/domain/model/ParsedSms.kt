@@ -13,5 +13,7 @@ data class ParsedSms(
     /** Masked account number of the transfer counterparty. Never a user-owned account. */
     val counterpartyMask: String? = null,
     /** Unmodified SMS body, kept for search and debugging. */
-    val rawBody: String = ""
+    val rawBody: String = "",
+    /** Optional parser warning for classifications that should be checked by the user. */
+    val reviewReason: String? = null
 )

@@ -142,7 +142,11 @@ fun BankDetailScreen(
             }
 
             items(state.transactions) { tx ->
-                TransactionItem(transaction = tx)
+                TransactionItem(
+                    transaction = tx,
+                    isInternalTransfer = tx.id in state.internalTransferIds,
+                    onEdit = { viewModel.updateTransaction(it) }
+                )
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             }
 

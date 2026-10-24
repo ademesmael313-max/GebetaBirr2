@@ -250,7 +250,11 @@ fun HomeScreen(
                                 )
                             } else {
                                 state.recentTransactions.forEachIndexed { index, transaction ->
-                                    TransactionItem(transaction = transaction)
+                                    TransactionItem(
+                                        transaction = transaction,
+                                        isInternalTransfer = transaction.id in state.internalTransferIds,
+                                        onEdit = { viewModel.updateTransaction(it) }
+                                    )
                                     if (index < state.recentTransactions.lastIndex) {
                                         SoftDivider(modifier = Modifier.padding(horizontal = 16.dp))
                                     }

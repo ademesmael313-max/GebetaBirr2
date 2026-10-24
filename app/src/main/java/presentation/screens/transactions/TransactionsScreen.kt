@@ -16,6 +16,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.Text
@@ -34,13 +35,27 @@ import com.gebetabirr.ethiopia.presentation.components.TransactionItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TransactionsScreen(viewModel: TransactionsViewModel) {
+fun TransactionsScreen(
+    viewModel: TransactionsViewModel,
+    onReviewSms: () -> Unit
+) {
     val state by viewModel.uiState.collectAsState()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.transactions), fontWeight = FontWeight.Bold) }
+                title = { Text(stringResource(R.string.transactions), fontWeight = FontWeight.Bold) },
+                actions = {
+                    TextButton(onClick = onReviewSms) {
+                        Text(
+                            if (state.pendingReviewCount > 0) {
+                                stringResource(R.string.review_sms_count, state.pendingReviewCount)
+                            } else {
+                                stringResource(R.string.review_sms)
+                            }
+                        )
+                    }
+                }
             )
         }
     ) { padding ->
@@ -78,6 +93,13 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                     }
                     item {
                         FilterChip(
+                            selected = state.sortByAmountDescending,
+                            onClick = { viewModel.toggleAmountSort() },
+                            label = { Text(stringResource(R.string.largest_first)) }
+                        )
+                    }
+                    item {
+                        FilterChip(
                             selected = state.typeFilter == TransactionType.CREDIT,
                             onClick = {
                                 viewModel.setTypeFilter(
@@ -85,7 +107,7 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                                     else TransactionType.CREDIT
                                 )
                             },
-                            label = { Text("Income") }
+                            label = { Text(stringResource(R.string.income)) }
                         )
                     }
                     item {
@@ -97,7 +119,7 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                                     else TransactionType.DEBIT
                                 )
                             },
-                            label = { Text("Expense") }
+                            label = { Text(stringResource(R.string.expense)) }
                         )
                     }
 
@@ -118,7 +140,11 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
             }
 
             items(state.filteredTransactions) { tx ->
-                TransactionItem(transaction = tx)
+                TransactionItem(
+                    transaction = tx,
+                    isInternalTransfer = tx.id in state.internalTransferIds,
+                    onEdit = { viewModel.updateTransaction(it) }
+                )
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             }
 

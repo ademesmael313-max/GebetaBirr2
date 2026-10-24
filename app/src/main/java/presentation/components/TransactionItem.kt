@@ -42,13 +42,16 @@ import com.gebetabirr.ethiopia.util.DateUtils
 @Composable
 fun TransactionItem(
     transaction: BankTransaction,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isInternalTransfer: Boolean = false,
+    onEdit: ((BankTransaction) -> Unit)? = null
 ) {
     val bankInfo = BankRegistry.findByCode(transaction.bankCode) ?: return
     val isCredit = transaction.type == TransactionType.CREDIT
     val amountColor = if (isCredit) CreditGreen else DebitRed
     val icon = if (isCredit) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
     var showFullMessage by remember(transaction.id) { mutableStateOf(false) }
+    var showEditDialog by remember(transaction.id) { mutableStateOf(false) }
     val fullMessage = transaction.smsBody.ifBlank { transaction.description }
 
     if (showFullMessage) {
@@ -74,7 +77,43 @@ fun TransactionItem(
                 TextButton(onClick = { showFullMessage = false }) {
                     Text(stringResource(R.string.close))
                 }
+            },
+            dismissButton = {
+                if (onEdit != null) {
+                    TextButton(onClick = {
+                        showFullMessage = false
+                        showEditDialog = true
+                    }) {
+                        Text(stringResource(R.string.edit_transaction))
+                    }
+                }
             }
+        )
+    }
+
+    if (showEditDialog && onEdit != null) {
+        TransactionCorrectionDialog(
+            title = stringResource(R.string.edit_transaction),
+            smsBody = fullMessage,
+            initialBankCode = transaction.bankCode,
+            initialType = transaction.type,
+            initialAmount = transaction.amount,
+            initialCounterpartyName = transaction.counterpartyName,
+            initialCounterpartyMask = transaction.counterpartyMask,
+            confirmLabel = stringResource(R.string.edit_transaction),
+            onConfirm = { bankCode, type, amount, name, mask ->
+                onEdit(
+                    transaction.copy(
+                        bankCode = bankCode,
+                        type = type,
+                        amount = amount,
+                        counterpartyName = name,
+                        counterpartyMask = mask
+                    )
+                )
+                showEditDialog = false
+            },
+            onDismiss = { showEditDialog = false }
         )
     }
 
@@ -116,6 +155,13 @@ fun TransactionItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
+            if (isInternalTransfer) {
+                Text(
+                    text = stringResource(R.string.internal_transfer),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+            }
         }
 
         Column(horizontalAlignment = Alignment.End) {

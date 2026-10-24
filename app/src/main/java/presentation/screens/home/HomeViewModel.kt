@@ -10,6 +10,7 @@ import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
+import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,7 @@ import javax.inject.Inject
 data class HomeUiState(
     val accounts: List<BankAccount> = emptyList(),
     val recentTransactions: List<BankTransaction> = emptyList(),
+    val internalTransferIds: Set<Long> = emptySet(),
     val totalBalance: Double = 0.0,
     val bankTotal: Double = 0.0,
     val walletTotal: Double = 0.0,
@@ -67,8 +69,11 @@ class HomeViewModel @Inject constructor(
             ) { accounts, transactions, hidden, demoLoaded ->
                 val walletCodes = BankRegistry.walletCodes
                 val startOfToday = startOfToday()
+                val internalTransferIds = FinancialInsights.internalTransferIds(transactions)
 
-                val todayTransactions = transactions.filter { it.timestamp >= startOfToday }
+                val todayTransactions = transactions.filter {
+                    it.timestamp >= startOfToday && it.id !in internalTransferIds
+                }
                 val todayIn = todayTransactions
                     .filter { it.type == TransactionType.CREDIT }
                     .sumOf { it.amount }
@@ -79,6 +84,7 @@ class HomeViewModel @Inject constructor(
                 HomeUiState(
                     accounts = accounts,
                     recentTransactions = transactions.take(5),
+                    internalTransferIds = internalTransferIds,
                     totalBalance = accounts.sumOf { it.balance },
                     bankTotal = accounts.filter { !walletCodes.contains(it.bankCode) }.sumOf { it.balance },
                     walletTotal = accounts.filter { walletCodes.contains(it.bankCode) }.sumOf { it.balance },
@@ -125,5 +131,9 @@ class HomeViewModel @Inject constructor(
 
     fun clearData() {
         viewModelScope.launch { repository.deleteAllData() }
+    }
+
+    fun updateTransaction(transaction: BankTransaction) {
+        viewModelScope.launch { repository.updateTransaction(transaction) }
     }
 }

@@ -1,17 +1,23 @@
 package com.gebetabirr.ethiopia.data.repository
 
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
+import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
 import com.gebetabirr.ethiopia.data.local.entity.BankAccountEntity
+import com.gebetabirr.ethiopia.data.local.entity.SmsReviewEntity
 import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.ParsedSms
+import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,7 +25,8 @@ import javax.inject.Singleton
 @Singleton
 class FinanceRepositoryImpl @Inject constructor(
     private val accountDao: BankAccountDao,
-    private val transactionDao: TransactionDao
+    private val transactionDao: TransactionDao,
+    private val smsReviewDao: SmsReviewDao
 ) : FinanceRepository {
 
     /**
@@ -30,6 +37,7 @@ class FinanceRepositoryImpl @Inject constructor(
      */
     private val ownMaskSeen = ConcurrentHashMap<String, MutableSet<String>>()
     private val counterpartyMaskSeen = ConcurrentHashMap<String, MutableSet<String>>()
+    private val transactionInsertMutex = Mutex()
 
     override fun getAllAccounts(): Flow<List<BankAccount>> =
         accountDao.getAllAccounts().map { rows ->
@@ -62,6 +70,113 @@ class FinanceRepositoryImpl @Inject constructor(
 
     override fun getTransactionsByAccount(bankCode: String, accountMask: String): Flow<List<BankTransaction>> =
         transactionDao.getTransactionsByAccount(bankCode, accountMask).map { list -> list.map { it.toDomain() } }
+
+    override fun getSmsReviewQueue(): Flow<List<SmsReviewItem>> =
+        smsReviewDao.getAll().map { items -> items.map { it.toDomain() } }
+
+    override suspend fun enqueueSmsForReview(
+        sender: String,
+        body: String,
+        timestamp: Long,
+        reason: String,
+        suggestedType: TransactionType?,
+        suggestedAmount: Double?
+    ) {
+        if (body.isBlank() || smsReviewDao.hasDuplicate(sender, body, timestamp)) return
+        val fingerprintInput = "$sender|$timestamp|$body"
+        val fingerprint = MessageDigest.getInstance("SHA-256")
+            .digest(fingerprintInput.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte ->
+                (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+            }
+        smsReviewDao.insert(
+            SmsReviewEntity(
+                sender = sender,
+                body = body,
+                timestamp = timestamp,
+                suggestedBankCode = BankRegistry.findBySender(sender)?.code,
+                suggestedType = suggestedType?.name,
+                suggestedAmount = suggestedAmount,
+                reason = reason,
+                fingerprint = fingerprint
+            )
+        )
+    }
+
+    override suspend fun importReviewedSms(
+        reviewId: Long,
+        bankCode: String,
+        type: TransactionType,
+        amount: Double,
+        counterpartyName: String?,
+        counterpartyMask: String?
+    ) {
+        val pending = smsReviewDao.getById(reviewId) ?: return
+        val canonical = chooseCanonicalAccount(accountDao.getAccountsByBankOnce(bankCode))
+        val description = pending.body.replace(Regex("\\s+"), " ").trim().take(80)
+        val cleanedName = counterpartyName?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanedMask = counterpartyMask?.trim()?.takeIf { it.isNotEmpty() }
+
+        transactionInsertMutex.withLock {
+            val existing = transactionDao.findBySmsMessage(pending.body, pending.timestamp)
+            val accountMask = canonical?.accountMask
+                ?: if (existing?.bankCode == bankCode) existing.accountMask else UNKNOWN_MASK
+            if (existing != null) {
+                transactionDao.updateCorrection(
+                    id = existing.id,
+                    bankCode = bankCode,
+                    accountMask = accountMask,
+                    type = type.name,
+                    amount = amount,
+                    description = description,
+                    counterpartyName = cleanedName,
+                    counterpartyMask = cleanedMask
+                )
+            } else {
+                transactionDao.insert(
+                    TransactionEntity(
+                        bankCode = bankCode,
+                        accountMask = accountMask,
+                        type = type.name,
+                        amount = amount,
+                        description = description,
+                        timestamp = pending.timestamp,
+                        smsBody = pending.body,
+                        runningBalance = null,
+                        counterpartyName = cleanedName,
+                        counterpartyMask = cleanedMask
+                    )
+                )
+            }
+        }
+        smsReviewDao.deleteById(reviewId)
+    }
+
+    override suspend fun dismissReviewedSms(reviewId: Long) {
+        smsReviewDao.deleteById(reviewId)
+    }
+
+    override suspend fun updateTransaction(transaction: BankTransaction) {
+        val original = transactionDao.getById(transaction.id)
+        val accountRows = accountDao.getAccountsByBankOnce(transaction.bankCode)
+        val canonical = chooseCanonicalAccount(accountRows)
+        val accountMask = canonical?.accountMask ?: if (original?.bankCode == transaction.bankCode) {
+            original.accountMask
+        } else {
+            UNKNOWN_MASK
+        }
+        transactionDao.updateCorrection(
+            id = transaction.id,
+            bankCode = transaction.bankCode,
+            accountMask = accountMask,
+            type = transaction.type.name,
+            amount = transaction.amount,
+            description = transaction.description,
+            counterpartyName = transaction.counterpartyName,
+            counterpartyMask = transaction.counterpartyMask
+        )
+        smsReviewDao.deleteMatching(transaction.smsBody, transaction.timestamp)
+    }
 
     override suspend fun processParsedSms(parsed: ParsedSms) {
         val parsedOwnMask = normalizeMask(parsed.accountMask)
@@ -129,7 +244,11 @@ class FinanceRepositoryImpl @Inject constructor(
             }
         }
 
-        if (parsed.transactionType != null && parsed.transactionAmount != null) {
+        if (
+            parsed.reviewReason == null &&
+            parsed.transactionType != null &&
+            parsed.transactionAmount != null
+        ) {
             // A rescan should enrich previously imported rows with the latest parser fields
             // (especially CBE counterparty data and the original SMS), not just skip duplicates.
             val smsBody = parsed.rawBody.ifBlank { parsed.description }
@@ -158,7 +277,7 @@ class FinanceRepositoryImpl @Inject constructor(
                     counterpartyName = parsed.counterpartyName,
                     counterpartyMask = parsedCounterpartyMask
                 )
-                transactionDao.insert(txEntity)
+                insertTransactionIfNew(txEntity)
             }
         }
     }
@@ -409,6 +528,9 @@ class FinanceRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertTransaction(transaction: BankTransaction) {
+        val smsBody = transaction.smsBody.ifBlank { transaction.description }
+        if (transactionDao.hasDuplicateSmsMessage(smsBody, transaction.timestamp)) return
+
         var bankRows = accountDao.getAccountsByBankOnce(transaction.bankCode)
         if (bankRows.size > 1) {
             collapseAccountsPerBank()
@@ -437,17 +559,27 @@ class FinanceRepositoryImpl @Inject constructor(
             amount = transaction.amount,
             description = transaction.description,
             timestamp = transaction.timestamp,
-            smsBody = transaction.smsBody,
+            smsBody = smsBody,
             runningBalance = transaction.runningBalance,
             counterpartyName = transaction.counterpartyName,
             counterpartyMask = transaction.counterpartyMask
         )
-        transactionDao.insert(entity)
+        insertTransactionIfNew(entity)
     }
+
+    private suspend fun insertTransactionIfNew(entity: TransactionEntity): Long =
+        transactionInsertMutex.withLock {
+            if (transactionDao.hasDuplicateSmsMessage(entity.smsBody, entity.timestamp)) {
+                -1L
+            } else {
+                transactionDao.insert(entity)
+            }
+        }
 
     override suspend fun deleteAllData() {
         transactionDao.deleteAll()
         accountDao.deleteAll()
+        smsReviewDao.deleteAll()
     }
 
     override suspend fun getTransactionCount(): Int = transactionDao.getCount()
@@ -464,6 +596,19 @@ class FinanceRepositoryImpl @Inject constructor(
         accountMask = accountMask,
         balance = balance,
         lastUpdated = lastUpdated
+    )
+
+    private fun SmsReviewEntity.toDomain() = SmsReviewItem(
+        id = id,
+        sender = sender,
+        body = body,
+        timestamp = timestamp,
+        suggestedBankCode = suggestedBankCode,
+        suggestedType = suggestedType?.let {
+            runCatching { TransactionType.valueOf(it) }.getOrNull()
+        },
+        suggestedAmount = suggestedAmount,
+        reason = reason
     )
 
     companion object {

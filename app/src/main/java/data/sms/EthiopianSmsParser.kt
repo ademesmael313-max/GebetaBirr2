@@ -111,7 +111,16 @@ class EthiopianSmsParser @Inject constructor() {
 
         val balance = extractBalance(body)
         val txType = detectTransactionType(bodyLower)
-        val txAmount = if (txType != null) extractTransactionAmount(body, balance) else null
+        val ambiguousDirection = hasAmbiguousTransactionDirection(bodyLower)
+        // If an amount is present but its direction is unclear, keep it available for the review
+        // queue. A balance-only notice remains a balance update, not a transaction candidate.
+        val extractedAmount = extractTransactionAmount(body, balance)
+        val txAmount = when {
+            txType != null -> extractedAmount
+            balance == null -> extractedAmount
+            extractedAmount != null && Math.abs(extractedAmount - balance) > 0.01 -> extractedAmount
+            else -> null
+        }
 
         if (balance == null && txAmount == null) return null
 
@@ -128,8 +137,25 @@ class EthiopianSmsParser @Inject constructor() {
             timestamp = timestamp,
             counterpartyName = accounts.counterpartyName,
             counterpartyMask = accounts.counterpartyMask,
-            rawBody = body
+            rawBody = body,
+            reviewReason = if (ambiguousDirection) {
+                "Conflicting credit and debit wording; verify the transaction direction."
+            } else {
+                null
+            }
         )
+    }
+
+    /** Used only for messages from known financial senders that the parser could not classify. */
+    fun looksLikeFinancialMessage(body: String): Boolean {
+        val bodyLower = body.lowercase()
+        val hasTransactionLanguage = (creditKeywords + debitKeywords).any { keyword ->
+            bodyLower.contains(keyword)
+        }
+        val hasNumber = body.any(Char::isDigit)
+        val hasCurrency = Regex("(?:ETB|Birr|ብር)", RegexOption.IGNORE_CASE).containsMatchIn(body)
+        val hasBalanceLanguage = balancePatterns.any { it.containsMatchIn(body) }
+        return hasBalanceLanguage || (hasNumber && (hasTransactionLanguage || hasCurrency))
     }
 
     private fun extractBalance(body: String): Double? {
@@ -141,6 +167,20 @@ class EthiopianSmsParser @Inject constructor() {
             }
         }
         return null
+    }
+
+    private fun hasAmbiguousTransactionDirection(bodyLower: String): Boolean {
+        val creditScore = creditKeywords.count { bodyLower.contains(it) }
+        val debitScore = debitKeywords.count { bodyLower.contains(it) }
+        if (creditScore == 0 || debitScore == 0 || creditScore != debitScore) return false
+
+        // The broad debit keyword "transferred" also occurs inside credit notices such as
+        // "transferred to your account". Specific one-sided language resolves that overlap.
+        val explicitCredit = listOf("transferred to you", "transferred to your", "received", "credited")
+            .any { phrase -> bodyLower.contains(phrase) }
+        val explicitDebit = listOf("transferred from", "debited", "withdrawn", "paid", "sent")
+            .any { phrase -> bodyLower.contains(phrase) }
+        return explicitCredit == explicitDebit
     }
 
     private fun detectTransactionType(bodyLower: String): TransactionType? {
