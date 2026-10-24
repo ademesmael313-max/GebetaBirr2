@@ -7,7 +7,7 @@ Email-derived amounts are snapshots, **not live exchange balances**. A trade/dep
 ## One-time Google setup for personal testing
 
 1. In Google Cloud Console, create/select a project and enable the **Gmail API**.
-2. Configure the OAuth consent screen for personal testing. Add the Google account you will use as a test user if the app is in testing mode.
+2. Configure the OAuth consent screen for personal testing (External audience for a personal Gmail account). Under Data access, add the exact `https://www.googleapis.com/auth/gmail.readonly` scope requested by the app. Add the Google account you will use as a test user if the app is in testing mode.
 3. Create an **Android OAuth client** for package/application ID `com.gebetabirr.ethiopia` and register the SHA-1 certificate fingerprint used to sign the app (debug and release signatures differ).
 4. Install the app on an Android device with Google Play services, then use **Crypto** → **Connect Gmail and scan**. Google will show the requested read-only permission and account-consent flow.
 5. If Google reports that the OAuth client is unconfigured, verify the package ID and signing certificate fingerprint in the Cloud project. If Google blocks access because the Gmail scope needs additional review, follow Google's current Gmail API OAuth requirements; don't work around the consent screen by collecting a password or app password.
