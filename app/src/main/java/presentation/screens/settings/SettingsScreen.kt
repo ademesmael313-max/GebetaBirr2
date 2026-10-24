@@ -1,8 +1,12 @@
 package com.gebetabirr.ethiopia.presentation.screens.settings
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -13,16 +17,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.ContactMail
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.AlertDialog
@@ -48,12 +55,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import java.util.Locale
+
+private const val INSTAGRAM_URL = "https://www.instagram.com/adem_44474"
+private const val INSTAGRAM_HANDLE = "@adem_44474"
+private const val GITHUB_URL = "https://github.com/ademesmael313-max"
+private const val GITHUB_HANDLE = "ademesmael313-max"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +80,7 @@ fun SettingsScreen(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLangDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var showContactDialog by remember { mutableStateOf(false) }
 
     val csvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
@@ -203,6 +217,17 @@ fun SettingsScreen(
                 }
             }
 
+            item {
+                SettingsSection(title = stringResource(R.string.contact)) {
+                    SettingsRow(
+                        icon = Icons.Default.ContactMail,
+                        title = stringResource(R.string.contact_builder),
+                        subtitle = stringResource(R.string.contact_builder_desc),
+                        onClick = { showContactDialog = true }
+                    )
+                }
+            }
+
             item { Spacer(modifier = Modifier.height(80.dp)) }
         }
     }
@@ -297,6 +322,39 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (showContactDialog) {
+        AlertDialog(
+            onDismissRequest = { showContactDialog = false },
+            title = { Text(stringResource(R.string.contact_builder)) },
+            text = {
+                Column {
+                    ContactOptionRow(
+                        iconRes = R.drawable.ic_instagram,
+                        title = stringResource(R.string.contact_instagram),
+                        subtitle = INSTAGRAM_HANDLE,
+                        onClick = {
+                            showContactDialog = false
+                            openUrl(context, INSTAGRAM_URL)
+                        }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                    ContactOptionRow(
+                        iconRes = R.drawable.ic_github,
+                        title = stringResource(R.string.contact_github),
+                        subtitle = GITHUB_HANDLE,
+                        onClick = {
+                            showContactDialog = false
+                            openUrl(context, GITHUB_URL)
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showContactDialog = false }) { Text("OK") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -344,6 +402,55 @@ private fun SettingsRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun ContactOptionRow(
+    iconRes: Int,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Icon(
+            imageVector = Icons.Default.OpenInNew,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+private fun openUrl(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, context.getString(R.string.contact_no_browser), Toast.LENGTH_SHORT).show()
     }
 }
 
