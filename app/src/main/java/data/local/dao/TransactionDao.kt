@@ -26,20 +26,34 @@ interface TransactionDao {
         accountMask: String
     ): Flow<List<TransactionEntity>>
 
+    /**
+     * Re-imports enrich an existing transaction with the current parser output instead of
+     * silently skipping it. Null or blank values preserve previously known details.
+     */
     @Query("""
-        SELECT COUNT(*) FROM transactions
+        UPDATE transactions
+        SET description = COALESCE(NULLIF(:description, ''), description),
+            smsBody = COALESCE(NULLIF(:smsBody, ''), smsBody),
+            runningBalance = COALESCE(:runningBalance, runningBalance),
+            counterpartyName = COALESCE(:counterpartyName, counterpartyName),
+            counterpartyMask = COALESCE(:counterpartyMask, counterpartyMask)
         WHERE bankCode = :bankCode
           AND accountMask = :accountMask
           AND type = :type
           AND amount = :amount
           AND ABS(timestamp - :timestamp) <= 5000
     """)
-    suspend fun countMatching(
+    suspend fun updateMatching(
         bankCode: String,
         accountMask: String,
         type: String,
         amount: Double,
-        timestamp: Long
+        timestamp: Long,
+        description: String,
+        smsBody: String,
+        runningBalance: Double?,
+        counterpartyName: String?,
+        counterpartyMask: String?
     ): Int
 
     @Query("""
