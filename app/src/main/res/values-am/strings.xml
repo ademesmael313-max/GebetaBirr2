@@ -77,8 +77,9 @@
     <string name="crypto_gmail_consent_body">Google የጂሜይል የንባብ ብቻ ፈቃድ እንዲሰጡ ይጠይቃል። ይህ ፈቃድ በተመረጠው የጂሜይል ሳጥን ያሉ ሁሉንም መልዕክቶች ማንበብ ይችላል። GebetaBirr ከአምስቱ ልውውጦች እስከ 100 የቅርብ ጊዜ የቀሪ ሂሳብ መልዕክቶችን ይፈልጋል፣ በስልኩ ላይ ይተነትናል፣ የልውውጡን ስም፣ የንብረት ምልክት፣ የተገኘውን መጠንና የኢሜይል ቀን ብቻ ያስቀምጣል። ኢሜይል መላክ ወይም መሰረዝ አይችልም።</string>
     <string name="crypto_continue">ቀጥል</string>
     <string name="cancel">ሰርዝ</string>
-    <string name="crypto_gmail_auth_cancelled">የጂሜይል ፈቃድ ተሰርዟል።</string>
-    <string name="crypto_gmail_auth_failed">የጂሜይል ፈቃድ ማግኘት አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="crypto_gmail_auth_cancelled">ፈቃድ ከመስጠትዎ በፊት የGoogle መግቢያ ተሰርዟል። እንደገና ይሞክሩ፣ የጂሜይል መለያዎን ይምረጡ እና የንባብ ብቻ ፈቃዱን ይፍቀዱ። ከፈቀዱ በኋላም ይህ ከታየ የOAuth የሙከራ ተጠቃሚ ቅንብርን ይመልከቱ።</string>
+    <string name="crypto_gmail_auth_failed">Google የጂሜይል ፈቃድ ውጤት አልመለሰም። እንደገና ይሞክሩ፤ ከፈቀዱ በኋላም ከቀጠለ የAndroid OAuth የፓኬጅ እና SHA-1 ቅንብሮችን ያረጋግጡ።</string>
+    <string name="crypto_gmail_network_error">Google መግቢያው ከኢንተርኔት ጋር መገናኘት አልቻለም። ግንኙነቱን ያረጋግጡ እና እንደገና ይሞክሩ።</string>
     <string name="crypto_gmail_setup_required">ለዚህ መተግበሪያ የGoogle OAuth አልተዋቀረም። በፕሮጀክቱ ውስጥ ያለውን የጂሜይል ማዋቀሪያ መመሪያ ይከተሉ።</string>
     <string name="crypto_connect_and_scan">ጂሜይልን አገናኝ እና ቃኝ</string>
     <string name="crypto_scan_again">ጂሜይልን እንደገና ቃኝ</string>
