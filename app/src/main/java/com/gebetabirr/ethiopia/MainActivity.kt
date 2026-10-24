@@ -1,6 +1,7 @@
 package com.gebetabirr.ethiopia
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,14 +14,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.presentation.navigation.AppNavGraph
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinLockScreen
 import com.gebetabirr.ethiopia.presentation.screens.onboarding.OnboardingScreen
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -49,12 +51,8 @@ class MainActivity : ComponentActivity() {
                     when {
                         !onboardingDone -> {
                             OnboardingScreen(
-                                onPermissionGranted = {
-                                    runBlocking { userPreferences.setOnboardingComplete(true) }
-                                },
-                                onPermissionDenied = {
-                                    runBlocking { userPreferences.setOnboardingComplete(true) }
-                                },
+                                onPermissionGranted = { saveOnboardingCompletion() },
+                                onPermissionDenied = { saveOnboardingCompletion() },
                                 onLoadDemo = {
                                     // Demo loading is handled by HomeViewModel
                                 }
@@ -77,6 +75,19 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private fun saveOnboardingCompletion() {
+        lifecycleScope.launch {
+            try {
+                userPreferences.setOnboardingComplete(true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Keep onboarding visible and avoid crashing if preferences cannot be written.
+                Log.e("MainActivity", "Could not save onboarding completion", error)
             }
         }
     }
