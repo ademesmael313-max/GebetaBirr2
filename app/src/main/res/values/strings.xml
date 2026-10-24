@@ -81,8 +81,9 @@
     <string name="crypto_gmail_consent_body">Google will ask you to authorize read-only Gmail access. This permission can read all messages in the selected mailbox. GebetaBirr will search up to the 100 newest balance-related messages per exchange from Binance, Coinbase, Kraken, Bybit, and OKX, parse them on this phone, and save only the exchange, asset, detected amount, and email date. It cannot send or delete email.</string>
     <string name="crypto_continue">Continue</string>
     <string name="cancel">Cancel</string>
-    <string name="crypto_gmail_auth_cancelled">Gmail authorization was canceled.</string>
-    <string name="crypto_gmail_auth_failed">Could not authorize Gmail. Please try again.</string>
+    <string name="crypto_gmail_auth_cancelled">Google sign-in was canceled before access was approved. Retry, choose your Gmail account, and approve the read-only request. If you approved access and still see this, check the OAuth test-user setup.</string>
+    <string name="crypto_gmail_auth_failed">Google did not return a Gmail authorization result. Retry; if this persists after approval, verify the Android OAuth package and SHA-1 settings.</string>
+    <string name="crypto_gmail_network_error">Google sign-in could not reach the network. Check your connection and try again.</string>
     <string name="crypto_gmail_setup_required">Google OAuth is not configured for this app. Follow the Gmail setup instructions in the project.</string>
     <string name="crypto_connect_and_scan">Connect Gmail and scan</string>
     <string name="crypto_scan_again">Scan Gmail again</string>

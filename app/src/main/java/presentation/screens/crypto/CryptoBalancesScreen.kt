@@ -83,9 +83,16 @@ fun CryptoBalancesScreen(viewModel: CryptoBalancesViewModel = hiltViewModel()) {
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         isAuthorizing = false
-        if (result.resultCode != Activity.RESULT_OK || result.data == null) {
-            viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_cancelled))
+        if (result.data == null) {
+            val message = if (result.resultCode == Activity.RESULT_CANCELED) {
+                context.getString(R.string.crypto_gmail_auth_cancelled)
+            } else {
+                context.getString(R.string.crypto_gmail_auth_failed)
+            }
+            viewModel.reportAuthorizationError(message)
         } else {
+            // Parse the returned intent even if its resultCode is unusual. Some Google
+            // authorization resolutions return their result through the intent data.
             runCatching {
                 authorizationClient.getAuthorizationResultFromIntent(result.data!!)
             }.onSuccess { authorizationResult ->
@@ -96,13 +103,7 @@ fun CryptoBalancesScreen(viewModel: CryptoBalancesViewModel = hiltViewModel()) {
                     viewModel.syncFromGmail(accessToken)
                 }
             }.onFailure { error ->
-                viewModel.reportAuthorizationError(
-                    if (error is ApiException && error.statusCode == CommonStatusCodes.DEVELOPER_ERROR) {
-                        context.getString(R.string.crypto_gmail_setup_required)
-                    } else {
-                        context.getString(R.string.crypto_gmail_auth_failed)
-                    }
-                )
+                viewModel.reportAuthorizationError(gmailAuthorizationErrorMessage(context, error))
             }
         }
     }
@@ -134,13 +135,7 @@ fun CryptoBalancesScreen(viewModel: CryptoBalancesViewModel = hiltViewModel()) {
             }
             .addOnFailureListener { error ->
                 isAuthorizing = false
-                viewModel.reportAuthorizationError(
-                    if (error is ApiException && error.statusCode == CommonStatusCodes.DEVELOPER_ERROR) {
-                        context.getString(R.string.crypto_gmail_setup_required)
-                    } else {
-                        context.getString(R.string.crypto_gmail_auth_failed)
-                    }
-                )
+                viewModel.reportAuthorizationError(gmailAuthorizationErrorMessage(context, error))
             }
     }
 
@@ -372,6 +367,16 @@ private fun ExchangeBalanceCard(balances: List<CryptoBalance>) {
             }
         }
     }
+}
+
+private fun gmailAuthorizationErrorMessage(
+    context: android.content.Context,
+    error: Throwable
+): String = when ((error as? ApiException)?.statusCode) {
+    CommonStatusCodes.DEVELOPER_ERROR -> context.getString(R.string.crypto_gmail_setup_required)
+    CommonStatusCodes.CANCELED, 12501 -> context.getString(R.string.crypto_gmail_auth_cancelled)
+    CommonStatusCodes.NETWORK_ERROR -> context.getString(R.string.crypto_gmail_network_error)
+    else -> context.getString(R.string.crypto_gmail_auth_failed)
 }
 
 private fun openGoogleAccessSettings(context: android.content.Context) {
