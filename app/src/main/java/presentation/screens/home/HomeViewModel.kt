@@ -81,8 +81,11 @@ class HomeViewModel @Inject constructor(
                     .filter { it.type == TransactionType.DEBIT }
                     .sumOf { it.amount }
 
+                // Keep the dashboard carousel and expanded list sorted by the largest balance first.
+                val accountsByBalance = accounts.sortedByDescending { it.balance }
+
                 HomeUiState(
-                    accounts = accounts,
+                    accounts = accountsByBalance,
                     recentTransactions = transactions.take(5),
                     internalTransferIds = internalTransferIds,
                     totalBalance = accounts.sumOf { it.balance },
