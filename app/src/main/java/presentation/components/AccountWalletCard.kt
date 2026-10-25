@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -36,6 +37,7 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.util.CurrencyUtils
+import kotlin.math.abs
 
 /**
  * Big, colourful wallet card used in the accounts carousel.
@@ -45,7 +47,8 @@ fun AccountWalletCard(
     account: BankAccount,
     hidden: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    logoSwipeOffset: Float = 0f
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val clipboard = LocalClipboardManager.current
@@ -135,7 +138,16 @@ fun AccountWalletCard(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White),
+                        .background(Color.White)
+                        .graphicsLayer {
+                            val offset = logoSwipeOffset.coerceIn(-1f, 1f)
+                            val distance = abs(offset)
+                            val focus = 1f - distance
+                            scaleX = 0.84f + focus * 0.16f
+                            scaleY = 0.84f + focus * 0.16f
+                            rotationZ = -offset * 14f
+                            alpha = 0.68f + focus * 0.32f
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
