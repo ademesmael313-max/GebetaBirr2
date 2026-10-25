@@ -32,6 +32,7 @@ import androidx.lifecycle.lifecycleScope
 import com.gebetabirr.ethiopia.data.local.datastore.AppLockSettings
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.presentation.navigation.AppNavGraph
+import com.gebetabirr.ethiopia.presentation.screens.home.HomeLaunchMotion
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinLockScreen
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
 import com.gebetabirr.ethiopia.presentation.screens.onboarding.OnboardingScreen
@@ -39,6 +40,7 @@ import com.gebetabirr.ethiopia.presentation.screens.startup.StartupAnimationScre
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -65,10 +67,32 @@ class MainActivity : FragmentActivity() {
             var isUnlocked by remember { mutableStateOf(false) }
             val lockedSettings = lockSettings?.takeIf { it.enabled && !isUnlocked }
             var showStartupAnimation by rememberSaveable { mutableStateOf(true) }
+            var playLaunchMotion by rememberSaveable { mutableStateOf(false) }
+            var launchMotionStarted by rememberSaveable { mutableStateOf(false) }
+            val launchMotionName = rememberSaveable {
+                mutableStateOf(HomeLaunchMotion.entries.random().name)
+            }
             val lifecycleOwner = LocalLifecycleOwner.current
 
             LaunchedEffect(lockSettings?.enabled) {
                 lockSettings?.let { isUnlocked = !it.enabled }
+            }
+
+            LaunchedEffect(showStartupAnimation, onboardingDone, lockSettings, lockedSettings) {
+                if (
+                    !showStartupAnimation && onboardingDone && lockSettings != null &&
+                    lockedSettings == null && !launchMotionStarted
+                ) {
+                    launchMotionStarted = true
+                    playLaunchMotion = true
+                }
+            }
+
+            LaunchedEffect(playLaunchMotion) {
+                if (playLaunchMotion) {
+                    delay(4_500L)
+                    playLaunchMotion = false
+                }
             }
 
             DisposableEffect(lifecycleOwner, lockSettings?.enabled) {
@@ -131,13 +155,17 @@ class MainActivity : FragmentActivity() {
                             else -> {
                                 AppNavGraph(
                                     cryptoEnabled = cryptoEnabled,
-                                    propFirmTrackingEnabled = propFirmTrackingEnabled
+                                    propFirmTrackingEnabled = propFirmTrackingEnabled,
+                                    launchMotion = HomeLaunchMotion.valueOf(launchMotionName.value),
+                                    playLaunchMotion = playLaunchMotion
                                 )
                             }
                         }
 
                         if (showStartupAnimation) {
-                            StartupAnimationScreen(onFinished = { showStartupAnimation = false })
+                            StartupAnimationScreen(onFinished = {
+                                showStartupAnimation = false
+                            })
                         }
                     }
                 }

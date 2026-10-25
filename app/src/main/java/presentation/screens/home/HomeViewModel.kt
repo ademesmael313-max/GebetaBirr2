@@ -86,7 +86,9 @@ class HomeViewModel @Inject constructor(
 
                 HomeUiState(
                     accounts = accountsByBalance,
-                    recentTransactions = transactions.take(5),
+                    // Keep a wider recent pool so the Home filter can find the latest
+                    // incoming or outgoing rows without rendering every transaction.
+                    recentTransactions = transactions.take(30),
                     internalTransferIds = internalTransferIds,
                     totalBalance = accounts.sumOf { it.balance },
                     bankTotal = accounts.filter { !walletCodes.contains(it.bankCode) }.sumOf { it.balance },
