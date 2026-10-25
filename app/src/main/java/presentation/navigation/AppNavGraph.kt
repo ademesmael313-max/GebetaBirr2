@@ -29,6 +29,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -80,7 +81,7 @@ sealed class Screen(
 }
 
 @Composable
-fun AppNavGraph() {
+fun AppNavGraph(cryptoEnabled: Boolean) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -88,12 +89,24 @@ fun AppNavGraph() {
     val bottomNavItems = listOf(
         Screen.Home,
         Screen.Transactions,
-        Screen.CryptoBalances,
         Screen.Analytics,
         Screen.Settings
     )
 
     val showBottomBar = currentDestination?.route in bottomNavItems.map { it.route }
+
+    LaunchedEffect(cryptoEnabled, currentDestination?.route) {
+        if (!cryptoEnabled && currentDestination?.route == Screen.CryptoBalances.route) {
+            if (!navController.popBackStack()) {
+                navController.navigate(Screen.Home.route) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        inclusive = false
+                    }
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -196,7 +209,9 @@ fun AppNavGraph() {
             }
 
             composable(Screen.CryptoBalances.route) {
-                CryptoBalancesScreen()
+                if (cryptoEnabled) {
+                    CryptoBalancesScreen(onBack = { navController.popBackStack() })
+                }
             }
 
             composable(Screen.Analytics.route) {
@@ -208,7 +223,10 @@ fun AppNavGraph() {
                 val viewModel: SettingsViewModel = hiltViewModel()
                 SettingsScreen(
                     viewModel = viewModel,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onOpenCrypto = {
+                        if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
+                    }
                 )
             }
 

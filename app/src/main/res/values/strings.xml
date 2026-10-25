@@ -149,6 +149,12 @@
     <!-- Settings -->
     <string name="settings">Settings</string>
     <string name="appearance">Appearance</string>
+    <string name="features">Features</string>
+    <string name="crypto_feature_title">Crypto feature</string>
+    <string name="crypto_feature_enabled_desc">Crypto balances are available in Settings below.</string>
+    <string name="crypto_feature_disabled_desc">Hidden from Settings. Saved balances and Gmail access are unchanged.</string>
+    <string name="crypto_open_desc">View saved exchange balances and scan Gmail.</string>
+    <string name="back">Back</string>
     <string name="theme">Theme</string>
     <string name="language">Language</string>
     <string name="security">Security</string>

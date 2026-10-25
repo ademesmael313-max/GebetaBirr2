@@ -55,6 +55,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             val themeMode by userPreferences.themeMode.collectAsState(initial = "system")
             val onboardingDone by userPreferences.isOnboardingComplete.collectAsState(initial = false)
+            val cryptoEnabled by userPreferences.isCryptoEnabled.collectAsState(initial = true)
             val lockSettingsState = produceState<AppLockSettings?>(initialValue = null) {
                 userPreferences.appLockSettings.collect { value = it }
             }
@@ -127,7 +128,7 @@ class MainActivity : FragmentActivity() {
                             }
 
                             else -> {
-                                AppNavGraph()
+                                AppNavGraph(cryptoEnabled = cryptoEnabled)
                             }
                         }
 
