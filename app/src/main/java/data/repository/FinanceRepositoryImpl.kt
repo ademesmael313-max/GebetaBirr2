@@ -82,7 +82,9 @@ class FinanceRepositoryImpl @Inject constructor(
         suggestedType: TransactionType?,
         suggestedAmount: Double?
     ) {
-        if (body.isBlank() || smsReviewDao.hasDuplicate(sender, body, timestamp)) return
+        if (body.isBlank() || BankRegistry.shouldIgnoreSmsSender(sender) ||
+            smsReviewDao.hasDuplicate(sender, body, timestamp)
+        ) return
         val fingerprintInput = "$sender|$timestamp|$body"
         val fingerprint = MessageDigest.getInstance("SHA-256")
             .digest(fingerprintInput.toByteArray(Charsets.UTF_8))
@@ -112,6 +114,10 @@ class FinanceRepositoryImpl @Inject constructor(
         counterpartyMask: String?
     ) {
         val pending = smsReviewDao.getById(reviewId) ?: return
+        if (BankRegistry.shouldIgnoreSmsSender(pending.sender)) {
+            smsReviewDao.deleteById(reviewId)
+            return
+        }
         val canonical = chooseCanonicalAccount(accountDao.getAccountsByBankOnce(bankCode))
         val description = pending.body.replace(Regex("\\s+"), " ").trim().take(80)
         val cleanedName = counterpartyName?.trim()?.takeIf { it.isNotEmpty() }

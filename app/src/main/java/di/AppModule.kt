@@ -77,6 +77,28 @@ object DatabaseModule {
         }
     }
 
+    /** v4 → v5: remove previously imported 994 package announcements. */
+    private val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                DELETE FROM transactions
+                WHERE bankCode = 'TELEBIRR'
+                  AND LOWER(smsBody) LIKE '%data package%'
+                  AND LOWER(smsBody) LIKE '%service offer%'
+                  AND LOWER(smsBody) LIKE '%expir%'
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                DELETE FROM sms_review
+                WHERE REPLACE(REPLACE(REPLACE(TRIM(sender), '+', ''), ' ', ''), '-', '')
+                      IN ('994', '251994', '00251994')
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -84,7 +106,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "gebeta_birr.db"
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
     }
 
     @Provides
