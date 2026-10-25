@@ -1,6 +1,7 @@
 package com.gebetabirr.ethiopia.presentation.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -43,11 +45,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
 import com.gebetabirr.ethiopia.presentation.theme.DebitRed
 import com.gebetabirr.ethiopia.util.CurrencyUtils
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * The hero card at the top of the dashboard: total net worth plus today's in / out / net flow.
@@ -64,18 +67,41 @@ fun NetWorthCard(
     playLaunchWave: Boolean = false
 ) {
     val neutral = MaterialTheme.colorScheme.onSurfaceVariant
+    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
     val primaryColor = MaterialTheme.colorScheme.primary
     val statusColor = if (netFlow >= 0) CreditGreen else DebitRed
     val density = LocalDensity.current
     val swipeTilt = remember { Animatable(0f) }
+    val launchWaveProgress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var cardWidthPx by remember { mutableFloatStateOf(1f) }
 
     LaunchedEffect(playLaunchWave) {
         if (playLaunchWave) {
-            swipeTilt.snapTo(-0.12f)
-            swipeTilt.animateTo(0.14f, tween(durationMillis = 320))
-            swipeTilt.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 280f))
+            coroutineScope {
+                launch {
+                    swipeTilt.snapTo(-0.3f)
+                    swipeTilt.animateTo(
+                        0.3f,
+                        tween(durationMillis = 720, easing = FastOutSlowInEasing)
+                    )
+                    swipeTilt.animateTo(
+                        0f,
+                        spring(dampingRatio = 0.58f, stiffness = 260f)
+                    )
+                }
+                launch {
+                    launchWaveProgress.snapTo(0f)
+                    launchWaveProgress.animateTo(
+                        1f,
+                        tween(durationMillis = 900, easing = FastOutSlowInEasing)
+                    )
+                    launchWaveProgress.animateTo(
+                        0f,
+                        tween(durationMillis = 650, easing = FastOutSlowInEasing)
+                    )
+                }
+            }
         }
     }
 
@@ -84,7 +110,9 @@ fun NetWorthCard(
             .fillMaxWidth()
             .onSizeChanged { cardWidthPx = it.width.coerceAtLeast(1).toFloat() }
             .graphicsLayer {
-                rotationY = swipeTilt.value * 9f
+                rotationY = swipeTilt.value * 12f
+                scaleX = 1f - launchWaveProgress.value * 0.012f
+                scaleY = 1f - launchWaveProgress.value * 0.012f
                 cameraDistance = 24f * density.density
             }
             .pointerInput(cardWidthPx) {
@@ -128,9 +156,11 @@ fun NetWorthCard(
 
                 val canvasWidth = size.width
                 val canvasHeight = size.height
-                val waveY = canvasHeight * 0.48f + swipeTilt.value * canvasHeight * 0.08f
-                val waveAmplitude = canvasHeight * 0.045f
-                val wavePath = Path().apply {
+                val progress = launchWaveProgress.value
+                val waveY = canvasHeight * (0.88f - progress * 0.32f) +
+                    swipeTilt.value * canvasHeight * 0.08f
+                val waveAmplitude = canvasHeight * (0.035f + progress * 0.035f)
+                val waveEdge = Path().apply {
                     moveTo(0f, waveY)
                     cubicTo(
                         canvasWidth * 0.24f,
@@ -140,11 +170,22 @@ fun NetWorthCard(
                         canvasWidth,
                         waveY - waveAmplitude * 0.2f
                     )
+                }
+                val waveFill = Path().apply {
+                    addPath(waveEdge)
                     lineTo(canvasWidth, canvasHeight)
                     lineTo(0f, canvasHeight)
                     close()
                 }
-                drawPath(wavePath, color = statusColor.copy(alpha = 0.055f))
+                drawPath(
+                    waveFill,
+                    color = statusColor.copy(alpha = 0.045f + progress * 0.13f)
+                )
+                drawPath(
+                    waveEdge,
+                    color = onSurfaceColor.copy(alpha = 0.08f + progress * 0.22f),
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
             }
 
             Column(modifier = Modifier.padding(20.dp)) {
