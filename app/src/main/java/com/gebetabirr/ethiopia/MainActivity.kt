@@ -69,6 +69,7 @@ class MainActivity : FragmentActivity() {
             var showStartupAnimation by rememberSaveable { mutableStateOf(true) }
             var playLaunchMotion by rememberSaveable { mutableStateOf(false) }
             var launchMotionStarted by rememberSaveable { mutableStateOf(false) }
+            var appInForeground by remember { mutableStateOf(true) }
             val launchMotionName = rememberSaveable {
                 mutableStateOf(HomeLaunchMotion.entries.random().name)
             }
@@ -78,11 +79,19 @@ class MainActivity : FragmentActivity() {
                 lockSettings?.let { isUnlocked = !it.enabled }
             }
 
-            LaunchedEffect(showStartupAnimation, onboardingDone, lockSettings, lockedSettings) {
+            LaunchedEffect(
+                appInForeground,
+                showStartupAnimation,
+                onboardingDone,
+                lockSettings,
+                lockedSettings,
+                launchMotionStarted
+            ) {
                 if (
-                    !showStartupAnimation && onboardingDone && lockSettings != null &&
-                    lockedSettings == null && !launchMotionStarted
+                    appInForeground && !showStartupAnimation && onboardingDone &&
+                    lockSettings != null && lockedSettings == null && !launchMotionStarted
                 ) {
+                    launchMotionName.value = HomeLaunchMotion.entries.random().name
                     launchMotionStarted = true
                     playLaunchMotion = true
                 }
@@ -97,8 +106,15 @@ class MainActivity : FragmentActivity() {
 
             DisposableEffect(lifecycleOwner, lockSettings?.enabled) {
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_STOP && lockSettings?.enabled == true) {
-                        isUnlocked = false
+                    when (event) {
+                        Lifecycle.Event.ON_START -> appInForeground = true
+                        Lifecycle.Event.ON_STOP -> {
+                            appInForeground = false
+                            launchMotionStarted = false
+                            playLaunchMotion = false
+                            if (lockSettings?.enabled == true) isUnlocked = false
+                        }
+                        else -> Unit
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
