@@ -134,4 +134,20 @@
 
     <string name="enter_pin">ፒን ያስገቡ</string>
     <string name="incorrect_pin">ስህተት ፒን። እንደገና ይሞክሩ።</string>
+    <string name="change_pin">ፒን ያዘጋጁ ወይም ይቀይሩ</string>
+    <string name="pin_is_set">ባለአራት አሃዝ ፒን ተዘጋጅቷል</string>
+    <string name="pin_not_set">የመተግበሪያ ቁልፍን ከማብራትዎ በፊት ባለአራት አሃዝ ፒን ያዘጋጁ</string>
+    <string name="pin_setup_title">የመተግበሪያ ቁልፍ ፒን ያዘጋጁ</string>
+    <string name="pin_setup_description">ባለአራት አሃዝ ፒን ይምረጡና ያረጋግጡ። የባዮሜትሪክ ማረጋገጫ ካልሰራ ይህን ፒን መጠቀም ይችላሉ።</string>
+    <string name="pin_recovery_title">ለመቀጠል ፒን ይፍጠሩ</string>
+    <string name="pin_recovery_description">የመተግበሪያ ቁልፍ በርቷል ነገር ግን ትክክለኛ ፒን አልተቀመጠም። መተግበሪያውን ለመክፈት አዲስ ባለአራት አሃዝ ፒን ያዘጋጁና ያረጋግጡ።</string>
+    <string name="new_pin">አዲስ ባለአራት አሃዝ ፒን</string>
+    <string name="confirm_pin">ፒኑን ያረጋግጡ</string>
+    <string name="pin_mismatch">ፒኖቹ አይዛመዱም።</string>
+    <string name="save_pin">ፒን ያስቀምጡ</string>
+    <string name="save_pin_failed">ፒኑን ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="biometric_prompt_title">Gebeta Birr ይክፈቱ</string>
+    <string name="biometric_prompt_subtitle">ለመቀጠል ማረጋገጫ ያድርጉ</string>
+    <string name="use_pin">የመተግበሪያ ፒን ይጠቀሙ</string>
+    <string name="biometric_unavailable">የባዮሜትሪክ ማረጋገጫ አይገኝም። በምትኩ ፒንዎን ያስገቡ።</string>
 </resources>

@@ -16,6 +16,11 @@ import javax.inject.Singleton
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "gebeta_prefs")
 
+data class AppLockSettings(
+    val enabled: Boolean,
+    val pinCode: String
+)
+
 @Singleton
 class UserPreferences @Inject constructor(
     @ApplicationContext private val context: Context
@@ -54,6 +59,13 @@ class UserPreferences @Inject constructor(
         it[Keys.PIN_CODE] ?: ""
     }
 
+    val appLockSettings: Flow<AppLockSettings> = context.dataStore.data.map {
+        AppLockSettings(
+            enabled = it[Keys.APP_LOCK_ENABLED] ?: false,
+            pinCode = it[Keys.PIN_CODE] ?: ""
+        )
+    }
+
     /** True while the database holds the built-in demo data instead of the user's real SMS data. */
     val demoDataLoaded: Flow<Boolean> = context.dataStore.data.map {
         it[Keys.DEMO_DATA_LOADED] ?: false
@@ -79,14 +91,30 @@ class UserPreferences @Inject constructor(
     }
 
     suspend fun setAppLockEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.APP_LOCK_ENABLED] = enabled }
+        context.dataStore.edit { preferences ->
+            if (!enabled || preferences[Keys.PIN_CODE]?.isValidFourDigitPin() == true) {
+                preferences[Keys.APP_LOCK_ENABLED] = enabled
+            }
+        }
     }
 
     suspend fun setPinCode(pin: String) {
+        if (!pin.isValidFourDigitPin()) return
         context.dataStore.edit { it[Keys.PIN_CODE] = pin }
+    }
+
+    suspend fun setPinCodeAndEnableAppLock(pin: String) {
+        if (!pin.isValidFourDigitPin()) return
+        context.dataStore.edit {
+            it[Keys.PIN_CODE] = pin
+            it[Keys.APP_LOCK_ENABLED] = true
+        }
     }
 
     suspend fun setDemoDataLoaded(loaded: Boolean) {
         context.dataStore.edit { it[Keys.DEMO_DATA_LOADED] = loaded }
     }
 }
+
+private fun String.isValidFourDigitPin(): Boolean =
+    length == 4 && all { it in '0'..'9' }
