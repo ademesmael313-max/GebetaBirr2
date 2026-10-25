@@ -171,11 +171,15 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) { page ->
                         val account = state.accounts.getOrNull(page)
+                        val logoSwipeOffset = (
+                            pagerState.currentPage - page + pagerState.currentPageOffsetFraction
+                        ).coerceIn(-1f, 1f)
                         if (account != null) {
                             AccountWalletCard(
                                 account = account,
                                 hidden = state.hidden,
-                                onClick = { onAccountClick(account.id, account.bankCode) }
+                                onClick = { onAccountClick(account.id, account.bankCode) },
+                                logoSwipeOffset = logoSwipeOffset
                             )
                         }
                     }
