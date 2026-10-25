@@ -447,6 +447,7 @@ private fun gmailAuthorizationErrorMessage(
             statusCode
         )
         CommonStatusCodes.NETWORK_ERROR -> context.getString(R.string.crypto_gmail_network_error)
+        CommonStatusCodes.INTERNAL_ERROR -> context.getString(R.string.crypto_gmail_internal_error)
         else -> context.getString(R.string.crypto_gmail_auth_error_code, statusCode)
     }
 }
