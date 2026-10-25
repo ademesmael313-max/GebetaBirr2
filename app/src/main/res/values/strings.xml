@@ -81,11 +81,13 @@
     <string name="crypto_gmail_consent_body">Google will ask you to authorize read-only Gmail access. This permission can read all messages in the selected mailbox. GebetaBirr will search up to the 100 newest balance-related messages per exchange from Binance, Coinbase, Kraken, Bybit, and OKX, parse them on this phone, and save only the exchange, asset, detected amount, and email date. It cannot send or delete email.</string>
     <string name="crypto_continue">Continue</string>
     <string name="cancel">Cancel</string>
-    <string name="crypto_gmail_auth_cancelled">Google sign-in was canceled before access was approved. Retry, choose your Gmail account, and approve the read-only request. If you approved access and still see this, check the OAuth test-user setup.</string>
+    <string name="crypto_gmail_auth_cancelled">Google closed the authorization flow (status/result code %1$d). If you selected an account, retry and verify that it is listed as an OAuth test user.</string>
     <string name="crypto_gmail_auth_failed">Google did not return a Gmail authorization result. Retry; if this persists after approval, verify the Android OAuth package and SHA-1 settings.</string>
     <string name="crypto_gmail_network_error">Google sign-in could not reach the network. Check your connection and try again.</string>
-    <string name="crypto_gmail_missing_result">Google returned no authorization data (result code %1$d). Check the Android OAuth package, SHA-1, and test-user setup, then retry.</string>
-    <string name="crypto_gmail_setup_required">Google OAuth is not configured for this app. Follow the Gmail setup instructions in the project.</string>
+    <string name="crypto_gmail_missing_result">Google returned no authorization data (Android activity result code %1$d). If you selected an account, check the Android OAuth package/SHA-1 and test-user settings.</string>
+    <string name="crypto_gmail_setup_required">Google reports an Android OAuth configuration error (status %1$d). Verify package com.gebetabirr.ethiopia and the SHA-1 for the exact APK you installed.</string>
+    <string name="crypto_gmail_auth_error_code">Google authorization failed with status %1$d. Check the Gmail API, gmail.readonly consent-screen scope, Android OAuth client, and test-user settings; share this status code if it continues.</string>
+    <string name="crypto_gmail_no_token">Google completed authorization but returned no Gmail access token. Check that gmail.readonly is enabled in the OAuth consent screen, then retry.</string>
     <string name="crypto_connect_and_scan">Connect Gmail and scan</string>
     <string name="crypto_scan_again">Scan Gmail again</string>
     <string name="crypto_sync_complete">Found %1$d asset balances in %2$d matching emails.</string>
