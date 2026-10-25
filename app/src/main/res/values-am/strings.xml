@@ -80,6 +80,7 @@
     <string name="crypto_gmail_auth_cancelled">ፈቃድ ከመስጠትዎ በፊት የGoogle መግቢያ ተሰርዟል። እንደገና ይሞክሩ፣ የጂሜይል መለያዎን ይምረጡ እና የንባብ ብቻ ፈቃዱን ይፍቀዱ። ከፈቀዱ በኋላም ይህ ከታየ የOAuth የሙከራ ተጠቃሚ ቅንብርን ይመልከቱ።</string>
     <string name="crypto_gmail_auth_failed">Google የጂሜይል ፈቃድ ውጤት አልመለሰም። እንደገና ይሞክሩ፤ ከፈቀዱ በኋላም ከቀጠለ የAndroid OAuth የፓኬጅ እና SHA-1 ቅንብሮችን ያረጋግጡ።</string>
     <string name="crypto_gmail_network_error">Google መግቢያው ከኢንተርኔት ጋር መገናኘት አልቻለም። ግንኙነቱን ያረጋግጡ እና እንደገና ይሞክሩ።</string>
+    <string name="crypto_gmail_missing_result">Google የፈቃድ መረጃ አልመለሰም (ውጤት %1$d)። የAndroid OAuth የፓኬጅ፣ SHA-1 እና የሙከራ ተጠቃሚ ቅንብሮችን ያረጋግጡ እና እንደገና ይሞክሩ።</string>
     <string name="crypto_gmail_setup_required">ለዚህ መተግበሪያ የGoogle OAuth አልተዋቀረም። በፕሮጀክቱ ውስጥ ያለውን የጂሜይል ማዋቀሪያ መመሪያ ይከተሉ።</string>
     <string name="crypto_connect_and_scan">ጂሜይልን አገናኝ እና ቃኝ</string>
     <string name="crypto_scan_again">ጂሜይልን እንደገና ቃኝ</string>
