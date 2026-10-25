@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ገበታብር</string>
+    <string name="startup_tagline">ባንኮች፣ ቦርሳዎች እና ክሪፕቶ — በአንድ ላይ</string>
 
     <string name="onboarding_title_1">ሁሉም የኢትዮጵያ ባንኮች እና ቦርሳዎች</string>
     <string name="onboarding_subtitle_1">ከ25+ ባንኮች እና 6 የሞባይል ቦርሳዎች ቀሪ ሂሳብዎን በአንድ ዳሽቦርድ ይከታተሉ።</string>
