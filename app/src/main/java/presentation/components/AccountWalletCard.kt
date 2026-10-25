@@ -52,6 +52,8 @@ fun AccountWalletCard(
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val clipboard = LocalClipboardManager.current
+    val normalizedLogoOffset = logoSwipeOffset.coerceIn(-1f, 1f)
+    val logoFocus = 1f - abs(normalizedLogoOffset)
 
     val brand = try {
         Color(android.graphics.Color.parseColor(bankInfo.brandColorHex))
@@ -139,14 +141,16 @@ fun AccountWalletCard(
                         .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color.White)
+                        .border(
+                            width = 1.dp,
+                            color = brand.copy(alpha = 0.08f + logoFocus * 0.14f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                         .graphicsLayer {
-                            val offset = logoSwipeOffset.coerceIn(-1f, 1f)
-                            val distance = abs(offset)
-                            val focus = 1f - distance
-                            scaleX = 0.84f + focus * 0.16f
-                            scaleY = 0.84f + focus * 0.16f
-                            rotationZ = -offset * 14f
-                            alpha = 0.68f + focus * 0.32f
+                            scaleX = 0.94f + logoFocus * 0.06f
+                            scaleY = 0.94f + logoFocus * 0.06f
+                            translationY = -logoFocus * 1.dp.toPx()
+                            alpha = 0.86f + logoFocus * 0.14f
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -157,6 +161,12 @@ fun AccountWalletCard(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(4.dp)
+                            .graphicsLayer {
+                                scaleX = 0.9f + logoFocus * 0.1f
+                                scaleY = 0.9f + logoFocus * 0.1f
+                                rotationZ = -normalizedLogoOffset * 8f
+                                alpha = 0.78f + logoFocus * 0.22f
+                            }
                     )
                 }
             }
