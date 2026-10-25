@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.data.sms
 
+import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -198,5 +199,20 @@ class EthiopianSmsParserTest {
         assertNotNull(parsed)
         assertNull(parsed?.transactionAmount)
         assertNull(parsed?.reviewReason)
+    }
+
+    @Test
+    fun ethioTelecom994PackageAnnouncementsAreIgnored() {
+        val packageAnnouncement =
+            "Dear Customer As per your request the new service offer Two Birr 84 MB Data Package " +
+                "from telebirr to be expired after 2 hours is added to your service number " +
+                "0960180237. Download and use telebirr SuperApp and get 20 percent discount " +
+                "during package purchase."
+
+        assertTrue(parser.looksLikeFinancialMessage(packageAnnouncement))
+        assertTrue(BankRegistry.shouldIgnoreSmsSender("994"))
+        assertTrue(BankRegistry.shouldIgnoreSmsSender("+251 994"))
+        assertNull(BankRegistry.findBySender("994"))
+        assertNull(parser.parse("994", packageAnnouncement, timestamp))
     }
 }

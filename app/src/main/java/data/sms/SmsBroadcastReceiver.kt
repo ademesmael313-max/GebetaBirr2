@@ -50,7 +50,7 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
                 var demoCleared = false
                 val reviewMessages = mutableListOf<BroadcastSmsReview>()
                 for ((sender, parts) in grouped) {
-                    if (sender.isBlank()) continue
+                    if (sender.isBlank() || BankRegistry.shouldIgnoreSmsSender(sender)) continue
                     val fullBody = parts.joinToString("") { it.messageBody ?: "" }
                     val timestamp = parts.first().timestampMillis
 

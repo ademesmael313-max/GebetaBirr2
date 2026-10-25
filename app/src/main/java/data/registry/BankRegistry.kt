@@ -8,6 +8,7 @@ object BankRegistry {
 
     const val TELEBIRR_CODE = "TELEBIRR"
     private const val TELEBIRR_SMS_SHORT_CODE = "127"
+    private const val ETHIO_TELECOM_PACKAGE_SHORT_CODE = "994"
 
     val allBanks: List<BankInfo> = listOf(
         BankInfo("CBE", "Commercial Bank of Ethiopia", BankCategory.BANK,
@@ -87,7 +88,7 @@ object BankRegistry {
             listOf("GohBank", "Goh")),
         BankInfo(TELEBIRR_CODE, "telebirr", BankCategory.WALLET,
             R.drawable.ic_logo_telebirr, "#166EAD",
-            listOf("telebirr", TELEBIRR_SMS_SHORT_CODE, "994")),
+            listOf("telebirr", TELEBIRR_SMS_SHORT_CODE)),
         BankInfo("MPESA", "M-PESA", BankCategory.WALLET,
             R.drawable.ic_logo_mpesa, "#43B02A",
             listOf("M-PESA", "MPESA", "Safaricom")),
@@ -117,6 +118,17 @@ object BankRegistry {
 
     private val numericSenderIds: Set<String> by lazy {
         senderMap.keys.filter { key -> key.all(Char::isDigit) }.toSet()
+    }
+
+    /** Ethio telecom's 994 short code sends package and service announcements, not wallet alerts. */
+    fun shouldIgnoreSmsSender(sender: String): Boolean {
+        val clean = sender.trim()
+        if (clean == ETHIO_TELECOM_PACKAGE_SHORT_CODE) return true
+
+        // Some Android/carrier combinations include Ethiopia's country prefix in the address.
+        val digits = clean.filter(Char::isDigit)
+        return digits == "251$ETHIO_TELECOM_PACKAGE_SHORT_CODE" ||
+            digits == "00251$ETHIO_TELECOM_PACKAGE_SHORT_CODE"
     }
 
     fun findBySender(sender: String): BankInfo? {
