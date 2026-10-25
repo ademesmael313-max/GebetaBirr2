@@ -27,7 +27,8 @@ data class SettingsUiState(
     val appLockEnabled: Boolean = false,
     val pinCode: String = "",
     val accountCount: Int = 0,
-    val transactionCount: Int = 0
+    val transactionCount: Int = 0,
+    val cryptoEnabled: Boolean = true
 )
 
 @HiltViewModel
@@ -49,15 +50,17 @@ class SettingsViewModel @Inject constructor(
                 prefs.themeMode,
                 prefs.languageCode,
                 prefs.isAppLockEnabled,
-                prefs.pinCode
-            ) { theme, lang, lock, pin ->
+                prefs.pinCode,
+                prefs.isCryptoEnabled
+            ) { theme, lang, lock, pin, cryptoEnabled ->
                 SettingsUiState(
                     themeMode = theme,
                     languageCode = lang,
                     appLockEnabled = lock,
                     pinCode = pin,
                     accountCount = repository.getAccountCount(),
-                    transactionCount = repository.getTransactionCount()
+                    transactionCount = repository.getTransactionCount(),
+                    cryptoEnabled = cryptoEnabled
                 )
             }.collect { _uiState.value = it }
         }
@@ -73,6 +76,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setAppLockEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.setAppLockEnabled(enabled) }
+    }
+
+    fun setCryptoEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefs.setCryptoEnabled(enabled) }
     }
 
     fun setPinCode(pin: String) {

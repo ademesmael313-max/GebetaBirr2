@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Email
@@ -67,7 +68,10 @@ private const val GMAIL_AUTH_LOG_TAG = "GmailAuthorization"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CryptoBalancesScreen(viewModel: CryptoBalancesViewModel = hiltViewModel()) {
+fun CryptoBalancesScreen(
+    viewModel: CryptoBalancesViewModel = hiltViewModel(),
+    onBack: () -> Unit = {}
+) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val authorizationClient = remember(context) { Identity.getAuthorizationClient(context) }
@@ -204,6 +208,14 @@ fun CryptoBalancesScreen(viewModel: CryptoBalancesViewModel = hiltViewModel()) {
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.crypto_balances), fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back)
+                        )
+                    }
+                },
                 actions = {
                     if (state.balances.isNotEmpty()) {
                         IconButton(onClick = { showClearDialog = true }) {

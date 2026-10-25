@@ -142,6 +142,12 @@
 
     <string name="settings">ቅንብሮች</string>
     <string name="appearance">መልክ</string>
+    <string name="features">ባህሪያት</string>
+    <string name="crypto_feature_title">የክሪፕቶ ባህሪ</string>
+    <string name="crypto_feature_enabled_desc">የክሪፕቶ ቀሪ ሂሳቦች ከታች ይታያሉ።</string>
+    <string name="crypto_feature_disabled_desc">ከቅንብሮች ተደብቋል። የተቀመጡ ቀሪ ሂሳቦችና የጂሜይል ፈቃድ አይቀየሩም።</string>
+    <string name="crypto_open_desc">የተቀመጡ የልውውጥ ቀሪ ሂሳቦችን ይመልከቱ እና ጂሜይልን ይቃኙ።</string>
+    <string name="back">ተመለስ</string>
     <string name="theme">ገጽታ</string>
     <string name="language">ቋንቋ</string>
     <string name="security">ደህንነት</string>

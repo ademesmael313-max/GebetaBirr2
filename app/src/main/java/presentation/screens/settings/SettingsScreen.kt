@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContactMail
 import androidx.compose.material.icons.filled.DarkMode
@@ -73,7 +74,8 @@ private const val GITHUB_HANDLE = "ademesmael313-max"
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenCrypto: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -106,7 +108,10 @@ fun SettingsScreen(
                 title = { Text(stringResource(R.string.settings), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back)
+                        )
                     }
                 }
             )
@@ -170,6 +175,55 @@ fun SettingsScreen(
                         subtitle = if (state.languageCode == "am") "አማርኛ" else "English",
                         onClick = { showLangDialog = true }
                     )
+                }
+            }
+
+            item {
+                SettingsSection(title = stringResource(R.string.features)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.setCryptoEnabled(!state.cryptoEnabled) }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.crypto_feature_title),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                stringResource(
+                                    if (state.cryptoEnabled) {
+                                        R.string.crypto_feature_enabled_desc
+                                    } else {
+                                        R.string.crypto_feature_disabled_desc
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = state.cryptoEnabled,
+                            onCheckedChange = viewModel::setCryptoEnabled
+                        )
+                    }
+                    if (state.cryptoEnabled) {
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        SettingsRow(
+                            icon = Icons.Default.AccountBalanceWallet,
+                            title = stringResource(R.string.crypto_balances),
+                            subtitle = stringResource(R.string.crypto_open_desc),
+                            onClick = onOpenCrypto
+                        )
+                    }
                 }
             }
 
