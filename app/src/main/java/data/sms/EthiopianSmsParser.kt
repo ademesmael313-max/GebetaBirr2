@@ -106,6 +106,7 @@ class EthiopianSmsParser @Inject constructor() {
     )
 
     fun parse(sender: String, body: String, timestamp: Long): ParsedSms? {
+        if (BankRegistry.shouldIgnoreSmsSender(sender)) return null
         val bankInfo = BankRegistry.findBySender(sender) ?: return null
         val bodyLower = body.lowercase()
 

@@ -61,6 +61,7 @@ class SmsInboxScanner @Inject constructor(
 
             while (it.moveToNext()) {
                 val sender = it.getString(addressIdx) ?: continue
+                if (BankRegistry.shouldIgnoreSmsSender(sender)) continue
                 val body = it.getString(bodyIdx) ?: continue
                 val date = it.getLong(dateIdx)
 
