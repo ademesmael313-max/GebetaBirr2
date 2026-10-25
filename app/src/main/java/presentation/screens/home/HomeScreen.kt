@@ -45,11 +45,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
 import com.gebetabirr.ethiopia.presentation.components.GebetaLockupCard
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.NetWorthCard
+import com.gebetabirr.ethiopia.presentation.components.MorphingFilterDock
 import com.gebetabirr.ethiopia.presentation.components.NoticeBanner
 import com.gebetabirr.ethiopia.presentation.components.PageIndicator
 import com.gebetabirr.ethiopia.presentation.components.SectionHeader
@@ -61,12 +63,33 @@ import java.util.Calendar
 fun HomeScreen(
     viewModel: HomeViewModel,
     onAccountClick: (Long, String) -> Unit,
-    onSeeAllTransactions: () -> Unit = {}
+    onSeeAllTransactions: () -> Unit = {},
+    launchMotion: HomeLaunchMotion = HomeLaunchMotion.MORPHING_FILTER_DOCK,
+    playLaunchMotion: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsState()
 
     val pagerState = rememberPagerState(pageCount = { state.accounts.size })
     var showAllAccounts by rememberSaveable { mutableStateOf(false) }
+    var selectedRecentFilter by rememberSaveable { mutableStateOf(0) }
+    val recentFilterLabels = listOf(
+        stringResource(R.string.tab_all),
+        stringResource(R.string.income),
+        stringResource(R.string.expense)
+    )
+    val filteredRecentTransactions = when (selectedRecentFilter) {
+        1 -> state.recentTransactions.filter { it.type == TransactionType.CREDIT }
+        2 -> state.recentTransactions.filter { it.type == TransactionType.DEBIT }
+        else -> state.recentTransactions
+    }.take(5)
+    val effectiveLaunchMotion = if (
+        state.accounts.isNotEmpty() && state.recentTransactions.isEmpty() &&
+        launchMotion != HomeLaunchMotion.FLUID_BALANCE
+    ) {
+        HomeLaunchMotion.FLUID_BALANCE
+    } else {
+        launchMotion
+    }
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.isDemoData) {
         if (!state.isDemoData) bannerDismissed = false
@@ -134,7 +157,8 @@ fun HomeScreen(
                         netFlow = state.netFlow,
                         hidden = state.hidden,
                         onToggleHidden = { viewModel.toggleHidden() },
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        playLaunchWave = playLaunchMotion && effectiveLaunchMotion == HomeLaunchMotion.FLUID_BALANCE
                     )
                 }
 
@@ -230,6 +254,30 @@ fun HomeScreen(
                     )
                 }
 
+                if (state.recentTransactions.isNotEmpty()) {
+                    item {
+                        MorphingFilterDock(
+                            options = recentFilterLabels,
+                            selectedIndex = selectedRecentFilter,
+                            onSelectedIndexChange = { selectedRecentFilter = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .height(44.dp),
+                            playLaunchSweep = playLaunchMotion &&
+                                effectiveLaunchMotion == HomeLaunchMotion.MORPHING_FILTER_DOCK
+                        )
+                    }
+                    item {
+                        Text(
+                            text = stringResource(R.string.transaction_spotlight_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp)
+                        )
+                    }
+                }
+
                 item {
                     Card(
                         modifier = Modifier
@@ -242,9 +290,15 @@ fun HomeScreen(
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            if (state.recentTransactions.isEmpty()) {
+                            if (filteredRecentTransactions.isEmpty()) {
                                 Text(
-                                    text = stringResource(R.string.no_transactions_yet),
+                                    text = stringResource(
+                                        if (state.recentTransactions.isEmpty()) {
+                                            R.string.no_transactions_yet
+                                        } else {
+                                            R.string.no_transactions_for_filter
+                                        }
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,
@@ -253,13 +307,16 @@ fun HomeScreen(
                                         .padding(24.dp)
                                 )
                             } else {
-                                state.recentTransactions.forEachIndexed { index, transaction ->
+                                filteredRecentTransactions.forEachIndexed { index, transaction ->
                                     TransactionItem(
                                         transaction = transaction,
                                         isInternalTransfer = transaction.id in state.internalTransferIds,
-                                        onEdit = { viewModel.updateTransaction(it) }
+                                        onEdit = { viewModel.updateTransaction(it) },
+                                        spotlightOnLaunch = playLaunchMotion &&
+                                            effectiveLaunchMotion == HomeLaunchMotion.TRANSACTION_SPOTLIGHT &&
+                                            index == 0
                                     )
-                                    if (index < state.recentTransactions.lastIndex) {
+                                    if (index < filteredRecentTransactions.lastIndex) {
                                         SoftDivider(modifier = Modifier.padding(horizontal = 16.dp))
                                     }
                                 }

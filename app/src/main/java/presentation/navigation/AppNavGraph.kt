@@ -52,6 +52,7 @@ import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailViewModel
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoBalancesScreen
 import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmTrackingScreen
+import com.gebetabirr.ethiopia.presentation.screens.home.HomeLaunchMotion
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeViewModel
 import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsScreen
@@ -88,7 +89,12 @@ sealed class Screen(
 }
 
 @Composable
-fun AppNavGraph(cryptoEnabled: Boolean, propFirmTrackingEnabled: Boolean) {
+fun AppNavGraph(
+    cryptoEnabled: Boolean,
+    propFirmTrackingEnabled: Boolean,
+    launchMotion: HomeLaunchMotion,
+    playLaunchMotion: Boolean
+) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -185,6 +191,8 @@ fun AppNavGraph(cryptoEnabled: Boolean, propFirmTrackingEnabled: Boolean) {
                 val viewModel: HomeViewModel = hiltViewModel()
                 HomeScreen(
                     viewModel = viewModel,
+                    launchMotion = launchMotion,
+                    playLaunchMotion = playLaunchMotion,
                     onAccountClick = { _, bankCode ->
                         navController.navigate("detail/$bankCode")
                     },

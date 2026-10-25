@@ -44,6 +44,11 @@
     <string name="via_sms">በኤስኤምኤስ</string>
     <string name="recent_activity_subtitle">የቅርብ ጊዜ እንቅስቃሴ</string>
     <string name="no_transactions_yet">እስካሁን ግብይት የለም። ለማስገባት ኤስኤምኤስዎን ይቃኙ።</string>
+    <string name="no_transactions_for_filter">ከዚህ ማጣሪያ ጋር የሚዛመድ የቅርብ ጊዜ ግብይት የለም።</string>
+    <string name="transaction_spotlight_hint">ግብይትን ለማስፋት ወደ ቀኝ ያንሸራትቱ፤ ለመዝጋት ወደ ግራ ያንሸራትቱ። ሙሉ መልዕክቱን ለማየት ይንኩ።</string>
+    <string name="tx_spotlight_account">ሂሳብ፦ %1$s</string>
+    <string name="tx_spotlight_counterparty">ተቀባይ/ላኪ፦ %1$s</string>
+    <string name="tx_spotlight_tap_message">ሙሉውን የመጀመሪያ መልዕክት ለማየት ግብይቱን ይንኩ።</string>
 
     <string name="transactions">ግብይቶች</string>
     <string name="search_transactions">ግብይቶችን ይፈልጉ…</string>

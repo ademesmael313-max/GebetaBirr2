@@ -46,6 +46,11 @@
     <string name="via_sms">via SMS</string>
     <string name="recent_activity_subtitle">Recent activity at a glance</string>
     <string name="no_transactions_yet">No transactions yet. Scan your SMS to import them.</string>
+    <string name="no_transactions_for_filter">No recent transactions match this filter.</string>
+    <string name="transaction_spotlight_hint">Swipe a transaction right to spotlight it; swipe left to collapse. Tap to read the full message.</string>
+    <string name="tx_spotlight_account">Account: %1$s</string>
+    <string name="tx_spotlight_counterparty">Counterparty: %1$s</string>
+    <string name="tx_spotlight_tap_message">Tap the transaction to open the full original message.</string>
 
     <!-- Transactions -->
     <string name="transactions">Transactions</string>
