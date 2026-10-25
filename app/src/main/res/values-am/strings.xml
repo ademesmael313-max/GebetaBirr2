@@ -77,11 +77,13 @@
     <string name="crypto_gmail_consent_body">Google የጂሜይል የንባብ ብቻ ፈቃድ እንዲሰጡ ይጠይቃል። ይህ ፈቃድ በተመረጠው የጂሜይል ሳጥን ያሉ ሁሉንም መልዕክቶች ማንበብ ይችላል። GebetaBirr ከአምስቱ ልውውጦች እስከ 100 የቅርብ ጊዜ የቀሪ ሂሳብ መልዕክቶችን ይፈልጋል፣ በስልኩ ላይ ይተነትናል፣ የልውውጡን ስም፣ የንብረት ምልክት፣ የተገኘውን መጠንና የኢሜይል ቀን ብቻ ያስቀምጣል። ኢሜይል መላክ ወይም መሰረዝ አይችልም።</string>
     <string name="crypto_continue">ቀጥል</string>
     <string name="cancel">ሰርዝ</string>
-    <string name="crypto_gmail_auth_cancelled">ፈቃድ ከመስጠትዎ በፊት የGoogle መግቢያ ተሰርዟል። እንደገና ይሞክሩ፣ የጂሜይል መለያዎን ይምረጡ እና የንባብ ብቻ ፈቃዱን ይፍቀዱ። ከፈቀዱ በኋላም ይህ ከታየ የOAuth የሙከራ ተጠቃሚ ቅንብርን ይመልከቱ።</string>
+    <string name="crypto_gmail_auth_cancelled">Google የፈቃድ ሂደቱን ዘግቷል (የሁኔታ/ውጤት ኮድ %1$d)። መለያ ከመረጡ፣ እንደገና ይሞክሩ እና መለያው በOAuth የሙከራ ተጠቃሚዎች ውስጥ መካተቱን ያረጋግጡ።</string>
     <string name="crypto_gmail_auth_failed">Google የጂሜይል ፈቃድ ውጤት አልመለሰም። እንደገና ይሞክሩ፤ ከፈቀዱ በኋላም ከቀጠለ የAndroid OAuth የፓኬጅ እና SHA-1 ቅንብሮችን ያረጋግጡ።</string>
     <string name="crypto_gmail_network_error">Google መግቢያው ከኢንተርኔት ጋር መገናኘት አልቻለም። ግንኙነቱን ያረጋግጡ እና እንደገና ይሞክሩ።</string>
-    <string name="crypto_gmail_missing_result">Google የፈቃድ መረጃ አልመለሰም (ውጤት %1$d)። የAndroid OAuth የፓኬጅ፣ SHA-1 እና የሙከራ ተጠቃሚ ቅንብሮችን ያረጋግጡ እና እንደገና ይሞክሩ።</string>
-    <string name="crypto_gmail_setup_required">ለዚህ መተግበሪያ የGoogle OAuth አልተዋቀረም። በፕሮጀክቱ ውስጥ ያለውን የጂሜይል ማዋቀሪያ መመሪያ ይከተሉ።</string>
+    <string name="crypto_gmail_missing_result">Google የፈቃድ መረጃ አልመለሰም (የAndroid እንቅስቃሴ ውጤት ኮድ %1$d)። መለያ ከመረጡ፣ የOAuth የፓኬጅ/SHA-1 እና የሙከራ ተጠቃሚ ቅንብሮችን ያረጋግጡ።</string>
+    <string name="crypto_gmail_setup_required">Google የAndroid OAuth ቅንብር ስህተት አሳይቷል (የሁኔታ ኮድ %1$d)። com.gebetabirr.ethiopia ፓኬጅን እና የጫኑት APK የSHA-1 ፊርማን ያረጋግጡ።</string>
+    <string name="crypto_gmail_auth_error_code">Google ፈቃድ ሰጪነት በሁኔታ ኮድ %1$d አልተሳካም። Gmail API፣ gmail.readonly የፈቃድ ወረቀት፣ Android OAuth ክላየንት እና የሙከራ ተጠቃሚ ቅንብሮችን ያረጋግጡ፤ ከቀጠለ ይህን ኮድ ያጋሩ።</string>
+    <string name="crypto_gmail_no_token">Google ፈቃድ አጠናቋል ግን የጂሜይል መዳረሻ ቶከን አልመለሰም። በOAuth ፈቃድ ወረቀት ላይ gmail.readonly መኖሩን ያረጋግጡ እና እንደገና ይሞክሩ።</string>
     <string name="crypto_connect_and_scan">ጂሜይልን አገናኝ እና ቃኝ</string>
     <string name="crypto_scan_again">ጂሜይልን እንደገና ቃኝ</string>
     <string name="crypto_sync_complete">በ%2$d ተዛማጅ ኢሜይሎች ውስጥ %1$d የንብረት ቀሪ ሂሳቦች ተገኝተዋል።</string>

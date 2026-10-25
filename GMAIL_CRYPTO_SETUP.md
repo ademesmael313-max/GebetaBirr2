@@ -12,7 +12,11 @@ Email-derived amounts are snapshots, **not live exchange balances**. A trade/dep
 4. Install the app on an Android device with Google Play services, then use **Crypto** → **Connect Gmail and scan**. Google will show the requested read-only permission and account-consent flow.
 5. If Google reports that the OAuth client is unconfigured, verify the package ID and signing certificate fingerprint in the Cloud project. If Google blocks access because the Gmail scope needs additional review, follow Google's current Gmail API OAuth requirements; don't work around the consent screen by collecting a password or app password.
 
-For a locally generated debug certificate, Android Studio's Gradle `signingReport` task prints the SHA-1 value. No Gmail password, client secret, API token, or OAuth credential should be added to this repository. GebetaBirr does not write the access token to its own storage; it uses the token in memory for the current scan and lets Google Play services handle the authorization grant. To revoke Google's grant, use **Manage or revoke Gmail access** in the Crypto screen or the Google Account permissions page.
+For a locally generated debug certificate, run `./gradlew :app:signingReport` and use the SHA-1 under the `debug` variant. If the APK came from Google Play, use the **app-signing certificate SHA-1** from Play Console (not the upload-key SHA-1). The OAuth Android client must match the exact installed APK's package and signing certificate. Make sure the Gmail API, consent screen, OAuth Android client, and test-user entry are all in the same Google Cloud project; allow time for Cloud Console changes to propagate before retrying.
+
+If the account chooser closes and returns to Crypto, read the full in-app diagnostic. A Google status `10` points to an Android OAuth package/SHA-1 configuration problem. An Android activity result code such as `0` (canceled) or `-1` (OK without result data) is not itself a Google OAuth status; verify the test-user and consent setup and share the displayed code for diagnosis. Do not share access tokens, passwords, or verification codes.
+
+No Gmail password, client secret, API token, or OAuth credential should be added to this repository. GebetaBirr does not write the access token to its own storage; it uses the token in memory for the current scan and lets Google Play services handle the authorization grant. To revoke Google's grant, use **Manage or revoke Gmail access** in the Crypto screen or the Google Account permissions page.
 
 ## Privacy and operational notes
 
