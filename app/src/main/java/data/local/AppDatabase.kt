@@ -18,7 +18,7 @@ import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
         SmsReviewEntity::class,
         CryptoBalanceEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
