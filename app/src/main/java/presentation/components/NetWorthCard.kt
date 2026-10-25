@@ -100,7 +100,7 @@ fun NetWorthCard(
     ) {
         0.0
     } else {
-        total * totalCountProgress.value
+        total * totalCountProgress.value.toDouble()
     }
 
     LaunchedEffect(playLaunchWave) {
