@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GebetaBirr</string>
+    <string name="startup_tagline">Banks, wallets &amp; crypto — together</string>
 
     <!-- Onboarding -->
     <string name="onboarding_title_1">All Ethiopian Banks &amp; Wallets</string>
