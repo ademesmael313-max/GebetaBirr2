@@ -73,6 +73,41 @@
     <string name="largest_first">Largest first</string>
     <string name="internal_transfer">Internal transfer</string>
 
+    <!-- Bank statements -->
+    <string name="bank_statement">Bank Statement</string>
+    <string name="wallet_statement">Wallet Statement</string>
+    <string name="save_statement">Save statement</string>
+    <string name="statement_export_hint">PDF or Excel • full transaction history</string>
+    <string name="statement_export_description">Create a polished statement with this provider’s logo, account balance, and transaction history. It is generated from SMS records saved on this phone, not issued by the provider.</string>
+    <string name="save_statement_pdf">Save as PDF</string>
+    <string name="save_statement_excel">Save as Excel (.xlsx)</string>
+    <string name="statement_creating">Creating statement</string>
+    <string name="statement_please_wait">Preparing your file…</string>
+    <string name="statement_saved">Statement saved.</string>
+    <string name="statement_save_failed">Could not save the statement. Please try again.</string>
+    <string name="statement_account">Account</string>
+    <string name="statement_generated">Generated</string>
+    <string name="statement_current_balance">Current balance</string>
+    <string name="statement_total_credits">Total credits</string>
+    <string name="statement_total_debits">Total debits</string>
+    <string name="statement_period">Period</string>
+    <string name="statement_period_range">%1$s – %2$s</string>
+    <string name="statement_no_period">No transaction history</string>
+    <string name="statement_transaction_count">%1$d transactions</string>
+    <string name="statement_transaction_count_label">Transactions</string>
+    <string name="statement_date">Date</string>
+    <string name="statement_description">Description</string>
+    <string name="statement_counterparty">Counterparty</string>
+    <string name="statement_type">Type</string>
+    <string name="statement_amount_etb">Amount (ETB)</string>
+    <string name="statement_balance_etb">Balance (ETB)</string>
+    <string name="statement_credit">Credit</string>
+    <string name="statement_debit">Debit</string>
+    <string name="statement_no_transactions">No transactions have been recorded for this account.</string>
+    <string name="statement_disclaimer">Prepared from saved SMS alerts; not an official bank or wallet statement.</string>
+    <string name="statement_page_number">Page %1$d</string>
+    <string name="statement_continued">Transaction history — continued</string>
+
     <!-- Crypto balances from exchange emails -->
     <string name="crypto_balances">Crypto</string>
     <string name="crypto_gmail_heading">Gmail balance scan</string>
