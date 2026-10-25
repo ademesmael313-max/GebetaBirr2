@@ -6,9 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +36,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.AlertDialog
@@ -48,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +108,47 @@ fun SettingsScreen(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
         uri?.let { viewModel.exportCsv(it) }
+    }
+    var notificationAccessGranted by remember(context) {
+        mutableStateOf(
+            NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+        )
+    }
+    val notificationSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        notificationAccessGranted = NotificationManagerCompat.getEnabledListenerPackages(context)
+            .contains(context.packageName)
+        viewModel.setNotificationCaptureEnabled(notificationAccessGranted)
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationAccessGranted = NotificationManagerCompat.getEnabledListenerPackages(context)
+                    .contains(context.packageName)
+                if (!notificationAccessGranted) viewModel.setNotificationCaptureEnabled(false)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun requestNotificationCaptureChange(enabled: Boolean) {
+        if (!enabled) {
+            viewModel.setNotificationCaptureEnabled(false)
+        } else if (NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)) {
+            notificationAccessGranted = true
+            viewModel.setNotificationCaptureEnabled(true)
+        } else {
+            try {
+                viewModel.setNotificationCaptureEnabled(true)
+                notificationSettingsLauncher.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                viewModel.setNotificationCaptureEnabled(false)
+                Toast.makeText(context, R.string.notification_access_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     Scaffold(
@@ -313,6 +361,33 @@ fun SettingsScreen(
 
             item {
                 SettingsSection(title = stringResource(R.string.data)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                requestNotificationCaptureChange(
+                                    !(state.notificationCaptureEnabled && notificationAccessGranted)
+                                )
+                            }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.notification_capture_title), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.notification_capture_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = state.notificationCaptureEnabled && notificationAccessGranted,
+                            onCheckedChange = { enabled -> requestNotificationCaptureChange(enabled) }
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     SettingsRow(
                         icon = Icons.Default.Refresh,
                         title = stringResource(R.string.rescan_sms),

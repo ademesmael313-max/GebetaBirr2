@@ -16,9 +16,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,9 +48,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
+import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
+import com.gebetabirr.ethiopia.presentation.components.LiquidGoalCard
+import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
+import com.gebetabirr.ethiopia.presentation.components.PendingSmsBanner
+import com.gebetabirr.ethiopia.presentation.components.QuickDialAction
+import com.gebetabirr.ethiopia.presentation.components.ReceiptCaptureDialog
+import com.gebetabirr.ethiopia.presentation.components.SavingsGoalDialog
 import com.gebetabirr.ethiopia.presentation.components.GebetaLockupCard
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.NetWorthCard
@@ -66,7 +77,8 @@ fun HomeScreen(
     onSeeAllTransactions: () -> Unit = {},
     launchMotion: HomeLaunchMotion = HomeLaunchMotion.MORPHING_FILTER_DOCK,
     playLaunchMotion: Boolean = false,
-    animateTotalOnLaunch: Boolean = false
+    animateTotalOnLaunch: Boolean = false,
+    onReviewSms: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -92,6 +104,11 @@ fun HomeScreen(
         launchMotion
     }
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
+    var showManualEntry by remember { mutableStateOf(false) }
+    var showReceiptCapture by remember { mutableStateOf(false) }
+    var manualEntryType by remember { mutableStateOf(TransactionType.DEBIT) }
+    var manualEntryDescription by remember { mutableStateOf("") }
+    var showGoalEditor by remember { mutableStateOf(false) }
     LaunchedEffect(state.isDemoData) {
         if (!state.isDemoData) bannerDismissed = false
     }
@@ -128,6 +145,30 @@ fun HomeScreen(
                 rotation = rotation,
                 onScan = { viewModel.scanInbox() }
             )
+        },
+        floatingActionButton = {
+            ContextualActionDial(
+                actions = listOf(
+                    QuickDialAction("transfer", stringResource(R.string.quick_transfer), Icons.Rounded.SwapHoriz),
+                    QuickDialAction("receipt", stringResource(R.string.scan_receipt), Icons.Rounded.ReceiptLong),
+                    QuickDialAction("manual", stringResource(R.string.add_manual_entry), Icons.Rounded.Edit)
+                ),
+                onAction = { action ->
+                    when (action) {
+                        "transfer" -> {
+                            manualEntryType = TransactionType.DEBIT
+                            manualEntryDescription = "Transfer"
+                            showManualEntry = true
+                        }
+                        "receipt" -> showReceiptCapture = true
+                        "manual" -> {
+                            manualEntryType = TransactionType.DEBIT
+                            manualEntryDescription = ""
+                            showManualEntry = true
+                        }
+                    }
+                }
+            )
         }
     ) { padding ->
         if (state.isEmpty) {
@@ -136,7 +177,13 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(padding),
                 onLoadDemo = { viewModel.loadDemoData() },
-                onScan = { viewModel.scanInbox() }
+                onScan = { viewModel.scanInbox() },
+                pendingReview = state.pendingSmsReviews.firstOrNull(),
+                onApproveReview = { review ->
+                    if (!viewModel.approveSuggestedSms(review)) onReviewSms()
+                },
+                onDismissReview = { review -> viewModel.dismissSmsReview(review.id) },
+                onReviewSms = onReviewSms
             )
         } else {
             LazyColumn(
@@ -148,6 +195,20 @@ fun HomeScreen(
             ) {
                 item {
                     GreetingRow(accountCount = state.accounts.size)
+                }
+
+                state.pendingSmsReviews.firstOrNull()?.let { review ->
+                    item(key = "pending-sms-${review.id}") {
+                        PendingSmsBanner(
+                            item = review,
+                            onApprove = {
+                                if (!viewModel.approveSuggestedSms(review)) onReviewSms()
+                            },
+                            onDismiss = { viewModel.dismissSmsReview(review.id) },
+                            onReview = onReviewSms,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
                 }
 
                 item {
@@ -162,6 +223,15 @@ fun HomeScreen(
                         playLaunchWave = playLaunchMotion &&
                             effectiveLaunchMotion == HomeLaunchMotion.FLUID_BALANCE,
                         animateTotalOnLaunch = animateTotalOnLaunch
+                    )
+                }
+
+                item {
+                    LiquidGoalCard(
+                        goal = state.savingsGoal,
+                        hidden = state.hidden,
+                        onEdit = { showGoalEditor = true },
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
@@ -332,6 +402,40 @@ fun HomeScreen(
             }
         }
     }
+
+    if (showReceiptCapture) {
+        ReceiptCaptureDialog(
+            onContinueToEntry = {
+                manualEntryType = TransactionType.DEBIT
+                manualEntryDescription = "Receipt"
+                showManualEntry = true
+            },
+            onDismiss = { showReceiptCapture = false }
+        )
+    }
+    if (showManualEntry) {
+        ManualTransactionDialog(
+            accounts = state.accounts,
+            initialType = manualEntryType,
+            initialDescription = manualEntryDescription,
+            onSave = { bankCode, type, amount, description, timestamp, counterparty ->
+                viewModel.addManualTransaction(bankCode, type, amount, description, timestamp, counterparty)
+                showManualEntry = false
+                showReceiptCapture = false
+            },
+            onDismiss = { showManualEntry = false }
+        )
+    }
+    if (showGoalEditor) {
+        SavingsGoalDialog(
+            goal = state.savingsGoal,
+            onSave = { goal ->
+                viewModel.updateSavingsGoal(goal)
+                showGoalEditor = false
+            },
+            onDismiss = { showGoalEditor = false }
+        )
+    }
 }
 
 @Composable
@@ -447,7 +551,11 @@ private fun GreetingRow(accountCount: Int) {
 private fun EmptyDashboard(
     modifier: Modifier = Modifier,
     onLoadDemo: () -> Unit,
-    onScan: () -> Unit
+    onScan: () -> Unit,
+    pendingReview: SmsReviewItem?,
+    onApproveReview: (SmsReviewItem) -> Unit,
+    onDismissReview: (SmsReviewItem) -> Unit,
+    onReviewSms: () -> Unit
 ) {
     Column(
         modifier = modifier
@@ -455,6 +563,15 @@ private fun EmptyDashboard(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        pendingReview?.let { review ->
+            PendingSmsBanner(
+                item = review,
+                onApprove = { onApproveReview(review) },
+                onDismiss = { onDismissReview(review) },
+                onReview = onReviewSms,
+                modifier = Modifier.padding(bottom = 18.dp)
+            )
+        }
         GebetaLockupCard(logoHeight = 104.dp)
         Spacer(modifier = Modifier.height(20.dp))
         Text(

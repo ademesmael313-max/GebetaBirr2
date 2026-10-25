@@ -136,7 +136,7 @@ fun TransactionCorrectionDialog(
                         onClick = {
                             type = TransactionType.CREDIT
                             typeConfirmed = true
-                        }
+                        },
                         label = { Text(stringResource(R.string.income)) }
                     )
                     FilterChip(
@@ -144,7 +144,7 @@ fun TransactionCorrectionDialog(
                         onClick = {
                             type = TransactionType.DEBIT
                             typeConfirmed = true
-                        }
+                        },
                         label = { Text(stringResource(R.string.expense)) }
                     )
                 }
