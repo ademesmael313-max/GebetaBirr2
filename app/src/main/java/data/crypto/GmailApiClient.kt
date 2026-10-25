@@ -3,6 +3,7 @@ package com.gebetabirr.ethiopia.data.crypto
 import android.util.Base64
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.ExchangeEmail
+import com.gebetabirr.ethiopia.domain.model.PropFirm
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -15,9 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Small, on-device Gmail REST client. It queries only balance-related messages from the five
- * selected exchanges, never sends message content to a GebetaBirr server, and never persists
- * the OAuth access token or full email bodies.
+ * Small, on-device Gmail REST client. It queries only selected exchange and prop-firm messages,
+ * never sends message content to a GebetaBirr server, and never persists the OAuth token or full
+ * email bodies.
  */
 @Singleton
 class GmailApiClient @Inject constructor() {
@@ -36,6 +37,23 @@ class GmailApiClient @Inject constructor() {
                         if (error.httpStatus == 404) null else throw error
                     }
                 }
+            }
+        }
+
+    suspend fun fetchPropFirmEmails(accessToken: String): List<ExchangeEmail> =
+        withContext(Dispatchers.IO) {
+            require(accessToken.isNotBlank())
+            PropFirm.entries.flatMap { firm ->
+                val ids = listMessageIds(accessToken, firm.gmailQuery(), MAX_EMAILS_PER_PROP_FIRM)
+                ids.mapNotNull { messageId ->
+                    try {
+                        getMessage(accessToken, messageId)
+                    } catch (error: GmailApiException) {
+                        if (error.httpStatus == 404) null else throw error
+                    }
+                }
+            }.distinctBy { email ->
+                "${email.sender}\u0000${email.subject}\u0000${email.receivedAtEpochMs}"
             }
         }
 
@@ -159,6 +177,7 @@ class GmailApiClient @Inject constructor() {
         const val GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me"
         const val PAGE_SIZE = 100
         const val MAX_EMAILS_PER_EXCHANGE = 100
+        const val MAX_EMAILS_PER_PROP_FIRM = 50
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 25_000
     }

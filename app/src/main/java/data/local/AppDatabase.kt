@@ -4,10 +4,12 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoBalanceDao
+import com.gebetabirr.ethiopia.data.local.dao.PropFirmMetricDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
 import com.gebetabirr.ethiopia.data.local.entity.BankAccountEntity
 import com.gebetabirr.ethiopia.data.local.entity.CryptoBalanceEntity
+import com.gebetabirr.ethiopia.data.local.entity.PropFirmMetricEntity
 import com.gebetabirr.ethiopia.data.local.entity.SmsReviewEntity
 import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
 
@@ -16,9 +18,10 @@ import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
         BankAccountEntity::class,
         TransactionEntity::class,
         SmsReviewEntity::class,
-        CryptoBalanceEntity::class
+        CryptoBalanceEntity::class,
+        PropFirmMetricEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -26,4 +29,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun smsReviewDao(): SmsReviewDao
     abstract fun cryptoBalanceDao(): CryptoBalanceDao
+    abstract fun propFirmMetricDao(): PropFirmMetricDao
 }

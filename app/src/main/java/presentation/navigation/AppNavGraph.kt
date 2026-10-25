@@ -51,6 +51,7 @@ import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailViewModel
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoBalancesScreen
+import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmTrackingScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeViewModel
 import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsScreen
@@ -74,6 +75,12 @@ sealed class Screen(
         Icons.Filled.AccountBalanceWallet,
         Icons.Outlined.AccountBalanceWallet
     )
+    data object PropFirmTracking : Screen(
+        "prop_firm_tracking",
+        R.string.prop_firm_tracking,
+        Icons.Filled.AccountBalanceWallet,
+        Icons.Outlined.AccountBalanceWallet
+    )
     data object Analytics : Screen("analytics", R.string.analytics, Icons.Filled.Analytics, Icons.Outlined.Analytics)
     data object Settings : Screen("settings", R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
     data object Detail : Screen("detail/{bankCode}", R.string.tab_banks, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance)
@@ -81,7 +88,7 @@ sealed class Screen(
 }
 
 @Composable
-fun AppNavGraph(cryptoEnabled: Boolean) {
+fun AppNavGraph(cryptoEnabled: Boolean, propFirmTrackingEnabled: Boolean) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -95,15 +102,16 @@ fun AppNavGraph(cryptoEnabled: Boolean) {
 
     val showBottomBar = currentDestination?.route in bottomNavItems.map { it.route }
 
-    LaunchedEffect(cryptoEnabled, currentDestination?.route) {
-        if (!cryptoEnabled && currentDestination?.route == Screen.CryptoBalances.route) {
-            if (!navController.popBackStack()) {
-                navController.navigate(Screen.Home.route) {
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        inclusive = false
-                    }
-                    launchSingleTop = true
+    LaunchedEffect(cryptoEnabled, propFirmTrackingEnabled, currentDestination?.route) {
+        val disabledFeatureRoute =
+            (!cryptoEnabled && currentDestination?.route == Screen.CryptoBalances.route) ||
+                (!propFirmTrackingEnabled && currentDestination?.route == Screen.PropFirmTracking.route)
+        if (disabledFeatureRoute && !navController.popBackStack()) {
+            navController.navigate(Screen.Home.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    inclusive = false
                 }
+                launchSingleTop = true
             }
         }
     }
@@ -214,6 +222,12 @@ fun AppNavGraph(cryptoEnabled: Boolean) {
                 }
             }
 
+            composable(Screen.PropFirmTracking.route) {
+                if (propFirmTrackingEnabled) {
+                    PropFirmTrackingScreen(onBack = { navController.popBackStack() })
+                }
+            }
+
             composable(Screen.Analytics.route) {
                 val viewModel: AnalyticsViewModel = hiltViewModel()
                 AnalyticsScreen(viewModel = viewModel)
@@ -226,6 +240,11 @@ fun AppNavGraph(cryptoEnabled: Boolean) {
                     onBack = { navController.popBackStack() },
                     onOpenCrypto = {
                         if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
+                    },
+                    onOpenPropFirmTracker = {
+                        if (propFirmTrackingEnabled) {
+                            navController.navigate(Screen.PropFirmTracking.route)
+                        }
                     }
                 )
             }

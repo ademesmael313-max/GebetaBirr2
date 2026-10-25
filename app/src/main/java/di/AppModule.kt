@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gebetabirr.ethiopia.data.local.AppDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoBalanceDao
+import com.gebetabirr.ethiopia.data.local.dao.PropFirmMetricDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
 import com.gebetabirr.ethiopia.data.repository.FinanceRepositoryImpl
@@ -99,6 +100,26 @@ object DatabaseModule {
         }
     }
 
+    /** v5 → v6: store only explicitly parsed prop-firm metrics, never email bodies. */
+    private val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS prop_firm_metrics (
+                    firmCode TEXT NOT NULL,
+                    firmName TEXT NOT NULL,
+                    accountKey TEXT NOT NULL,
+                    accountLabel TEXT NOT NULL,
+                    metricType TEXT NOT NULL,
+                    value TEXT NOT NULL,
+                    asOfEpochMs INTEGER NOT NULL,
+                    PRIMARY KEY(firmCode, accountKey, metricType, asOfEpochMs)
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -106,7 +127,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "gebeta_birr.db"
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
     }
 
     @Provides
@@ -120,6 +141,9 @@ object DatabaseModule {
 
     @Provides
     fun provideCryptoBalanceDao(db: AppDatabase): CryptoBalanceDao = db.cryptoBalanceDao()
+
+    @Provides
+    fun providePropFirmMetricDao(db: AppDatabase): PropFirmMetricDao = db.propFirmMetricDao()
 }
 
 @Module

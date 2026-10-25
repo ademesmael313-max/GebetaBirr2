@@ -110,6 +110,38 @@
 
     <!-- Crypto balances from exchange emails -->
     <string name="crypto_balances">Crypto</string>
+    <string name="prop_firm_tracking">Prop Firm Accounts</string>
+    <string name="prop_firm_feature_title">Prop firm account tracking</string>
+    <string name="prop_firm_feature_enabled_desc">Enabled; open the tracker below. Gmail scans only run when you tap Scan.</string>
+    <string name="prop_firm_feature_disabled_desc">Disabled; the tracker is hidden. Previously granted Gmail access is not revoked.</string>
+    <string name="prop_firm_open_desc">Review account metrics, challenge progress and objectives, risk limits, and payouts from emails.</string>
+    <string name="prop_firm_gmail_heading">Email-based account tracking</string>
+    <string name="prop_firm_gmail_disclosure">Google’s read-only Gmail permission can access every message in the selected mailbox. This app searches only messages mentioning FTMO, FundedNext, Topstep, The5ers, Funding Pips, Maven, or Equity Edge with account and trading terms, up to 50 matching messages per firm per scan. Messages are processed on this phone; only explicitly parsed metrics and masked account IDs are saved, not full email bodies. Email reports are not live trading data.</string>
+    <string name="prop_firm_gmail_consent_title">Allow read-only Gmail access for prop-firm tracking?</string>
+    <string name="prop_firm_gmail_consent_body">Google’s gmail.readonly permission can read every message in the selected mailbox. GebetaBirr will search only messages mentioning FTMO, FundedNext, Topstep, The5ers, Funding Pips, Maven, or Equity Edge together with account/trading terms. It processes matching messages on this phone and saves only clearly labelled metrics and masked account IDs; it does not save full email bodies, send email, or delete email. The extracted values are based on the email date and are not a live link to your trading accounts.</string>
+    <string name="prop_firm_connect_scan">Connect Gmail and scan</string>
+    <string name="prop_firm_scan_again">Scan Gmail again</string>
+    <string name="prop_firm_sync_complete">%1$d account summaries updated · %2$d metrics found in %3$d matching emails.</string>
+    <string name="prop_firm_empty_title">No prop-firm metrics yet</string>
+    <string name="prop_firm_empty_body">Enable the tracker and scan Gmail. Only clearly labelled values from the supported firms are saved; unclear values are ignored.</string>
+    <string name="prop_firm_data_note">Email reports can be delayed and are not live account data. Each value shows its source email date.</string>
+    <string name="prop_firm_unknown_account">Account not identified</string>
+    <string name="prop_firm_metric_as_of">Email date: %1$s</string>
+    <string name="prop_firm_metric_balance">Balance</string>
+    <string name="prop_firm_metric_equity">Equity</string>
+    <string name="prop_firm_metric_profit_loss">Profit / loss</string>
+    <string name="prop_firm_metric_payout">Latest payout</string>
+    <string name="prop_firm_metric_stage">Challenge stage</string>
+    <string name="prop_firm_metric_challenge_progress">Challenge progress</string>
+    <string name="prop_firm_metric_profit_target">Profit target</string>
+    <string name="prop_firm_metric_trading_days">Trading days completed</string>
+    <string name="prop_firm_metric_minimum_trading_days">Minimum trading days</string>
+    <string name="prop_firm_metric_daily_loss_limit">Daily loss limit</string>
+    <string name="prop_firm_metric_overall_loss_limit">Overall loss limit</string>
+    <string name="prop_firm_metric_current_drawdown">Current drawdown</string>
+    <string name="prop_firm_metric_remaining_loss_room">Remaining loss room</string>
+    <string name="prop_firm_clear_local">Clear saved prop-firm metrics</string>
+    <string name="prop_firm_clear_local_confirm">Delete all prop-firm metrics saved on this phone? This does not delete Gmail messages or revoke Google access.</string>
     <string name="crypto_gmail_heading">Gmail balance scan</string>
     <string name="crypto_gmail_disclosure">Read-only Gmail permission can access every message. GebetaBirr searches only balance-related messages from Binance, Coinbase, Kraken, Bybit, and OKX, up to the 100 newest matching messages per exchange per scan. Email content is processed on this phone; no GebetaBirr server receives it.</string>
     <string name="crypto_email_balance_note">Email is not a live exchange connection. A displayed amount is only as current as the email date; the app will not guess balances from trade or deposit amounts.</string>
@@ -167,8 +199,8 @@
     <string name="load_demo">Load Demo Data</string>
     <string name="load_demo_desc">Add sample Ethiopian bank data</string>
     <string name="clear_data">Clear All Data</string>
-    <string name="clear_data_desc">Delete accounts, transactions, SMS reviews, and crypto snapshots</string>
-    <string name="clear_data_confirm">This permanently deletes your accounts, transactions, pending SMS reviews, and locally saved crypto snapshots. It does not revoke Gmail access. Continue?</string>
+    <string name="clear_data_desc">Delete accounts, transactions, SMS reviews, crypto snapshots, and prop-firm metrics</string>
+    <string name="clear_data_confirm">This permanently deletes your accounts, transactions, pending SMS reviews, crypto snapshots, and locally saved prop-firm metrics. It does not revoke Gmail access. Continue?</string>
     <string name="demo_banner_title">Sample data</string>
     <string name="demo_banner_desc">These accounts and balances are examples, not your real money. Scan your SMS to replace them.</string>
 

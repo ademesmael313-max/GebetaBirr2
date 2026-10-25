@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
+import com.gebetabirr.ethiopia.data.propfirm.PropFirmRepository
 import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
@@ -28,7 +29,8 @@ data class SettingsUiState(
     val pinCode: String = "",
     val accountCount: Int = 0,
     val transactionCount: Int = 0,
-    val cryptoEnabled: Boolean = true
+    val cryptoEnabled: Boolean = true,
+    val propFirmTrackingEnabled: Boolean = false
 )
 
 @HiltViewModel
@@ -37,6 +39,7 @@ class SettingsViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val repository: FinanceRepository,
     private val cryptoBalanceRepository: CryptoBalanceRepository,
+    private val propFirmRepository: PropFirmRepository,
     private val scanner: SmsInboxScanner,
     private val seeder: DemoSmsSeeder
 ) : ViewModel() {
@@ -46,7 +49,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(
+            val baseSettings = combine(
                 prefs.themeMode,
                 prefs.languageCode,
                 prefs.isAppLockEnabled,
@@ -62,6 +65,9 @@ class SettingsViewModel @Inject constructor(
                     transactionCount = repository.getTransactionCount(),
                     cryptoEnabled = cryptoEnabled
                 )
+            }
+            combine(baseSettings, prefs.isPropFirmTrackingEnabled) { settings, propFirmEnabled ->
+                settings.copy(propFirmTrackingEnabled = propFirmEnabled)
             }.collect { _uiState.value = it }
         }
     }
@@ -80,6 +86,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setCryptoEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.setCryptoEnabled(enabled) }
+    }
+
+    fun setPropFirmTrackingEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefs.setPropFirmTrackingEnabled(enabled) }
     }
 
     fun setPinCode(pin: String) {
@@ -102,6 +112,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.deleteAllData()
             cryptoBalanceRepository.clearLocalBalances()
+            propFirmRepository.clearLocalMetrics()
         }
     }
 
