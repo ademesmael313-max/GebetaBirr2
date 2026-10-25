@@ -142,4 +142,20 @@
     <!-- Lock -->
     <string name="enter_pin">Enter PIN</string>
     <string name="incorrect_pin">Incorrect PIN. Try again.</string>
+    <string name="change_pin">Set or change PIN</string>
+    <string name="pin_is_set">A four-digit PIN is set</string>
+    <string name="pin_not_set">Set a four-digit PIN before enabling App Lock</string>
+    <string name="pin_setup_title">Set app lock PIN</string>
+    <string name="pin_setup_description">Choose a four-digit PIN and confirm it. You can still use this PIN if biometric authentication is unavailable.</string>
+    <string name="pin_recovery_title">Create a PIN to continue</string>
+    <string name="pin_recovery_description">App Lock is enabled but no valid PIN is saved. Set and confirm a new four-digit PIN to unlock the app.</string>
+    <string name="new_pin">New four-digit PIN</string>
+    <string name="confirm_pin">Confirm PIN</string>
+    <string name="pin_mismatch">PINs do not match.</string>
+    <string name="save_pin">Save PIN</string>
+    <string name="save_pin_failed">Could not save PIN. Please try again.</string>
+    <string name="biometric_prompt_title">Unlock Gebeta Birr</string>
+    <string name="biometric_prompt_subtitle">Authenticate to continue</string>
+    <string name="use_pin">Use app PIN</string>
+    <string name="biometric_unavailable">Biometric authentication is not available. Enter your PIN instead.</string>
 </resources>

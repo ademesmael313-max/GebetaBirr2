@@ -79,6 +79,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { prefs.setPinCode(pin) }
     }
 
+    fun setPinCodeAndEnableAppLock(pin: String) {
+        viewModelScope.launch { prefs.setPinCodeAndEnableAppLock(pin) }
+    }
+
     fun rescanInbox() {
         viewModelScope.launch { scanner.scanInbox() }
     }

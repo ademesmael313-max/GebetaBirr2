@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
+import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
 import java.util.Locale
 
 private const val INSTAGRAM_URL = "https://www.instagram.com/adem_44474"
@@ -81,6 +82,17 @@ fun SettingsScreen(
     var showLangDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showContactDialog by remember { mutableStateOf(false) }
+    var showPinSetupDialog by remember { mutableStateOf(false) }
+    var enableLockAfterPinSetup by remember { mutableStateOf(false) }
+
+    fun requestAppLockChange(enabled: Boolean) {
+        if (enabled && !state.pinCode.isValidFourDigitPin()) {
+            enableLockAfterPinSetup = true
+            showPinSetupDialog = true
+        } else {
+            viewModel.setAppLockEnabled(enabled)
+        }
+    }
 
     val csvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
@@ -166,7 +178,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { viewModel.setAppLockEnabled(!state.appLockEnabled) }
+                            .clickable { requestAppLockChange(!state.appLockEnabled) }
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -182,9 +194,20 @@ fun SettingsScreen(
                         }
                         Switch(
                             checked = state.appLockEnabled,
-                            onCheckedChange = { viewModel.setAppLockEnabled(it) }
+                            onCheckedChange = { requestAppLockChange(it) }
                         )
                     }
+                    SettingsRow(
+                        icon = Icons.Default.Lock,
+                        title = stringResource(R.string.change_pin),
+                        subtitle = stringResource(
+                            if (state.pinCode.isValidFourDigitPin()) R.string.pin_is_set else R.string.pin_not_set
+                        ),
+                        onClick = {
+                            enableLockAfterPinSetup = false
+                            showPinSetupDialog = true
+                        }
+                    )
                 }
             }
 
@@ -355,6 +378,25 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (showPinSetupDialog) {
+        PinSetupDialog(
+            dismissible = true,
+            onDismissRequest = {
+                showPinSetupDialog = false
+                enableLockAfterPinSetup = false
+            },
+            onPinSaved = { pin ->
+                if (enableLockAfterPinSetup) {
+                    viewModel.setPinCodeAndEnableAppLock(pin)
+                } else {
+                    viewModel.setPinCode(pin)
+                }
+                showPinSetupDialog = false
+                enableLockAfterPinSetup = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -463,3 +505,6 @@ private fun setLocale(context: Context, languageCode: String) {
     val activity = context as? Activity
     activity?.recreate()
 }
+
+private fun String.isValidFourDigitPin(): Boolean =
+    length == 4 && all { it in '0'..'9' }

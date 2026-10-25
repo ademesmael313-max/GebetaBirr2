@@ -2,24 +2,38 @@ package com.gebetabirr.ethiopia
 
 import android.os.Bundle
 import android.util.Log
-import androidx.activity.ComponentActivity
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.gebetabirr.ethiopia.data.local.datastore.AppLockSettings
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.presentation.navigation.AppNavGraph
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinLockScreen
+import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
 import com.gebetabirr.ethiopia.presentation.screens.onboarding.OnboardingScreen
 import com.gebetabirr.ethiopia.presentation.screens.startup.StartupAnimationScreen
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
@@ -29,7 +43,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var userPreferences: UserPreferences
@@ -41,11 +55,29 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by userPreferences.themeMode.collectAsState(initial = "system")
             val onboardingDone by userPreferences.isOnboardingComplete.collectAsState(initial = false)
-            val lockEnabled by userPreferences.isAppLockEnabled.collectAsState(initial = false)
-            val pinCode by userPreferences.pinCode.collectAsState(initial = "")
+            val lockSettingsState = produceState<AppLockSettings?>(initialValue = null) {
+                userPreferences.appLockSettings.collect { value = it }
+            }
+            val lockSettings = lockSettingsState.value
 
-            var isUnlocked by remember { mutableStateOf(!lockEnabled) }
+            var isUnlocked by remember { mutableStateOf(false) }
+            val lockedSettings = lockSettings?.takeIf { it.enabled && !isUnlocked }
             var showStartupAnimation by rememberSaveable { mutableStateOf(true) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+
+            LaunchedEffect(lockSettings?.enabled) {
+                lockSettings?.let { isUnlocked = !it.enabled }
+            }
+
+            DisposableEffect(lifecycleOwner, lockSettings?.enabled) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_STOP && lockSettings?.enabled == true) {
+                        isUnlocked = false
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
 
             GebetaBirrTheme(themeMode = themeMode) {
                 Surface(
@@ -54,23 +86,42 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         when {
+                            // Do not render the app behind the lock until DataStore has emitted the
+                            // persisted setting. This avoids a brief unlocked frame on cold launch.
+                            lockSettings == null -> {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+
+                            lockedSettings != null -> {
+                                if (!lockedSettings.hasValidPin()) {
+                                    PinSetupDialog(
+                                        dismissible = false,
+                                        recovery = true,
+                                        onDismissRequest = {},
+                                        onPinSaved = ::saveRecoveryPin
+                                    )
+                                } else {
+                                    PinLockScreen(
+                                        savedPin = lockedSettings.pinCode,
+                                        onUnlocked = { isUnlocked = true },
+                                        onBiometricClick = {
+                                            authenticateWithBiometrics { isUnlocked = true }
+                                        }
+                                    )
+                                }
+                            }
+
                             !onboardingDone -> {
                                 OnboardingScreen(
                                     onPermissionGranted = { saveOnboardingCompletion() },
                                     onPermissionDenied = { saveOnboardingCompletion() },
                                     onLoadDemo = {
                                         // Demo loading is handled by HomeViewModel
-                                    }
-                                )
-                            }
-
-                            lockEnabled && !isUnlocked -> {
-                                PinLockScreen(
-                                    savedPin = pinCode,
-                                    onUnlocked = { isUnlocked = true },
-                                    onBiometricClick = {
-                                        // BiometricPrompt integration handled via FragmentActivity
-                                        isUnlocked = true
                                     }
                                 )
                             }
@@ -89,6 +140,58 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun authenticateWithBiometrics(onSuccess: () -> Unit) {
+        val manager = BiometricManager.from(this)
+        val canAuthenticate = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+        if (canAuthenticate != BiometricManager.BIOMETRIC_SUCCESS) {
+            Toast.makeText(this, R.string.biometric_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+            .setTitle(getString(R.string.biometric_prompt_title))
+            .setSubtitle(getString(R.string.biometric_prompt_subtitle))
+            .setNegativeButtonText(getString(R.string.use_pin))
+            .build()
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    onSuccess()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    if (errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
+                        errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                        errorCode != BiometricPrompt.ERROR_CANCELED
+                    ) {
+                        Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+                // An unsuccessful scan deliberately leaves the app locked and the prompt available
+                // for another attempt. Only onAuthenticationSucceeded can unlock it.
+                override fun onAuthenticationFailed() = Unit
+            }
+        )
+        prompt.authenticate(promptInfo)
+    }
+
+    private fun saveRecoveryPin(pin: String) {
+        lifecycleScope.launch {
+            try {
+                userPreferences.setPinCodeAndEnableAppLock(pin)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("MainActivity", "Could not save recovery PIN", error)
+                Toast.makeText(this@MainActivity, R.string.save_pin_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun saveOnboardingCompletion() {
         lifecycleScope.launch {
             try {
@@ -102,3 +205,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private fun AppLockSettings.hasValidPin(): Boolean =
+    pinCode.length == 4 && pinCode.all { it in '0'..'9' }
