@@ -30,7 +30,8 @@ data class SettingsUiState(
     val accountCount: Int = 0,
     val transactionCount: Int = 0,
     val cryptoEnabled: Boolean = true,
-    val propFirmTrackingEnabled: Boolean = false
+    val propFirmTrackingEnabled: Boolean = false,
+    val notificationCaptureEnabled: Boolean = false
 )
 
 @HiltViewModel
@@ -66,8 +67,15 @@ class SettingsViewModel @Inject constructor(
                     cryptoEnabled = cryptoEnabled
                 )
             }
-            combine(baseSettings, prefs.isPropFirmTrackingEnabled) { settings, propFirmEnabled ->
-                settings.copy(propFirmTrackingEnabled = propFirmEnabled)
+            combine(
+                baseSettings,
+                prefs.isPropFirmTrackingEnabled,
+                prefs.isNotificationCaptureEnabled
+            ) { settings, propFirmEnabled, notificationCaptureEnabled ->
+                settings.copy(
+                    propFirmTrackingEnabled = propFirmEnabled,
+                    notificationCaptureEnabled = notificationCaptureEnabled
+                )
             }.collect { _uiState.value = it }
         }
     }
@@ -90,6 +98,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setPropFirmTrackingEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.setPropFirmTrackingEnabled(enabled) }
+    }
+
+    fun setNotificationCaptureEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefs.setNotificationCaptureEnabled(enabled) }
     }
 
     fun setPinCode(pin: String) {

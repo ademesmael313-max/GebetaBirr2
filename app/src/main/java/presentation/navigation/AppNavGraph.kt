@@ -198,6 +198,7 @@ fun AppNavGraph(
                     onAccountClick = { _, bankCode ->
                         navController.navigate("detail/$bankCode")
                     },
+                    onReviewSms = { navController.navigate(Screen.ReviewSms.route) },
                     onSeeAllTransactions = {
                         navController.navigate(Screen.Transactions.route) {
                             popUpTo(navController.graph.findStartDestination().id) {

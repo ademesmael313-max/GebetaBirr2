@@ -3,8 +3,11 @@ package com.gebetabirr.ethiopia.presentation.screens.analytics
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BankAccount
+import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CategoryLimit
 import com.gebetabirr.ethiopia.domain.model.RecurringPayment
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
@@ -25,12 +28,16 @@ data class AnalyticsUiState(
     val totalBalance: Double = 0.0,
     val monthlyData: List<MonthlyData> = emptyList(),
     val recurringPayments: List<RecurringPayment> = emptyList(),
-    val internalTransferCount: Int = 0
+    val internalTransferCount: Int = 0,
+    val transactions: List<BankTransaction> = emptyList(),
+    val allTransactions: List<BankTransaction> = emptyList(),
+    val categoryLimit: CategoryLimit = CategoryLimit()
 )
 
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
-    private val repository: FinanceRepository
+    private val repository: FinanceRepository,
+    private val prefs: UserPreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AnalyticsUiState())
@@ -40,8 +47,9 @@ class AnalyticsViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 repository.getAllAccounts(),
-                repository.getAllTransactions()
-            ) { accounts, transactions ->
+                repository.getAllTransactions(),
+                prefs.categoryLimit
+            ) { accounts, transactions, categoryLimit ->
                 val grouped = accounts.groupBy { it.bankCode }
                 val slices = grouped.map { (code, accs) ->
                     val info = BankRegistry.findByCode(code)
@@ -91,9 +99,18 @@ class AnalyticsViewModel @Inject constructor(
                     totalBalance = accounts.sumOf { it.balance },
                     monthlyData = monthlyList,
                     recurringPayments = recurringPayments,
-                    internalTransferCount = internalTransferIds.size / 2
+                    internalTransferCount = internalTransferIds.size / 2,
+                    transactions = externalTransactions,
+                    allTransactions = transactions,
+                    categoryLimit = categoryLimit
                 )
             }.collect { _uiState.value = it }
+        }
+    }
+
+    fun updateCategoryLimit(category: String, amount: Double) {
+        viewModelScope.launch {
+            prefs.setCategoryLimit(CategoryLimit(category = category, monthlyAmount = amount))
         }
     }
 }

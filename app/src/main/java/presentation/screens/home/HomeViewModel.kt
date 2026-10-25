@@ -8,6 +8,8 @@ import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.SavingsGoal
+import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.domain.util.FinancialInsights
@@ -33,7 +35,9 @@ data class HomeUiState(
     val hidden: Boolean = false,
     val isScanning: Boolean = false,
     val isEmpty: Boolean = true,
-    val isDemoData: Boolean = false
+    val isDemoData: Boolean = false,
+    val pendingSmsReviews: List<SmsReviewItem> = emptyList(),
+    val savingsGoal: SavingsGoal = SavingsGoal()
 )
 
 @HiltViewModel
@@ -101,7 +105,22 @@ class HomeViewModel @Inject constructor(
                     isDemoData = demoLoaded
                 )
             }.collect { state ->
-                _uiState.value = state.copy(isScanning = _uiState.value.isScanning)
+                val current = _uiState.value
+                _uiState.value = state.copy(
+                    isScanning = current.isScanning,
+                    pendingSmsReviews = current.pendingSmsReviews,
+                    savingsGoal = current.savingsGoal
+                )
+            }
+        }
+        viewModelScope.launch {
+            repository.getSmsReviewQueue().collect { items ->
+                _uiState.value = _uiState.value.copy(pendingSmsReviews = items)
+            }
+        }
+        viewModelScope.launch {
+            prefs.savingsGoal.collect { goal ->
+                _uiState.value = _uiState.value.copy(savingsGoal = goal)
             }
         }
     }
@@ -140,5 +159,84 @@ class HomeViewModel @Inject constructor(
 
     fun updateTransaction(transaction: BankTransaction) {
         viewModelScope.launch { repository.updateTransaction(transaction) }
+    }
+
+    fun addManualTransaction(
+        bankCode: String,
+        type: TransactionType,
+        amount: Double,
+        description: String,
+        timestamp: Long,
+        counterpartyName: String?
+    ) {
+        if (!amount.isFinite() || amount <= 0.0) return
+        viewModelScope.launch {
+            val account = repository.getAccountSnapshot()
+                .firstOrNull { it.bankCode.equals(bankCode, ignoreCase = true) }
+            val accountMask = account?.accountMask ?: "****0000"
+            val currentBalance = account?.balance ?: 0.0
+            val nextBalance = if (type == TransactionType.CREDIT) {
+                currentBalance + amount
+            } else {
+                currentBalance - amount
+            }
+            val cleanDescription = description.trim().ifBlank { "Manual entry" }
+            repository.insertTransaction(
+                BankTransaction(
+                    bankCode = bankCode,
+                    accountMask = accountMask,
+                    type = type,
+                    amount = amount,
+                    description = cleanDescription,
+                    timestamp = timestamp,
+                    smsBody = "[manual]|$timestamp|$bankCode|${type.name}|$amount|$cleanDescription",
+                    runningBalance = nextBalance,
+                    counterpartyName = counterpartyName?.trim()?.takeIf { it.isNotEmpty() }
+                )
+            )
+            if (account == null) {
+                repository.upsertAccount(
+                    BankAccount(
+                        bankCode = bankCode,
+                        accountMask = accountMask,
+                        balance = nextBalance,
+                        lastUpdated = timestamp
+                    )
+                )
+            } else if (timestamp >= account.lastUpdated) {
+                repository.upsertAccount(account.copy(balance = nextBalance, lastUpdated = timestamp))
+            }
+        }
+    }
+
+    fun updateSavingsGoal(goal: SavingsGoal) {
+        viewModelScope.launch { prefs.setSavingsGoal(goal) }
+    }
+
+    fun dismissSmsReview(reviewId: Long) {
+        viewModelScope.launch { repository.dismissReviewedSms(reviewId) }
+    }
+
+    fun approveSuggestedSms(item: SmsReviewItem): Boolean {
+        val bankCode = item.suggestedBankCode
+            ?.takeIf { BankRegistry.findByCode(it) != null }
+            ?: BankRegistry.findBySender(item.sender)?.code
+        val type = item.suggestedType
+        val amount = item.suggestedAmount
+        if (bankCode == null || type == null || amount == null || amount <= 0.0 ||
+            item.reason.contains("direction", ignoreCase = true)
+        ) return false
+
+        viewModelScope.launch {
+            repository.importReviewedSms(
+                reviewId = item.id,
+                bankCode = bankCode,
+                type = type,
+                amount = amount,
+                counterpartyName = null,
+                counterpartyMask = null
+            )
+        }
+        return true
     }
 }
