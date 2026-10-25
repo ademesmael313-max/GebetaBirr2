@@ -84,6 +84,7 @@
     <string name="crypto_gmail_auth_cancelled">Google closed the authorization flow (status/result code %1$d). If you selected an account, retry and verify that it is listed as an OAuth test user.</string>
     <string name="crypto_gmail_auth_failed">Google did not return a Gmail authorization result. Retry; if this persists after approval, verify the Android OAuth package and SHA-1 settings.</string>
     <string name="crypto_gmail_network_error">Google sign-in could not reach the network. Check your connection and try again.</string>
+    <string name="crypto_gmail_internal_error">Google authorization hit an internal error (status 8). Update Google Play services, restart your phone, and retry. If it persists, revoke GebetaBirr’s Google access and reconnect; this code alone does not identify a missing Gmail scope.</string>
     <string name="crypto_gmail_missing_result">Google returned no authorization data (Android activity result code %1$d). If you selected an account, check the Android OAuth package/SHA-1 and test-user settings.</string>
     <string name="crypto_gmail_setup_required">Google reports an Android OAuth configuration error (status %1$d). Verify package com.gebetabirr.ethiopia and the SHA-1 for the exact APK you installed.</string>
     <string name="crypto_gmail_auth_error_code">Google authorization failed with status %1$d. Check the Gmail API, gmail.readonly consent-screen scope, Android OAuth client, and test-user settings; share this status code if it continues.</string>

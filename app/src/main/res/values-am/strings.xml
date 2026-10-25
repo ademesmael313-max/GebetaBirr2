@@ -80,6 +80,7 @@
     <string name="crypto_gmail_auth_cancelled">Google የፈቃድ ሂደቱን ዘግቷል (የሁኔታ/ውጤት ኮድ %1$d)። መለያ ከመረጡ፣ እንደገና ይሞክሩ እና መለያው በOAuth የሙከራ ተጠቃሚዎች ውስጥ መካተቱን ያረጋግጡ።</string>
     <string name="crypto_gmail_auth_failed">Google የጂሜይል ፈቃድ ውጤት አልመለሰም። እንደገና ይሞክሩ፤ ከፈቀዱ በኋላም ከቀጠለ የAndroid OAuth የፓኬጅ እና SHA-1 ቅንብሮችን ያረጋግጡ።</string>
     <string name="crypto_gmail_network_error">Google መግቢያው ከኢንተርኔት ጋር መገናኘት አልቻለም። ግንኙነቱን ያረጋግጡ እና እንደገና ይሞክሩ።</string>
+    <string name="crypto_gmail_internal_error">የGoogle ፈቃድ አገልግሎት ውስጣዊ ስህተት አጋጥሞታል (የሁኔታ ኮድ 8)። Google Play servicesን ያዘምኑ፣ ስልኩን ዳግም ያስነሱ እና እንደገና ይሞክሩ። ከቀጠለ፣ የGebetaBirr የGoogle ፈቃድን ይሰርዙ እና እንደገና ያገናኙ፤ ይህ ኮድ ብቻ የGmail scope እጥረት እንዳለ አያረጋግጥም።</string>
     <string name="crypto_gmail_missing_result">Google የፈቃድ መረጃ አልመለሰም (የAndroid እንቅስቃሴ ውጤት ኮድ %1$d)። መለያ ከመረጡ፣ የOAuth የፓኬጅ/SHA-1 እና የሙከራ ተጠቃሚ ቅንብሮችን ያረጋግጡ።</string>
     <string name="crypto_gmail_setup_required">Google የAndroid OAuth ቅንብር ስህተት አሳይቷል (የሁኔታ ኮድ %1$d)። com.gebetabirr.ethiopia ፓኬጅን እና የጫኑት APK የSHA-1 ፊርማን ያረጋግጡ።</string>
     <string name="crypto_gmail_auth_error_code">Google ፈቃድ ሰጪነት በሁኔታ ኮድ %1$d አልተሳካም። Gmail API፣ gmail.readonly የፈቃድ ወረቀት፣ Android OAuth ክላየንት እና የሙከራ ተጠቃሚ ቅንብሮችን ያረጋግጡ፤ ከቀጠለ ይህን ኮድ ያጋሩ።</string>
