@@ -81,7 +81,10 @@ fun NetWorthCard(
     var cardWidthPx by remember { mutableFloatStateOf(1f) }
 
     LaunchedEffect(animateTotalOnLaunch, total) {
-        if (animateTotalOnLaunch && total != 0.0) {
+        if (!animateTotalOnLaunch) {
+            hasPlayedTotalCount = false
+            totalCountProgress.snapTo(1f)
+        } else if (total != 0.0) {
             if (hasPlayedTotalCount) {
                 totalCountProgress.snapTo(1f)
             } else {
@@ -89,7 +92,7 @@ fun NetWorthCard(
                 hasPlayedTotalCount = true
                 totalCountProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 1_350, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 1_650, easing = FastOutSlowInEasing)
                 )
             }
         }
@@ -100,7 +103,7 @@ fun NetWorthCard(
     ) {
         0.0
     } else {
-        total * totalCountProgress.value
+        total * totalCountProgress.value.toDouble()
     }
 
     LaunchedEffect(playLaunchWave) {
