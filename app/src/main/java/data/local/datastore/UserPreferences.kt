@@ -34,6 +34,7 @@ class UserPreferences @Inject constructor(
         val PIN_CODE = stringPreferencesKey("pin_code")
         val DEMO_DATA_LOADED = booleanPreferencesKey("demo_data_loaded")
         val CRYPTO_ENABLED = booleanPreferencesKey("crypto_enabled")
+        val PROP_FIRM_TRACKING_ENABLED = booleanPreferencesKey("prop_firm_tracking_enabled")
     }
 
     val isOnboardingComplete: Flow<Boolean> = context.dataStore.data.map {
@@ -75,6 +76,11 @@ class UserPreferences @Inject constructor(
     /** Crypto balances stay enabled by default for existing users; the setting only hides the feature. */
     val isCryptoEnabled: Flow<Boolean> = context.dataStore.data.map {
         it[Keys.CRYPTO_ENABLED] ?: true
+    }
+
+    /** New Gmail-backed features are off until the user enables them in Settings. */
+    val isPropFirmTrackingEnabled: Flow<Boolean> = context.dataStore.data.map {
+        it[Keys.PROP_FIRM_TRACKING_ENABLED] ?: false
     }
 
     suspend fun isDemoDataLoaded(): Boolean =
@@ -119,6 +125,10 @@ class UserPreferences @Inject constructor(
 
     suspend fun setCryptoEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.CRYPTO_ENABLED] = enabled }
+    }
+
+    suspend fun setPropFirmTrackingEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.PROP_FIRM_TRACKING_ENABLED] = enabled }
     }
 
     suspend fun setDemoDataLoaded(loaded: Boolean) {

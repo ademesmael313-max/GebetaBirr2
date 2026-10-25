@@ -75,7 +75,8 @@ private const val GITHUB_HANDLE = "ademesmael313-max"
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
-    onOpenCrypto: () -> Unit
+    onOpenCrypto: () -> Unit,
+    onOpenPropFirmTracker: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -222,6 +223,51 @@ fun SettingsScreen(
                             title = stringResource(R.string.crypto_balances),
                             subtitle = stringResource(R.string.crypto_open_desc),
                             onClick = onOpenCrypto
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.setPropFirmTrackingEnabled(!state.propFirmTrackingEnabled) }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.prop_firm_feature_title),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                stringResource(
+                                    if (state.propFirmTrackingEnabled) {
+                                        R.string.prop_firm_feature_enabled_desc
+                                    } else {
+                                        R.string.prop_firm_feature_disabled_desc
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = state.propFirmTrackingEnabled,
+                            onCheckedChange = viewModel::setPropFirmTrackingEnabled
+                        )
+                    }
+                    if (state.propFirmTrackingEnabled) {
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        SettingsRow(
+                            icon = Icons.Default.AccountBalanceWallet,
+                            title = stringResource(R.string.prop_firm_tracking),
+                            subtitle = stringResource(R.string.prop_firm_open_desc),
+                            onClick = onOpenPropFirmTracker
                         )
                     }
                 }

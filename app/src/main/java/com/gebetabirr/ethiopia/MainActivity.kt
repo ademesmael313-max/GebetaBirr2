@@ -56,6 +56,7 @@ class MainActivity : FragmentActivity() {
             val themeMode by userPreferences.themeMode.collectAsState(initial = "system")
             val onboardingDone by userPreferences.isOnboardingComplete.collectAsState(initial = false)
             val cryptoEnabled by userPreferences.isCryptoEnabled.collectAsState(initial = true)
+            val propFirmTrackingEnabled by userPreferences.isPropFirmTrackingEnabled.collectAsState(initial = false)
             val lockSettingsState = produceState<AppLockSettings?>(initialValue = null) {
                 userPreferences.appLockSettings.collect { value = it }
             }
@@ -128,7 +129,10 @@ class MainActivity : FragmentActivity() {
                             }
 
                             else -> {
-                                AppNavGraph(cryptoEnabled = cryptoEnabled)
+                                AppNavGraph(
+                                    cryptoEnabled = cryptoEnabled,
+                                    propFirmTrackingEnabled = propFirmTrackingEnabled
+                                )
                             }
                         }
 
