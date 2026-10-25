@@ -84,6 +84,7 @@
     <string name="crypto_gmail_auth_cancelled">Google sign-in was canceled before access was approved. Retry, choose your Gmail account, and approve the read-only request. If you approved access and still see this, check the OAuth test-user setup.</string>
     <string name="crypto_gmail_auth_failed">Google did not return a Gmail authorization result. Retry; if this persists after approval, verify the Android OAuth package and SHA-1 settings.</string>
     <string name="crypto_gmail_network_error">Google sign-in could not reach the network. Check your connection and try again.</string>
+    <string name="crypto_gmail_missing_result">Google returned no authorization data (result code %1$d). Check the Android OAuth package, SHA-1, and test-user setup, then retry.</string>
     <string name="crypto_gmail_setup_required">Google OAuth is not configured for this app. Follow the Gmail setup instructions in the project.</string>
     <string name="crypto_connect_and_scan">Connect Gmail and scan</string>
     <string name="crypto_scan_again">Scan Gmail again</string>

@@ -72,6 +72,7 @@ fun CryptoBalancesScreen(viewModel: CryptoBalancesViewModel = hiltViewModel()) {
     var showAccessDisclosure by rememberSaveable { mutableStateOf(false) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
     var isAuthorizing by remember { mutableStateOf(false) }
+    var retriedAfterEmptyResult by rememberSaveable { mutableStateOf(false) }
 
     val request = remember {
         AuthorizationRequest.builder()
@@ -79,64 +80,102 @@ fun CryptoBalancesScreen(viewModel: CryptoBalancesViewModel = hiltViewModel()) {
             .build()
     }
 
+    fun consumeAuthorizationIntent(data: Intent?) {
+        if (data == null) {
+            viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_failed))
+            return
+        }
+        runCatching {
+            authorizationClient.getAuthorizationResultFromIntent(data).accessToken
+        }.onSuccess { accessToken ->
+            isAuthorizing = false
+            if (accessToken.isNullOrBlank()) {
+                viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_failed))
+            } else {
+                viewModel.syncFromGmail(accessToken)
+            }
+        }.onFailure { error ->
+            isAuthorizing = false
+            viewModel.reportAuthorizationError(gmailAuthorizationErrorMessage(context, error))
+        }
+    }
+
+    fun beginGmailAuthorization(onResolution: (IntentSenderRequest) -> Unit) {
+        try {
+            authorizationClient.authorize(request)
+                .addOnSuccessListener { result ->
+                    if (result.hasResolution()) {
+                        val pendingIntent = result.pendingIntent
+                        if (pendingIntent == null) {
+                            isAuthorizing = false
+                            viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_failed))
+                        } else {
+                            onResolution(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
+                        }
+                    } else {
+                        isAuthorizing = false
+                        val accessToken = result.accessToken
+                        if (accessToken.isNullOrBlank()) {
+                            viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_failed))
+                        } else {
+                            viewModel.syncFromGmail(accessToken)
+                        }
+                    }
+                }
+                .addOnFailureListener { error ->
+                    isAuthorizing = false
+                    viewModel.reportAuthorizationError(gmailAuthorizationErrorMessage(context, error))
+                }
+        } catch (error: Exception) {
+            isAuthorizing = false
+            viewModel.reportAuthorizationError(gmailAuthorizationErrorMessage(context, error))
+        }
+    }
+
+    val retryAuthorizationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        isAuthorizing = false
+        if (result.data != null) {
+            consumeAuthorizationIntent(result.data)
+        } else if (result.resultCode == Activity.RESULT_CANCELED) {
+            viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_cancelled))
+        } else {
+            viewModel.reportAuthorizationError(
+                context.getString(R.string.crypto_gmail_missing_result, result.resultCode)
+            )
+        }
+    }
+
     val authorizationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         isAuthorizing = false
-        if (result.data == null) {
-            val message = if (result.resultCode == Activity.RESULT_CANCELED) {
-                context.getString(R.string.crypto_gmail_auth_cancelled)
-            } else {
-                context.getString(R.string.crypto_gmail_auth_failed)
+        when {
+            result.data != null -> consumeAuthorizationIntent(result.data)
+            result.resultCode == Activity.RESULT_CANCELED -> {
+                viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_cancelled))
             }
-            viewModel.reportAuthorizationError(message)
-        } else {
-            // Parse the returned intent even if its resultCode is unusual. Some Google
-            // authorization resolutions return their result through the intent data.
-            runCatching {
-                authorizationClient.getAuthorizationResultFromIntent(result.data!!)
-            }.onSuccess { authorizationResult ->
-                val accessToken = authorizationResult.accessToken
-                if (accessToken.isNullOrBlank()) {
-                    viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_failed))
-                } else {
-                    viewModel.syncFromGmail(accessToken)
-                }
-            }.onFailure { error ->
-                viewModel.reportAuthorizationError(gmailAuthorizationErrorMessage(context, error))
+            result.resultCode == Activity.RESULT_OK && !retriedAfterEmptyResult -> {
+                // Some account-picker resolutions return RESULT_OK without an intent payload.
+                // Re-request authorization once so Google can return the granted access token.
+                retriedAfterEmptyResult = true
+                isAuthorizing = true
+                beginGmailAuthorization { retryAuthorizationLauncher.launch(it) }
+            }
+            else -> {
+                viewModel.reportAuthorizationError(
+                    context.getString(R.string.crypto_gmail_missing_result, result.resultCode)
+                )
             }
         }
     }
 
     fun authorizeAndScan() {
+        retriedAfterEmptyResult = false
         isAuthorizing = true
         viewModel.clearSyncMessage()
-        authorizationClient.authorize(request)
-            .addOnSuccessListener { result ->
-                if (result.hasResolution()) {
-                    val pendingIntent = result.pendingIntent
-                    if (pendingIntent == null) {
-                        isAuthorizing = false
-                        viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_failed))
-                    } else {
-                        authorizationLauncher.launch(
-                            IntentSenderRequest.Builder(pendingIntent.intentSender).build()
-                        )
-                    }
-                } else {
-                    isAuthorizing = false
-                    val accessToken = result.accessToken
-                    if (accessToken.isNullOrBlank()) {
-                        viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_failed))
-                    } else {
-                        viewModel.syncFromGmail(accessToken)
-                    }
-                }
-            }
-            .addOnFailureListener { error ->
-                isAuthorizing = false
-                viewModel.reportAuthorizationError(gmailAuthorizationErrorMessage(context, error))
-            }
+        beginGmailAuthorization { authorizationLauncher.launch(it) }
     }
 
     Scaffold(
