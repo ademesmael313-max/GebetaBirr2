@@ -65,7 +65,8 @@ fun HomeScreen(
     onAccountClick: (Long, String) -> Unit,
     onSeeAllTransactions: () -> Unit = {},
     launchMotion: HomeLaunchMotion = HomeLaunchMotion.MORPHING_FILTER_DOCK,
-    playLaunchMotion: Boolean = false
+    playLaunchMotion: Boolean = false,
+    animateTotalOnLaunch: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -158,7 +159,9 @@ fun HomeScreen(
                         hidden = state.hidden,
                         onToggleHidden = { viewModel.toggleHidden() },
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        playLaunchWave = playLaunchMotion && effectiveLaunchMotion == HomeLaunchMotion.FLUID_BALANCE
+                        playLaunchWave = playLaunchMotion &&
+                            effectiveLaunchMotion == HomeLaunchMotion.FLUID_BALANCE,
+                        animateTotalOnLaunch = animateTotalOnLaunch
                     )
                 }
 

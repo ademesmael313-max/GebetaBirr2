@@ -157,7 +157,8 @@ class MainActivity : FragmentActivity() {
                                     cryptoEnabled = cryptoEnabled,
                                     propFirmTrackingEnabled = propFirmTrackingEnabled,
                                     launchMotion = HomeLaunchMotion.valueOf(launchMotionName.value),
-                                    playLaunchMotion = playLaunchMotion
+                                    playLaunchMotion = playLaunchMotion,
+                                    animateTotalOnLaunch = launchMotionStarted
                                 )
                             }
                         }

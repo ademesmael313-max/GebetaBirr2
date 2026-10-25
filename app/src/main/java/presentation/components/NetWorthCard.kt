@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -64,7 +65,8 @@ fun NetWorthCard(
     hidden: Boolean,
     onToggleHidden: () -> Unit,
     modifier: Modifier = Modifier,
-    playLaunchWave: Boolean = false
+    playLaunchWave: Boolean = false,
+    animateTotalOnLaunch: Boolean = false
 ) {
     val neutral = MaterialTheme.colorScheme.onSurfaceVariant
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
@@ -73,8 +75,33 @@ fun NetWorthCard(
     val density = LocalDensity.current
     val swipeTilt = remember { Animatable(0f) }
     val launchWaveProgress = remember { Animatable(0f) }
+    val totalCountProgress = remember { Animatable(1f) }
+    var hasPlayedTotalCount by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var cardWidthPx by remember { mutableFloatStateOf(1f) }
+
+    LaunchedEffect(animateTotalOnLaunch, total) {
+        if (animateTotalOnLaunch && total != 0.0) {
+            if (hasPlayedTotalCount) {
+                totalCountProgress.snapTo(1f)
+            } else {
+                totalCountProgress.snapTo(0f)
+                hasPlayedTotalCount = true
+                totalCountProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 1_350, easing = FastOutSlowInEasing)
+                )
+            }
+        }
+    }
+
+    val displayedTotal = if (
+        animateTotalOnLaunch && total != 0.0 && !hasPlayedTotalCount
+    ) {
+        0.0
+    } else {
+        total * totalCountProgress.value
+    }
 
     LaunchedEffect(playLaunchWave) {
         if (playLaunchWave) {
@@ -227,7 +254,7 @@ fun NetWorthCard(
 
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = CurrencyUtils.formatAmountHidden(total, hidden),
+                        text = CurrencyUtils.formatAmountHidden(displayedTotal, hidden),
                         style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp),
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,

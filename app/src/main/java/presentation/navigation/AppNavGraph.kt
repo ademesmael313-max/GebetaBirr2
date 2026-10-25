@@ -93,7 +93,8 @@ fun AppNavGraph(
     cryptoEnabled: Boolean,
     propFirmTrackingEnabled: Boolean,
     launchMotion: HomeLaunchMotion,
-    playLaunchMotion: Boolean
+    playLaunchMotion: Boolean,
+    animateTotalOnLaunch: Boolean = false
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -193,6 +194,7 @@ fun AppNavGraph(
                     viewModel = viewModel,
                     launchMotion = launchMotion,
                     playLaunchMotion = playLaunchMotion,
+                    animateTotalOnLaunch = animateTotalOnLaunch,
                     onAccountClick = { _, bankCode ->
                         navController.navigate("detail/$bankCode")
                     },
