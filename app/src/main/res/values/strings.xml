@@ -291,4 +291,22 @@
     <string name="retake_receipt">Retake photo</string>
     <string name="continue_manual_entry">Continue to entry</string>
     <string name="transaction_date">Transaction date</string>
+    <string name="qibla">Qibla</string>
+    <string name="qibla_title">Qibla locator</string>
+    <string name="qibla_subtitle">Find the direction of the Kaaba from your current location.</string>
+    <string name="qibla_location_needed_title">Set up your location</string>
+    <string name="qibla_location_privacy">Your location is used on this device only to calculate the direction. GebetaBirr does not send it to a server.</string>
+    <string name="qibla_enable_location">Use my current location</string>
+    <string name="qibla_permission_denied">Location permission was not granted. Allow it in App settings to find Qibla.</string>
+    <string name="qibla_location_fetching">Finding your location…</string>
+    <string name="qibla_location_unavailable">Could not get a location. Turn on location services and try again.</string>
+    <string name="qibla_location_accuracy">Location accuracy ±%1$d m</string>
+    <string name="qibla_bearing_from_north">%1$d° from true north · %2$s</string>
+    <string name="qibla_turn_right">Turn right %1$d°</string>
+    <string name="qibla_turn_left">Turn left %1$d°</string>
+    <string name="qibla_facing">You are facing the Qibla</string>
+    <string name="qibla_sensor_unavailable">A live compass heading is unavailable. The bearing from north is shown instead.</string>
+    <string name="qibla_compass_hint">Hold the phone flat. If the compass seems inaccurate, move it in a figure eight to calibrate.</string>
+    <string name="qibla_refresh">Refresh location</string>
+    <string name="qibla_open_settings">Open app settings</string>
 </resources>

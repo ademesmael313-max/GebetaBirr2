@@ -281,4 +281,22 @@
     <string name="retake_receipt">እንደገና ፎቶ ያንሱ</string>
     <string name="continue_manual_entry">ወደ ግቤት ይቀጥሉ</string>
     <string name="transaction_date">የግብይት ቀን</string>
+    <string name="qibla">ቂብላ</string>
+    <string name="qibla_title">የቂብላ አቅጣጫ መፈለጊያ</string>
+    <string name="qibla_subtitle">ከአሁኑ አካባቢዎ ወደ ካዕባ ያለውን አቅጣጫ ይፈልጉ።</string>
+    <string name="qibla_location_needed_title">አካባቢዎን ያዘጋጁ</string>
+    <string name="qibla_location_privacy">አቅጣጫውን ለማስላት አካባቢዎ በዚህ ስልክ ላይ ብቻ ይጠቀማል። GebetaBirr ወደ ሰርቨር አይልከውም።</string>
+    <string name="qibla_enable_location">የአሁኑን አካባቢዬን ይጠቀሙ</string>
+    <string name="qibla_permission_denied">የአካባቢ ፈቃድ አልተሰጠም። ቂብላን ለማግኘት በመተግበሪያ ቅንብሮች ውስጥ ይፍቀዱ።</string>
+    <string name="qibla_location_fetching">አካባቢዎን በመፈለግ ላይ…</string>
+    <string name="qibla_location_unavailable">አካባቢ ማግኘት አልተቻለም። የአካባቢ አገልግሎትን ያብሩና እንደገና ይሞክሩ።</string>
+    <string name="qibla_location_accuracy">የአካባቢ ትክክለኛነት ±%1$d ሜ</string>
+    <string name="qibla_bearing_from_north">ከእውነተኛ ሰሜን %1$d° · %2$s</string>
+    <string name="qibla_turn_right">%1$d° ወደ ቀኝ ይዙሩ</string>
+    <string name="qibla_turn_left">%1$d° ወደ ግራ ይዙሩ</string>
+    <string name="qibla_facing">ወደ ቂብላ እየተመለከቱ ነው</string>
+    <string name="qibla_sensor_unavailable">የቀጥታ የኮምፓስ አቅጣጫ አይገኝም። ከሰሜን ያለው አቅጣጫ ብቻ ይታያል።</string>
+    <string name="qibla_compass_hint">ስልኩን ጠፍጣፋ ይያዙ። ኮምፓሱ ትክክል ካልሆነ ለማስተካከል በስምንት ቁጥር ቅርጽ ያንቀሳቅሱት።</string>
+    <string name="qibla_refresh">አካባቢን ያድሱ</string>
+    <string name="qibla_open_settings">የመተግበሪያ ቅንብሮችን ይክፈቱ</string>
 </resources>
