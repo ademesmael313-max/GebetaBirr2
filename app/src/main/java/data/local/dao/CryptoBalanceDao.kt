@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.gebetabirr.ethiopia.data.local.entity.CryptoBalanceEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -17,6 +18,15 @@ interface CryptoBalanceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(balances: List<CryptoBalanceEntity>)
+
+    @Query("DELETE FROM crypto_balances WHERE exchangeCode = :exchangeCode")
+    suspend fun deleteForExchange(exchangeCode: String)
+
+    @Transaction
+    suspend fun replaceForExchange(exchangeCode: String, balances: List<CryptoBalanceEntity>) {
+        deleteForExchange(exchangeCode)
+        if (balances.isNotEmpty()) upsertAll(balances)
+    }
 
     @Query("DELETE FROM crypto_balances")
     suspend fun clearAll()

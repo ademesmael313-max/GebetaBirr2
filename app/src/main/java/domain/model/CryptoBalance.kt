@@ -1,6 +1,6 @@
 package com.gebetabirr.ethiopia.domain.model
 
-/** A locally stored crypto holding parsed from a dated exchange email. */
+/** A locally stored snapshot of an exchange asset balance. */
 data class CryptoBalance(
     val exchangeCode: String,
     val exchangeName: String,
