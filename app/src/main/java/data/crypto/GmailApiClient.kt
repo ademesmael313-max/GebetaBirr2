@@ -1,7 +1,6 @@
 package com.gebetabirr.ethiopia.data.crypto
 
 import android.util.Base64
-import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.ExchangeEmail
 import com.gebetabirr.ethiopia.domain.model.PropFirm
 import org.json.JSONObject
@@ -16,29 +15,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Small, on-device Gmail REST client. It queries only selected exchange and prop-firm messages,
+ * Small, on-device Gmail REST client. It queries only selected prop-firm messages,
  * never sends message content to a GebetaBirr server, and never persists the OAuth token or full
  * email bodies.
  */
 @Singleton
 class GmailApiClient @Inject constructor() {
-
-    suspend fun fetchExchangeBalanceEmails(accessToken: String): List<ExchangeEmail> =
-        withContext(Dispatchers.IO) {
-            require(accessToken.isNotBlank())
-            CryptoExchange.entries.flatMap { exchange ->
-                val query = "from:${exchange.emailDomain} {balance balances portfolio wallet assets}"
-                val ids = listMessageIds(accessToken, query, MAX_EMAILS_PER_EXCHANGE)
-                ids.mapNotNull { messageId ->
-                    try {
-                        getMessage(accessToken, messageId)
-                    } catch (error: GmailApiException) {
-                        // Gmail may remove a message between list and get; skip that one only.
-                        if (error.httpStatus == 404) null else throw error
-                    }
-                }
-            }
-        }
 
     suspend fun fetchPropFirmEmails(accessToken: String): List<ExchangeEmail> =
         withContext(Dispatchers.IO) {
@@ -176,7 +158,6 @@ class GmailApiClient @Inject constructor() {
     private companion object {
         const val GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me"
         const val PAGE_SIZE = 100
-        const val MAX_EMAILS_PER_EXCHANGE = 100
         const val MAX_EMAILS_PER_PROP_FIRM = 50
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 25_000

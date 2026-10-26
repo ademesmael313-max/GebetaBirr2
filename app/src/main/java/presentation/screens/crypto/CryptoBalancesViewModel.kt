@@ -2,9 +2,12 @@ package com.gebetabirr.ethiopia.presentation.screens.crypto
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gebetabirr.ethiopia.data.crypto.CryptoApiCredentials
+import com.gebetabirr.ethiopia.data.crypto.CryptoApiException
 import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
-import com.gebetabirr.ethiopia.data.crypto.GmailApiClient
+import com.gebetabirr.ethiopia.data.crypto.RefreshSummary
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
+import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,9 +20,11 @@ import javax.inject.Inject
 
 data class CryptoBalancesUiState(
     val balances: List<CryptoBalance> = emptyList(),
+    val connectedExchanges: Set<CryptoExchange> = emptySet(),
     val isSyncing: Boolean = false,
-    val emailsScanned: Int? = null,
-    val balancesFound: Int? = null,
+    val connectedExchange: CryptoExchange? = null,
+    val connectedBalanceCount: Int? = null,
+    val refreshSummary: RefreshSummary? = null,
     val errorMessage: String? = null
 )
 
@@ -27,7 +32,9 @@ data class CryptoBalancesUiState(
 class CryptoBalancesViewModel @Inject constructor(
     private val repository: CryptoBalanceRepository
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(CryptoBalancesUiState())
+    private val _uiState = MutableStateFlow(
+        CryptoBalancesUiState(connectedExchanges = repository.connectedExchanges())
+    )
     val uiState: StateFlow<CryptoBalancesUiState> = _uiState.asStateFlow()
 
     init {
@@ -38,49 +45,102 @@ class CryptoBalancesViewModel @Inject constructor(
         }
     }
 
-    fun syncFromGmail(accessToken: String) {
+    fun connectAndSync(exchange: CryptoExchange, credentials: CryptoApiCredentials) {
         if (_uiState.value.isSyncing) return
         viewModelScope.launch {
             _uiState.update {
-                it.copy(isSyncing = true, emailsScanned = null, balancesFound = null, errorMessage = null)
+                it.copy(
+                    isSyncing = true,
+                    connectedExchange = null,
+                    connectedBalanceCount = null,
+                    refreshSummary = null,
+                    errorMessage = null
+                )
             }
             try {
-                val summary = repository.syncFromGmail(accessToken)
+                val count = repository.connectAndSync(exchange, credentials)
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
-                        emailsScanned = summary.emailsScanned,
-                        balancesFound = summary.balancesFound,
-                        errorMessage = null
+                        connectedExchanges = repository.connectedExchanges(),
+                        connectedExchange = exchange,
+                        connectedBalanceCount = count
                     )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (error: GmailApiClient.GmailApiException) {
+            } catch (error: CryptoApiException) {
                 _uiState.update { it.copy(isSyncing = false, errorMessage = error.userMessage) }
             } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
-                        errorMessage = "Could not read crypto balance emails. Please try again."
+                        errorMessage = "Could not connect this exchange. Verify the read-only API credentials and try again."
                     )
                 }
             }
         }
     }
 
-    fun reportAuthorizationError(message: String) {
-        _uiState.update { it.copy(errorMessage = message, isSyncing = false) }
+    fun refreshConnectedExchanges() {
+        if (_uiState.value.isSyncing) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isSyncing = true,
+                    connectedExchange = null,
+                    connectedBalanceCount = null,
+                    refreshSummary = null,
+                    errorMessage = null
+                )
+            }
+            try {
+                val summary = repository.refreshConnectedExchanges()
+                _uiState.update {
+                    it.copy(
+                        isSyncing = false,
+                        connectedExchanges = repository.connectedExchanges(),
+                        refreshSummary = summary,
+                        errorMessage = summary.failures.takeIf { it.isNotEmpty() }?.joinToString("\n")
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSyncing = false,
+                        errorMessage = "Could not refresh exchange balances. Check your connection and try again."
+                    )
+                }
+            }
+        }
     }
 
-    fun clearSyncMessage() {
-        _uiState.update { it.copy(errorMessage = null, emailsScanned = null, balancesFound = null) }
+    fun disconnect(exchange: CryptoExchange) {
+        viewModelScope.launch {
+            repository.disconnect(exchange)
+            _uiState.update {
+                it.copy(
+                    connectedExchanges = repository.connectedExchanges(),
+                    connectedExchange = null,
+                    connectedBalanceCount = null
+                )
+            }
+        }
     }
 
     fun clearLocalBalances() {
         viewModelScope.launch {
             repository.clearLocalBalances()
-            _uiState.update { it.copy(emailsScanned = null, balancesFound = null, errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    connectedExchange = null,
+                    connectedBalanceCount = null,
+                    refreshSummary = null,
+                    errorMessage = null
+                )
+            }
         }
     }
 }

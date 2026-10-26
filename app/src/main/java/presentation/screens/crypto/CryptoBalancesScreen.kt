@@ -1,40 +1,43 @@
 package com.gebetabirr.ethiopia.presentation.screens.crypto
 
-import android.app.Activity
-import android.content.Intent
-import android.net.Uri
-import android.util.Log
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,23 +51,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.data.crypto.CryptoApiCredentials
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
+import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.util.DateUtils
-import com.google.android.gms.auth.api.identity.AuthorizationRequest
-import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.api.ApiException
-import com.google.android.gms.common.api.CommonStatusCodes
-import com.google.android.gms.common.api.Scope
-
-private const val GMAIL_READ_ONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
-private const val GOOGLE_ACCESS_SETTINGS_URL = "https://myaccount.google.com/permissions"
-private const val GMAIL_AUTH_LOG_TAG = "GmailAuthorization"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,136 +70,9 @@ fun CryptoBalancesScreen(
     onBack: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
-    val authorizationClient = remember(context) { Identity.getAuthorizationClient(context) }
-    var showAccessDisclosure by rememberSaveable { mutableStateOf(false) }
+    var showCredentialDialog by rememberSaveable { mutableStateOf(false) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
-    var isAuthorizing by remember { mutableStateOf(false) }
-    var retriedAfterEmptyResult by rememberSaveable { mutableStateOf(false) }
-
-    val request = remember {
-        AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope(GMAIL_READ_ONLY_SCOPE)))
-            .build()
-    }
-
-    fun reportAuthorizationFailure(error: Throwable) {
-        isAuthorizing = false
-        val diagnostic = (error as? ApiException)?.statusCode?.let { "status=$it" }
-            ?: error.javaClass.simpleName
-        Log.e(GMAIL_AUTH_LOG_TAG, "Google authorization failed ($diagnostic)")
-        viewModel.reportAuthorizationError(gmailAuthorizationErrorMessage(context, error))
-    }
-
-    fun consumeAuthorizationIntent(data: Intent?) {
-        if (data == null) {
-            viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_auth_failed))
-            return
-        }
-        val accessToken = try {
-            authorizationClient.getAuthorizationResultFromIntent(data).accessToken
-        } catch (error: Exception) {
-            reportAuthorizationFailure(error)
-            return
-        }
-        isAuthorizing = false
-        if (accessToken.isNullOrBlank()) {
-            viewModel.reportAuthorizationError(context.getString(R.string.crypto_gmail_no_token))
-        } else {
-            viewModel.syncFromGmail(accessToken)
-        }
-    }
-
-    fun beginGmailAuthorization(onResolution: (IntentSenderRequest) -> Unit) {
-        try {
-            authorizationClient.authorize(request)
-                .addOnSuccessListener { result ->
-                    try {
-                        if (result.hasResolution()) {
-                            val pendingIntent = result.pendingIntent
-                            if (pendingIntent == null) {
-                                isAuthorizing = false
-                                viewModel.reportAuthorizationError(
-                                    context.getString(R.string.crypto_gmail_auth_failed)
-                                )
-                            } else {
-                                onResolution(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
-                            }
-                        } else {
-                            isAuthorizing = false
-                            val accessToken = result.accessToken
-                            if (accessToken.isNullOrBlank()) {
-                                viewModel.reportAuthorizationError(
-                                    context.getString(R.string.crypto_gmail_no_token)
-                                )
-                            } else {
-                                viewModel.syncFromGmail(accessToken)
-                            }
-                        }
-                    } catch (error: Exception) {
-                        reportAuthorizationFailure(error)
-                    }
-                }
-                .addOnFailureListener { error -> reportAuthorizationFailure(error) }
-        } catch (error: Exception) {
-            reportAuthorizationFailure(error)
-        }
-    }
-
-    val retryAuthorizationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartIntentSenderForResult()
-    ) { result ->
-        isAuthorizing = false
-        if (result.data != null) {
-            consumeAuthorizationIntent(result.data)
-        } else if (result.resultCode == Activity.RESULT_CANCELED) {
-            Log.w(GMAIL_AUTH_LOG_TAG, "Retry authorization closed without intent data (resultCode=${result.resultCode})")
-            viewModel.reportAuthorizationError(
-                context.getString(R.string.crypto_gmail_auth_cancelled, result.resultCode)
-            )
-        } else {
-            Log.e(GMAIL_AUTH_LOG_TAG, "Retry authorization returned no intent data (resultCode=${result.resultCode})")
-            viewModel.reportAuthorizationError(
-                context.getString(R.string.crypto_gmail_missing_result, result.resultCode)
-            )
-        }
-    }
-
-    val authorizationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartIntentSenderForResult()
-    ) { result ->
-        isAuthorizing = false
-        when {
-            result.data != null -> consumeAuthorizationIntent(result.data)
-            result.resultCode == Activity.RESULT_CANCELED -> {
-                Log.w(GMAIL_AUTH_LOG_TAG, "Authorization closed without intent data (resultCode=${result.resultCode})")
-                viewModel.reportAuthorizationError(
-                    context.getString(R.string.crypto_gmail_auth_cancelled, result.resultCode)
-                )
-            }
-            result.resultCode == Activity.RESULT_OK && !retriedAfterEmptyResult -> {
-                // Some account-picker resolutions return RESULT_OK without an intent payload.
-                // Re-request authorization once so Google can return the granted access token.
-                Log.w(GMAIL_AUTH_LOG_TAG, "Authorization returned RESULT_OK without intent data; retrying once")
-                retriedAfterEmptyResult = true
-                isAuthorizing = true
-                beginGmailAuthorization { retryAuthorizationLauncher.launch(it) }
-            }
-            else -> {
-                Log.e(GMAIL_AUTH_LOG_TAG, "Authorization returned no intent data (resultCode=${result.resultCode})")
-                viewModel.reportAuthorizationError(
-                    context.getString(R.string.crypto_gmail_missing_result, result.resultCode)
-                )
-            }
-        }
-    }
-
-    fun authorizeAndScan() {
-        retriedAfterEmptyResult = false
-        isAuthorizing = true
-        viewModel.clearSyncMessage()
-        beginGmailAuthorization { authorizationLauncher.launch(it) }
-    }
+    var exchangeToDisconnect by remember { mutableStateOf<CryptoExchange?>(null) }
 
     Scaffold(
         topBar = {
@@ -217,6 +87,26 @@ fun CryptoBalancesScreen(
                     }
                 },
                 actions = {
+                    if (state.connectedExchanges.isNotEmpty()) {
+                        IconButton(
+                            onClick = viewModel::refreshConnectedExchanges,
+                            enabled = !state.isSyncing
+                        ) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.crypto_refresh_balances)
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = { showCredentialDialog = true },
+                        enabled = !state.isSyncing
+                    ) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = stringResource(R.string.crypto_connect_exchange)
+                        )
+                    }
                     if (state.balances.isNotEmpty()) {
                         IconButton(onClick = { showClearDialog = true }) {
                             Icon(
@@ -231,7 +121,7 @@ fun CryptoBalancesScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -241,25 +131,29 @@ fun CryptoBalancesScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(
+                                Icons.Default.AccountBalanceWallet,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                text = stringResource(R.string.crypto_gmail_heading),
+                                text = stringResource(R.string.crypto_direct_heading),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.crypto_gmail_disclosure),
+                            text = stringResource(R.string.crypto_direct_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.crypto_email_balance_note),
+                            text = stringResource(R.string.crypto_direct_security),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -267,12 +161,12 @@ fun CryptoBalancesScreen(
 
             item {
                 Button(
-                    onClick = { showAccessDisclosure = true },
-                    enabled = !state.isSyncing && !isAuthorizing,
+                    onClick = { showCredentialDialog = true },
+                    enabled = !state.isSyncing,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    if (state.isSyncing || isAuthorizing) {
+                    if (state.isSyncing) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
@@ -280,24 +174,38 @@ fun CryptoBalancesScreen(
                         )
                         Spacer(Modifier.width(10.dp))
                     } else {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Icon(Icons.Default.Add, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(stringResource(if (state.balances.isEmpty()) R.string.crypto_connect_and_scan else R.string.crypto_scan_again))
+                    Text(stringResource(R.string.crypto_connect_exchange))
                 }
             }
 
-            if (state.emailsScanned != null && state.balancesFound != null) {
+            if (state.connectedExchange != null && state.connectedBalanceCount != null) {
                 item {
-                    val resultText = if (state.balancesFound == 0) {
-                        stringResource(R.string.crypto_no_snapshots, state.emailsScanned!!)
-                    } else {
-                        stringResource(R.string.crypto_sync_complete, state.balancesFound!!, state.emailsScanned!!)
-                    }
                     Text(
-                        resultText,
+                        stringResource(
+                            R.string.crypto_exchange_connected,
+                            state.connectedExchange!!.displayName,
+                            state.connectedBalanceCount!!
+                        ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+            }
+
+            state.refreshSummary?.let { summary ->
+                item {
+                    Text(
+                        stringResource(
+                            R.string.crypto_refresh_complete,
+                            summary.exchangesUpdated,
+                            summary.balancesFound
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
@@ -314,7 +222,12 @@ fun CryptoBalancesScreen(
                 }
             }
 
-            if (state.balances.isEmpty()) {
+            val groupedBalances = state.balances.groupBy { it.exchangeCode }
+            val displayExchanges = (state.connectedExchanges + groupedBalances.keys.mapNotNull { code ->
+                CryptoExchange.entries.firstOrNull { it.code == code }
+            }).sortedBy { it.displayName }
+
+            if (displayExchanges.isEmpty()) {
                 item {
                     Card(
                         shape = RoundedCornerShape(18.dp),
@@ -346,11 +259,13 @@ fun CryptoBalancesScreen(
                     }
                 }
             } else {
-                val groups = state.balances.groupBy { it.exchangeCode }
-                    .values
-                    .sortedBy { group -> group.firstOrNull()?.exchangeName.orEmpty() }
-                items(groups) { group ->
-                    ExchangeBalanceCard(group)
+                items(displayExchanges, key = CryptoExchange::code) { exchange ->
+                    ExchangeBalanceCard(
+                        exchange = exchange,
+                        balances = groupedBalances[exchange.code].orEmpty(),
+                        isConnected = exchange in state.connectedExchanges,
+                        onDisconnect = { exchangeToDisconnect = exchange }
+                    )
                 }
                 item {
                     Text(
@@ -361,30 +276,16 @@ fun CryptoBalancesScreen(
                     )
                 }
             }
-
-            item {
-                TextButton(onClick = { openGoogleAccessSettings(context) }) {
-                    Text(stringResource(R.string.crypto_manage_google_access))
-                }
-            }
         }
     }
 
-    if (showAccessDisclosure) {
-        AlertDialog(
-            onDismissRequest = { showAccessDisclosure = false },
-            title = { Text(stringResource(R.string.crypto_gmail_consent_title)) },
-            text = { Text(stringResource(R.string.crypto_gmail_consent_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showAccessDisclosure = false
-                    authorizeAndScan()
-                }) { Text(stringResource(R.string.crypto_continue)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAccessDisclosure = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
+    if (showCredentialDialog) {
+        ExchangeConnectionDialog(
+            isConnecting = state.isSyncing,
+            onDismiss = { showCredentialDialog = false },
+            onConnect = { exchange, credentials ->
+                showCredentialDialog = false
+                viewModel.connectAndSync(exchange, credentials)
             }
         )
     }
@@ -407,65 +308,221 @@ fun CryptoBalancesScreen(
             }
         )
     }
+
+    exchangeToDisconnect?.let { exchange ->
+        AlertDialog(
+            onDismissRequest = { exchangeToDisconnect = null },
+            title = { Text(stringResource(R.string.crypto_disconnect_title, exchange.displayName)) },
+            text = { Text(stringResource(R.string.crypto_disconnect_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.disconnect(exchange)
+                    exchangeToDisconnect = null
+                }) { Text(stringResource(R.string.crypto_disconnect)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { exchangeToDisconnect = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 }
 
 @Composable
-private fun ExchangeBalanceCard(balances: List<CryptoBalance>) {
-    val exchangeName = balances.firstOrNull()?.exchangeName.orEmpty()
+private fun ExchangeConnectionDialog(
+    isConnecting: Boolean,
+    onDismiss: () -> Unit,
+    onConnect: (CryptoExchange, CryptoApiCredentials) -> Unit
+) {
+    var selectedExchange by remember { mutableStateOf(CryptoExchange.BINANCE) }
+    var isExchangeMenuExpanded by remember { mutableStateOf(false) }
+    var apiKey by remember { mutableStateOf("") }
+    var apiSecret by remember { mutableStateOf("") }
+    var passphrase by remember { mutableStateOf("") }
+    val needsPassphrase = selectedExchange == CryptoExchange.OKX
+    val credentialsAreValid = apiKey.isNotBlank() && apiSecret.isNotBlank() &&
+        (!needsPassphrase || passphrase.isNotBlank())
+
+    AlertDialog(
+        onDismissRequest = { if (!isConnecting) onDismiss() },
+        title = { Text(stringResource(R.string.crypto_connect_exchange)) },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    stringResource(R.string.crypto_api_permission_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                Box {
+                    OutlinedButton(
+                        onClick = { isExchangeMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("${stringResource(R.string.crypto_exchange_label)}: ${selectedExchange.displayName}")
+                    }
+                    DropdownMenu(
+                        expanded = isExchangeMenuExpanded,
+                        onDismissRequest = { isExchangeMenuExpanded = false }
+                    ) {
+                        CryptoExchange.entries.forEach { exchange ->
+                            DropdownMenuItem(
+                                text = { Text(exchange.displayName) },
+                                onClick = {
+                                    selectedExchange = exchange
+                                    isExchangeMenuExpanded = false
+                                    apiKey = ""
+                                    apiSecret = ""
+                                    passphrase = ""
+                                }
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it.trim() },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (selectedExchange == CryptoExchange.COINBASE) {
+                                    R.string.crypto_coinbase_key_id
+                                } else {
+                                    R.string.crypto_api_key
+                                }
+                            )
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = apiSecret,
+                    onValueChange = { apiSecret = it },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (selectedExchange == CryptoExchange.COINBASE) {
+                                    R.string.crypto_coinbase_private_key
+                                } else {
+                                    R.string.crypto_api_secret
+                                }
+                            )
+                        )
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    singleLine = selectedExchange != CryptoExchange.COINBASE,
+                    maxLines = if (selectedExchange == CryptoExchange.COINBASE) 5 else 1,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (needsPassphrase) {
+                    OutlinedTextField(
+                        value = passphrase,
+                        onValueChange = { passphrase = it },
+                        label = { Text(stringResource(R.string.crypto_okx_passphrase)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Text(
+                    stringResource(
+                        if (selectedExchange == CryptoExchange.COINBASE) {
+                            R.string.crypto_coinbase_key_help
+                        } else {
+                            R.string.crypto_api_storage_note
+                        }
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = credentialsAreValid && !isConnecting,
+                onClick = {
+                    onConnect(
+                        selectedExchange,
+                        CryptoApiCredentials(
+                            apiKey = apiKey.trim(),
+                            apiSecret = apiSecret.trim(),
+                            passphrase = passphrase.takeIf(String::isNotBlank)?.trim()
+                        )
+                    )
+                }
+            ) {
+                Text(stringResource(if (isConnecting) R.string.crypto_connecting else R.string.crypto_test_connect))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isConnecting) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun ExchangeBalanceCard(
+    exchange: CryptoExchange,
+    balances: List<CryptoBalance>,
+    isConnected: Boolean,
+    onDisconnect: () -> Unit
+) {
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(exchangeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            balances.sortedBy { it.asset }.forEach { balance ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(balance.asset, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        balance.amount,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.crypto_email_as_of, DateUtils.formatDateTime(balance.asOfEpochMs)),
-                    style = MaterialTheme.typography.labelSmall,
+                    exchange.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.weight(1f))
+                if (isConnected) {
+                    TextButton(onClick = onDisconnect) {
+                        Text(stringResource(R.string.crypto_disconnect))
+                    }
+                }
+            }
+            if (balances.isEmpty()) {
+                Text(
+                    stringResource(R.string.crypto_no_nonzero_balances),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            } else {
+                balances.sortedBy { it.asset }.forEach { balance ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            balance.asset,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            balance.amount,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.crypto_balance_as_of, DateUtils.formatDateTime(balance.asOfEpochMs)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
-    }
-}
-
-private fun gmailAuthorizationErrorMessage(
-    context: android.content.Context,
-    error: Throwable
-): String {
-    val statusCode = (error as? ApiException)?.statusCode
-        ?: return context.getString(R.string.crypto_gmail_auth_failed)
-
-    return when (statusCode) {
-        CommonStatusCodes.DEVELOPER_ERROR -> context.getString(
-            R.string.crypto_gmail_setup_required,
-            statusCode
-        )
-        CommonStatusCodes.CANCELED, 12501 -> context.getString(
-            R.string.crypto_gmail_auth_cancelled,
-            statusCode
-        )
-        CommonStatusCodes.NETWORK_ERROR -> context.getString(R.string.crypto_gmail_network_error)
-        CommonStatusCodes.INTERNAL_ERROR -> context.getString(R.string.crypto_gmail_internal_error)
-        else -> context.getString(R.string.crypto_gmail_auth_error_code, statusCode)
-    }
-}
-
-private fun openGoogleAccessSettings(context: android.content.Context) {
-    runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GOOGLE_ACCESS_SETTINGS_URL)))
     }
 }
