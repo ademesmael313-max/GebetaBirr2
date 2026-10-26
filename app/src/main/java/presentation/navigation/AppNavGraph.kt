@@ -11,12 +11,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
@@ -61,6 +63,7 @@ import com.gebetabirr.ethiopia.presentation.screens.review.ReviewSmsScreen
 import com.gebetabirr.ethiopia.presentation.screens.review.ReviewSmsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsScreen
 import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsViewModel
+import com.gebetabirr.ethiopia.presentation.screens.qibla.QiblaScreen
 
 sealed class Screen(
     val route: String,
@@ -83,6 +86,7 @@ sealed class Screen(
         Icons.Outlined.AccountBalanceWallet
     )
     data object Analytics : Screen("analytics", R.string.analytics, Icons.Filled.Analytics, Icons.Outlined.Analytics)
+    data object Qibla : Screen("qibla", R.string.qibla, Icons.Filled.Explore, Icons.Outlined.Explore)
     data object Settings : Screen("settings", R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
     data object Detail : Screen("detail/{bankCode}", R.string.tab_banks, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance)
     data object ReviewSms : Screen("review_sms", R.string.review_sms, Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong)
@@ -104,6 +108,7 @@ fun AppNavGraph(
         Screen.Home,
         Screen.Transactions,
         Screen.Analytics,
+        Screen.Qibla,
         Screen.Settings
     )
 
@@ -242,6 +247,10 @@ fun AppNavGraph(
             composable(Screen.Analytics.route) {
                 val viewModel: AnalyticsViewModel = hiltViewModel()
                 AnalyticsScreen(viewModel = viewModel)
+            }
+
+            composable(Screen.Qibla.route) {
+                QiblaScreen()
             }
 
             composable(Screen.Settings.route) {
