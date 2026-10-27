@@ -51,12 +51,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
+import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
 import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
 import com.gebetabirr.ethiopia.presentation.components.CryptoPortfolioCard
+import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.presentation.components.LiquidGoalCard
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
 import com.gebetabirr.ethiopia.presentation.components.PendingSmsBanner
@@ -87,9 +89,9 @@ fun HomeScreen(
     onCryptoClick: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
-    val walletCardCount = state.accounts.size + (if (cryptoEnabled) 1 else 0)
+    val accountCardCount = state.accounts.size
 
-    val pagerState = rememberPagerState(pageCount = { walletCardCount })
+    val pagerState = rememberPagerState(pageCount = { accountCardCount.coerceAtLeast(1) })
     var showAllAccounts by rememberSaveable { mutableStateOf(false) }
     var selectedRecentFilter by rememberSaveable { mutableStateOf(0) }
     val recentFilterLabels = listOf(
@@ -137,10 +139,10 @@ fun HomeScreen(
         0f
     }
 
-    // Keep the carousel on a valid page if a bank account or the Crypto option is removed.
-    LaunchedEffect(walletCardCount) {
-        if (walletCardCount > 0 && pagerState.currentPage >= walletCardCount) {
-            pagerState.scrollToPage(walletCardCount - 1)
+    // Keep the bank-card carousel on a valid page if an account is removed.
+    LaunchedEffect(accountCardCount) {
+        if (accountCardCount > 0 && pagerState.currentPage >= accountCardCount) {
+            pagerState.scrollToPage(accountCardCount - 1)
         }
     }
 
@@ -193,6 +195,7 @@ fun HomeScreen(
                 onReviewSms = onReviewSms,
                 cryptoEnabled = cryptoEnabled,
                 cryptoBalances = state.cryptoBalances,
+                cryptoTransactions = state.cryptoTransactions,
                 cryptoHidden = state.hidden,
                 onOpenCrypto = onCryptoClick
             )
@@ -263,7 +266,7 @@ fun HomeScreen(
                 item {
                     SectionHeader(
                         title = stringResource(R.string.accounts_and_wallets),
-                        countLabel = "${pagerState.currentPage + 1}/$walletCardCount",
+                        countLabel = "${pagerState.currentPage + 1}/$accountCardCount",
                         actionLabel = stringResource(
                             if (showAllAccounts) R.string.show_less else R.string.view_all
                         ),
@@ -278,12 +281,11 @@ fun HomeScreen(
                         pageSpacing = 10.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) { page ->
-                        val account = state.accounts.getOrNull(page)
-                        val logoSwipeOffset = (
-                            pagerState.currentPage - page + pagerState.currentPageOffsetFraction
-                        ).coerceIn(-1f, 1f)
-                        when {
-                            account != null -> AccountWalletCard(
+                        state.accounts.getOrNull(page)?.let { account ->
+                            val logoSwipeOffset = (
+                                pagerState.currentPage - page + pagerState.currentPageOffsetFraction
+                            ).coerceIn(-1f, 1f)
+                            AccountWalletCard(
                                 account = account,
                                 hidden = state.hidden,
                                 onClick = { onAccountClick(account.id, account.bankCode) },
@@ -291,18 +293,13 @@ fun HomeScreen(
                                 playBalanceReveal = playLaunchMotion &&
                                     page == pagerState.currentPage
                             )
-                            cryptoEnabled && page == state.accounts.size -> CryptoPortfolioCard(
-                                balances = state.cryptoBalances,
-                                hidden = state.hidden,
-                                onClick = onCryptoClick
-                            )
                         }
                     }
                 }
 
                 item {
                     PageIndicator(
-                        pageCount = walletCardCount,
+                        pageCount = accountCardCount,
                         currentPage = pagerState.currentPage,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -334,15 +331,24 @@ fun HomeScreen(
                             }
                         }
                     }
-                    if (cryptoEnabled) {
-                        item {
-                            CryptoPortfolioCard(
-                                balances = state.cryptoBalances,
-                                hidden = state.hidden,
-                                onClick = onCryptoClick,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
+                }
+
+                if (cryptoEnabled) {
+                    item(key = "home-crypto-wallet-header") {
+                        SectionHeader(
+                            title = stringResource(R.string.crypto_home_wallet_heading),
+                            subtitle = stringResource(R.string.crypto_home_wallet_subtitle),
+                            actionLabel = stringResource(R.string.view_all),
+                            onActionClick = onCryptoClick
+                        )
+                    }
+                    item(key = "home-crypto-wallet-card") {
+                        CryptoPortfolioCard(
+                            balances = state.cryptoBalances,
+                            hidden = state.hidden,
+                            onClick = onCryptoClick,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
                     }
                 }
 
@@ -425,6 +431,15 @@ fun HomeScreen(
                         }
                     }
                 }
+
+                if (cryptoEnabled) {
+                    item(key = "home-crypto-activity-preview") {
+                        CryptoActivityPreview(
+                            transactions = state.cryptoTransactions,
+                            onOpenCrypto = onCryptoClick
+                        )
+                    }
+                }
             }
         }
     }
@@ -461,6 +476,51 @@ fun HomeScreen(
             },
             onDismiss = { showGoalEditor = false }
         )
+    }
+}
+
+@Composable
+private fun CryptoActivityPreview(
+    transactions: List<CryptoTransaction>,
+    onOpenCrypto: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SectionHeader(
+            title = stringResource(R.string.crypto_home_activity_heading),
+            subtitle = stringResource(R.string.crypto_home_activity_subtitle),
+            countLabel = transactions.size.takeIf { it > 0 }?.toString(),
+            actionLabel = stringResource(R.string.view_all),
+            onActionClick = onOpenCrypto
+        )
+        if (transactions.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.crypto_home_activity_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(20.dp)
+                )
+            }
+        } else {
+            transactions.take(3).forEach { transaction ->
+                CryptoTransactionCard(
+                    transaction = transaction,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                )
+            }
+        }
     }
 }
 
@@ -584,6 +644,7 @@ private fun EmptyDashboard(
     onReviewSms: () -> Unit,
     cryptoEnabled: Boolean,
     cryptoBalances: List<CryptoBalance>,
+    cryptoTransactions: List<CryptoTransaction>,
     cryptoHidden: Boolean,
     onOpenCrypto: () -> Unit
 ) {
@@ -640,10 +701,21 @@ private fun EmptyDashboard(
         }
         if (cryptoEnabled) {
             Spacer(modifier = Modifier.height(20.dp))
+            SectionHeader(
+                title = stringResource(R.string.crypto_home_wallet_heading),
+                subtitle = stringResource(R.string.crypto_home_wallet_subtitle),
+                actionLabel = stringResource(R.string.view_all),
+                onActionClick = onOpenCrypto
+            )
             CryptoPortfolioCard(
                 balances = cryptoBalances,
                 hidden = cryptoHidden,
                 onClick = onOpenCrypto
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            CryptoActivityPreview(
+                transactions = cryptoTransactions,
+                onOpenCrypto = onOpenCrypto
             )
         }
     }
