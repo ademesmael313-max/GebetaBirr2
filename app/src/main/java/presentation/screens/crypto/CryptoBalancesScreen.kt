@@ -1,6 +1,5 @@
 package com.gebetabirr.ethiopia.presentation.screens.crypto
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +62,7 @@ import com.gebetabirr.ethiopia.data.crypto.CryptoApiCredentials
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
+import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.util.DateUtils
 
@@ -75,7 +75,6 @@ fun CryptoBalancesScreen(
     val state by viewModel.uiState.collectAsState()
     var showCredentialDialog by rememberSaveable { mutableStateOf(false) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
-    var exchangeToDisconnect by remember { mutableStateOf<CryptoExchange?>(null) }
 
     Scaffold(
         topBar = {
@@ -217,16 +216,12 @@ fun CryptoBalancesScreen(
                 }
             }
 
-            val groupedBalances = state.balances.groupBy { it.exchangeCode }
-            val displayExchanges = CryptoExchange.entries.sortedBy { it.displayName }
-
-            items(displayExchanges, key = CryptoExchange::code) { exchange ->
-                ExchangeBalanceCard(
-                    exchange = exchange,
-                    balances = groupedBalances[exchange.code].orEmpty(),
-                    isConnected = exchange in state.connectedExchanges,
-                    onDisconnect = { exchangeToDisconnect = exchange },
-                    onClick = { onExchangeClick(exchange) }
+            item(key = "crypto-exchange-wallet-cards") {
+                CryptoExchangeCards(
+                    balances = state.balances,
+                    hidden = state.balancesHidden,
+                    onExchangeClick = onExchangeClick,
+                    connectedExchanges = state.connectedExchanges
                 )
             }
             item {
@@ -341,24 +336,6 @@ fun CryptoBalancesScreen(
         )
     }
 
-    exchangeToDisconnect?.let { exchange ->
-        AlertDialog(
-            onDismissRequest = { exchangeToDisconnect = null },
-            title = { Text(stringResource(R.string.crypto_disconnect_title, exchange.displayName)) },
-            text = { Text(stringResource(R.string.crypto_disconnect_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.disconnect(exchange)
-                    exchangeToDisconnect = null
-                }) { Text(stringResource(R.string.crypto_disconnect)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { exchangeToDisconnect = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -411,6 +388,7 @@ fun CryptoExchangeDetailScreen(
                     exchange = exchange,
                     balances = exchangeBalances,
                     isConnected = isConnected,
+                    hidden = state.balancesHidden,
                     onDisconnect = { exchangeToDisconnect = exchange }
                 )
             }
@@ -765,11 +743,10 @@ private fun ExchangeBalanceCard(
     exchange: CryptoExchange,
     balances: List<CryptoBalance>,
     isConnected: Boolean,
-    onDisconnect: () -> Unit,
-    onClick: (() -> Unit)? = null
+    hidden: Boolean,
+    onDisconnect: () -> Unit
 ) {
     Card(
-        modifier = Modifier.clickable(enabled = onClick != null) { onClick?.invoke() },
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
@@ -809,7 +786,7 @@ private fun ExchangeBalanceCard(
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            balance.amount,
+                            if (hidden) "••••••" else balance.amount,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium
                         )

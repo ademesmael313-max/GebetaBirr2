@@ -120,7 +120,7 @@
     <string name="crypto_home_activity_heading">Crypto Transactions</string>
     <string name="crypto_home_activity_subtitle">Exchange history is shown separately from bank transactions.</string>
     <string name="crypto_home_activity_empty">No crypto transactions synced yet. Open Crypto to connect Binance and sync activity.</string>
-    <string name="crypto_home_exchange_connect_hint">No saved balance for %1$s yet. Open Crypto to connect or refresh this exchange.</string>
+    <string name="crypto_home_exchange_connect_hint">No saved balance for %1$s yet. Connect or refresh this exchange to load balances.</string>
     <string name="crypto_home_exchange_assets_summary">%1$d assets</string>
     <string name="crypto_home_portfolio_label">Exchange portfolio</string>
     <string name="crypto_home_connect_hint">No crypto balances yet. Open Crypto to connect or refresh an exchange.</string>
