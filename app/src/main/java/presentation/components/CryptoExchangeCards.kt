@@ -39,13 +39,14 @@ import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import java.math.BigDecimal
 
-/** A swipeable Home carousel with a distinct card for every supported exchange. */
+/** A swipeable exchange-card carousel, styled to pair with the bank-account cards. */
 @Composable
 fun CryptoExchangeCards(
     balances: List<CryptoBalance>,
     hidden: Boolean,
     onExchangeClick: (CryptoExchange) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    connectedExchanges: Set<CryptoExchange> = emptySet()
 ) {
     val exchanges = remember { CryptoExchange.entries.sortedBy { it.displayName } }
     val pagerState = rememberPagerState(pageCount = { exchanges.size })
@@ -56,7 +57,7 @@ fun CryptoExchangeCards(
     ) {
         HorizontalPager(
             state = pagerState,
-            contentPadding = PaddingValues(horizontal = 24.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
             pageSpacing = 10.dp,
             modifier = Modifier.fillMaxWidth()
         ) { page ->
@@ -65,6 +66,7 @@ fun CryptoExchangeCards(
                     exchange = exchange,
                     balances = balances,
                     hidden = hidden,
+                    connectedExchanges = connectedExchanges,
                     onClick = { onExchangeClick(exchange) }
                 )
             }
@@ -82,6 +84,7 @@ private fun CryptoExchangePortfolioCard(
     exchange: CryptoExchange,
     balances: List<CryptoBalance>,
     hidden: Boolean,
+    connectedExchanges: Set<CryptoExchange>,
     onClick: () -> Unit
 ) {
     val assetBalances = remember(balances, exchange) {
@@ -155,10 +158,14 @@ private fun CryptoExchangePortfolioCard(
 
             if (assetBalances.isEmpty()) {
                 Text(
-                    text = stringResource(
-                        R.string.crypto_home_exchange_connect_hint,
-                        exchange.displayName
-                    ),
+                    text = if (exchange in connectedExchanges) {
+                        stringResource(R.string.crypto_no_nonzero_balances)
+                    } else {
+                        stringResource(
+                            R.string.crypto_home_exchange_connect_hint,
+                            exchange.displayName
+                        )
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.86f),
                     maxLines = 2,

@@ -7,6 +7,7 @@ import com.gebetabirr.ethiopia.data.crypto.CryptoApiCredentials
 import com.gebetabirr.ethiopia.data.crypto.CryptoApiException
 import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.crypto.RefreshSummary
+import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
@@ -22,6 +23,7 @@ import javax.inject.Inject
 
 data class CryptoBalancesUiState(
     val balances: List<CryptoBalance> = emptyList(),
+    val balancesHidden: Boolean = false,
     val transactions: List<CryptoTransaction> = emptyList(),
     val connectedExchanges: Set<CryptoExchange> = emptySet(),
     val isSyncing: Boolean = false,
@@ -35,7 +37,8 @@ data class CryptoBalancesUiState(
 
 @HiltViewModel
 class CryptoBalancesViewModel @Inject constructor(
-    private val repository: CryptoBalanceRepository
+    private val repository: CryptoBalanceRepository,
+    private val userPreferences: UserPreferences
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CryptoBalancesUiState(connectedExchanges = repository.connectedExchanges())
@@ -43,6 +46,11 @@ class CryptoBalancesViewModel @Inject constructor(
     val uiState: StateFlow<CryptoBalancesUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            userPreferences.areBalancesHidden.collect { hidden ->
+                _uiState.update { it.copy(balancesHidden = hidden) }
+            }
+        }
         viewModelScope.launch {
             repository.balances.collect { balances ->
                 _uiState.update { it.copy(balances = balances) }

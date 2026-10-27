@@ -115,7 +115,7 @@
     <string name="crypto_home_activity_heading">የክሪፕቶ ግብይቶች</string>
     <string name="crypto_home_activity_subtitle">የልውውጥ ታሪክ ከባንክ ግብይቶች ተለይቶ ይታያል።</string>
     <string name="crypto_home_activity_empty">ገና የክሪፕቶ ግብይት አልተመሳሰለም። Binanceን በCrypto ገጽ ያገናኙ እና ታሪክን ያመሳስሉ።</string>
-    <string name="crypto_home_exchange_connect_hint">ለ%1$s የተቀመጠ ቀሪ ሂሳብ ገና የለም። ይህን ልውውጥ ለማገናኘት ወይም ለማደስ Cryptoን ይክፈቱ።</string>
+    <string name="crypto_home_exchange_connect_hint">ለ%1$s የተቀመጠ ቀሪ ሂሳብ ገና የለም። ቀሪ ሂሳቦችን ለማየት ይህን ልውውጥ ያገናኙ ወይም ያድሱ።</string>
     <string name="crypto_home_exchange_assets_summary">%1$d ንብረቶች</string>
     <string name="crypto_home_portfolio_label">የልውውጥ ፖርትፎሊዮ</string>
     <string name="crypto_home_connect_hint">ገና የክሪፕቶ ቀሪ ሂሳብ የለም። ልውውጥ ለማገናኘት ወይም ለማደስ Cryptoን ይክፈቱ።</string>
