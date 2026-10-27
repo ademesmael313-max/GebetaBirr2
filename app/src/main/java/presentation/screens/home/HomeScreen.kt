@@ -57,7 +57,7 @@ import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
 import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
-import com.gebetabirr.ethiopia.presentation.components.CryptoPortfolioCard
+import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.presentation.components.LiquidGoalCard
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
@@ -343,7 +343,7 @@ fun HomeScreen(
                         )
                     }
                     item(key = "home-crypto-wallet-card") {
-                        CryptoPortfolioCard(
+                        CryptoExchangeCards(
                             balances = state.cryptoBalances,
                             hidden = state.hidden,
                             onClick = onCryptoClick,
@@ -707,7 +707,7 @@ private fun EmptyDashboard(
                 actionLabel = stringResource(R.string.view_all),
                 onActionClick = onOpenCrypto
             )
-            CryptoPortfolioCard(
+            CryptoExchangeCards(
                 balances = cryptoBalances,
                 hidden = cryptoHidden,
                 onClick = onOpenCrypto

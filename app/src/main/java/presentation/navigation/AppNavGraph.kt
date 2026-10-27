@@ -104,13 +104,14 @@ fun AppNavGraph(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    val bottomNavItems = listOf(
-        Screen.Home,
-        Screen.Transactions,
-        Screen.Analytics,
-        Screen.Qibla,
-        Screen.Settings
-    )
+    val bottomNavItems = buildList<Screen> {
+        add(Screen.Home)
+        add(Screen.Transactions)
+        add(Screen.Analytics)
+        if (cryptoEnabled) add(Screen.CryptoBalances)
+        add(Screen.Qibla)
+        add(Screen.Settings)
+    }
 
     val showBottomBar = currentDestination?.route in bottomNavItems.map { it.route }
 
@@ -238,7 +239,7 @@ fun AppNavGraph(
 
             composable(Screen.CryptoBalances.route) {
                 if (cryptoEnabled) {
-                    CryptoBalancesScreen(onBack = { navController.popBackStack() })
+                    CryptoBalancesScreen()
                 }
             }
 

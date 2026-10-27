@@ -116,10 +116,12 @@
     <!-- Crypto balances from direct exchange APIs -->
     <string name="crypto_balances">Crypto</string>
     <string name="crypto_home_wallet_heading">Crypto Wallet</string>
-    <string name="crypto_home_wallet_subtitle">Exchange balances stay separate from bank and mobile-wallet accounts.</string>
+    <string name="crypto_home_wallet_subtitle">Each exchange has its own card, separate from bank and mobile-wallet accounts.</string>
     <string name="crypto_home_activity_heading">Crypto Transactions</string>
     <string name="crypto_home_activity_subtitle">Exchange history is shown separately from bank transactions.</string>
     <string name="crypto_home_activity_empty">No crypto transactions synced yet. Open Crypto to connect Binance and sync activity.</string>
+    <string name="crypto_home_exchange_connect_hint">No saved balance for %1$s yet. Open Crypto to connect or refresh this exchange.</string>
+    <string name="crypto_home_exchange_assets_summary">%1$d assets</string>
     <string name="crypto_home_portfolio_label">Exchange portfolio</string>
     <string name="crypto_home_connect_hint">No crypto balances yet. Open Crypto to connect or refresh an exchange.</string>
     <string name="crypto_home_more_assets">+%1$d more assets</string>
@@ -207,6 +209,7 @@
     <string name="crypto_empty_body">Connect an exchange using a read-only API key, then refresh to fetch current balances. No Gmail connection is used.</string>
     <string name="crypto_last_updated_note">Saved amounts are snapshots, not a live ticker. Refresh connected exchanges for current balances and check the timestamp shown; zero-balance assets are hidden.</string>
     <string name="crypto_no_nonzero_balances">No non-zero asset balances were returned. Refresh later or verify the selected exchange account.</string>
+    <string name="crypto_exchange_not_connected">Not connected. Use Connect exchange above to add a read-only API key.</string>
     <string name="crypto_balance_as_of">As of %1$s</string>
     <string name="crypto_disconnect">Disconnect</string>
     <string name="crypto_disconnect_title">Disconnect %1$s?</string>
