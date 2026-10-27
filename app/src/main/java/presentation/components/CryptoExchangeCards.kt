@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -138,20 +140,10 @@ private fun CryptoExchangePortfolioCard(
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AccountBalanceWallet,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(25.dp)
-                    )
-                }
+                CryptoExchangeLogoBadge(
+                    exchange = exchange,
+                    modifier = Modifier.size(46.dp)
+                )
             }
 
             Spacer(Modifier.weight(1f))
@@ -225,6 +217,34 @@ private fun CryptoExchangePortfolioCard(
             }
         }
     }
+}
+
+@Composable
+fun CryptoExchangeLogoBadge(
+    exchange: CryptoExchange,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.Black.copy(alpha = 0.22f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = exchangeLogoRes(exchange)),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().padding(5.dp)
+        )
+    }
+}
+
+private fun exchangeLogoRes(exchange: CryptoExchange): Int = when (exchange) {
+    CryptoExchange.BINANCE -> R.drawable.ic_exchange_binance
+    CryptoExchange.COINBASE -> R.drawable.ic_exchange_coinbase
+    CryptoExchange.KRAKEN -> R.drawable.ic_exchange_kraken
+    CryptoExchange.BYBIT -> R.drawable.ic_exchange_bybit
+    CryptoExchange.OKX -> R.drawable.ic_exchange_okx
 }
 
 private fun exchangeGradient(exchange: CryptoExchange): Brush {

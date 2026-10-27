@@ -63,6 +63,7 @@ import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
+import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeLogoBadge
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.util.DateUtils
 
@@ -752,6 +753,11 @@ private fun ExchangeBalanceCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                CryptoExchangeLogoBadge(
+                    exchange = exchange,
+                    modifier = Modifier.size(40.dp)
+                )
+                Spacer(Modifier.width(10.dp))
                 Text(
                     exchange.displayName,
                     style = MaterialTheme.typography.titleMedium,
