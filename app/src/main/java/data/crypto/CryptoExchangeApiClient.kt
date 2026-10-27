@@ -3,14 +3,17 @@ package com.gebetabirr.ethiopia.data.crypto
 import android.util.Base64
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
+import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.math.BigDecimal
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.KeyFactory
 import java.security.MessageDigest
@@ -27,8 +30,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Reads spot/account wallet balances directly from an exchange. These endpoints are read-only;
- * this client has no order, transfer, or withdrawal operations.
+ * Reads account balances and, for Binance, read-only history endpoints directly from exchanges.
+ * This client does not create orders, initiate transfers, or submit withdrawals.
  */
 @Singleton
 class CryptoExchangeApiClient @Inject constructor() {
@@ -67,23 +70,412 @@ class CryptoExchangeApiClient @Inject constructor() {
         }
     }
 
+    /**
+     * Fetches Binance deposit, withdrawal, fiat, and Pay history with signed GET requests.
+     * Other exchanges do not have transaction-history adapters in this app yet.
+     */
+    suspend fun fetchTransactions(
+        exchange: CryptoExchange,
+        credentials: CryptoApiCredentials
+    ): CryptoActivityFetchResult = withContext(Dispatchers.IO) {
+        if (exchange != CryptoExchange.BINANCE) {
+            throw CryptoApiException("Transaction history is currently available for Binance only.")
+        }
+
+        val transactions = mutableListOf<CryptoTransaction>()
+        val failedSources = mutableListOf<String>()
+        val truncatedSources = mutableListOf<String>()
+        var successfulSources = 0
+
+        fun fetchSource(source: String, action: () -> SourceFetchResult) {
+            try {
+                val result = action()
+                transactions += result.transactions
+                truncatedSources += if (result.truncated) listOf(source) else emptyList()
+                successfulSources++
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failedSources += source
+            }
+        }
+
+        fetchSource("deposits") { fetchBinanceDeposits(credentials) }
+        fetchSource("withdrawals") { fetchBinanceWithdrawals(credentials) }
+        fetchSource("fiatDeposits") { fetchBinanceFiatOrders(credentials, transactionType = 0) }
+        fetchSource("fiatWithdrawals") { fetchBinanceFiatOrders(credentials, transactionType = 1) }
+        fetchSource("fiatBuys") { fetchBinanceFiatPayments(credentials, transactionType = 0) }
+        fetchSource("fiatSells") { fetchBinanceFiatPayments(credentials, transactionType = 1) }
+        fetchSource("pay") { fetchBinancePayHistory(credentials) }
+
+        CryptoActivityFetchResult(
+            transactions = transactions.distinctBy(CryptoTransaction::id),
+            failedSources = failedSources,
+            truncatedSources = truncatedSources,
+            successfulSources = successfulSources,
+            attemptedSources = BINANCE_HISTORY_SOURCE_COUNT
+        )
+    }
+
     private fun fetchBinance(credentials: CryptoApiCredentials): List<CryptoBalance> {
-        val query = "recvWindow=5000&timestamp=${System.currentTimeMillis()}"
-        val signature = hmacHex("HmacSHA256", credentials.apiSecret.toByteArray(UTF_8), query.toByteArray(UTF_8))
-        val response = requestJson(
-            url = "https://api.binance.com/api/v3/account?$query&signature=$signature",
-            headers = mapOf("X-MBX-APIKEY" to credentials.apiKey)
+        val response = binanceJsonObject(
+            "/api/v3/account",
+            linkedMapOf("recvWindow" to "5000"),
+            credentials
         )
         val timestamp = System.currentTimeMillis()
         val rows = mutableListOf<CryptoBalance>()
         val balances = response.optJSONArray("balances") ?: JSONArray()
         for (index in 0 until balances.length()) {
             val item = balances.optJSONObject(index) ?: continue
-            val free = item.optString("free").toBigDecimalOrNull() ?: BigDecimal.ZERO
-            val locked = item.optString("locked").toBigDecimalOrNull() ?: BigDecimal.ZERO
-            addBalance(CryptoExchange.BINANCE, item.optString("asset"), free + locked, timestamp, rows)
+            val free = item.text("free").toBigDecimalOrNull() ?: BigDecimal.ZERO
+            val locked = item.text("locked").toBigDecimalOrNull() ?: BigDecimal.ZERO
+            addBalance(CryptoExchange.BINANCE, item.text("asset"), free + locked, timestamp, rows)
         }
         return rows
+    }
+
+    private fun fetchBinanceDeposits(credentials: CryptoApiCredentials): SourceFetchResult {
+        val (startTime, endTime) = recentBinanceWalletWindow()
+        val rows = mutableListOf<CryptoTransaction>()
+        var offset = 0
+        var truncated = false
+        repeat(MAX_OFFSET_PAGES) { pageIndex ->
+            val response = binanceJsonArray(
+                "/sapi/v1/capital/deposit/hisrec",
+                linkedMapOf(
+                    "startTime" to startTime.toString(),
+                    "endTime" to endTime.toString(),
+                    "offset" to offset.toString(),
+                    "limit" to BINANCE_WALLET_PAGE_SIZE.toString()
+                ),
+                credentials
+            )
+            response.forEachObject { item ->
+                val amount = item.text("amount").toDecimalAmount() ?: return@forEachObject
+                val asset = item.text("coin").trim().uppercase()
+                val timestamp = item.epochMillis("insertTime", "completeTime")
+                if (asset.isBlank() || timestamp <= 0L) return@forEachObject
+                val providerId = item.text("id").ifBlank { item.text("txId") }
+                rows += CryptoTransaction(
+                    id = stableHistoryId("deposit", providerId, timestamp, asset, amount.first),
+                    exchangeCode = CryptoExchange.BINANCE.code,
+                    kind = "deposit",
+                    asset = asset,
+                    amount = amount.first,
+                    isIncoming = true,
+                    timestampEpochMs = timestamp,
+                    status = depositStatus(item.text("status")),
+                    details = item.text("network").takeIf(String::isNotBlank)
+                )
+            }
+            offset += response.length()
+            if (response.length() < BINANCE_WALLET_PAGE_SIZE) return SourceFetchResult(rows)
+            if (pageIndex == MAX_OFFSET_PAGES - 1) truncated = true
+        }
+        return SourceFetchResult(rows, truncated)
+    }
+
+    private fun fetchBinanceWithdrawals(credentials: CryptoApiCredentials): SourceFetchResult {
+        val (startTime, endTime) = recentBinanceWalletWindow()
+        val rows = mutableListOf<CryptoTransaction>()
+        var offset = 0
+        var truncated = false
+        repeat(MAX_OFFSET_PAGES) { pageIndex ->
+            val response = binanceJsonArray(
+                "/sapi/v1/capital/withdraw/history",
+                linkedMapOf(
+                    "startTime" to startTime.toString(),
+                    "endTime" to endTime.toString(),
+                    "offset" to offset.toString(),
+                    "limit" to BINANCE_WALLET_PAGE_SIZE.toString()
+                ),
+                credentials
+            )
+            response.forEachObject { item ->
+                val amount = item.text("amount").toDecimalAmount() ?: return@forEachObject
+                val asset = item.text("coin").trim().uppercase()
+                val timestamp = item.epochMillis("applyTime", "completeTime")
+                if (asset.isBlank() || timestamp <= 0L) return@forEachObject
+                val providerId = item.text("id").ifBlank { item.text("withdrawOrderId") }
+                val fee = item.text("transactionFee").toDecimalAmount()?.first
+                rows += CryptoTransaction(
+                    id = stableHistoryId("withdrawal", providerId, timestamp, asset, amount.first),
+                    exchangeCode = CryptoExchange.BINANCE.code,
+                    kind = "withdrawal",
+                    asset = asset,
+                    amount = amount.first,
+                    isIncoming = false,
+                    timestampEpochMs = timestamp,
+                    status = withdrawalStatus(item.text("status")),
+                    feeAmount = fee,
+                    feeAsset = asset.takeIf { fee != null },
+                    details = item.text("network").takeIf(String::isNotBlank)
+                )
+            }
+            offset += response.length()
+            if (response.length() < BINANCE_WALLET_PAGE_SIZE) return SourceFetchResult(rows)
+            if (pageIndex == MAX_OFFSET_PAGES - 1) truncated = true
+        }
+        return SourceFetchResult(rows, truncated)
+    }
+
+    private fun fetchBinanceFiatOrders(
+        credentials: CryptoApiCredentials,
+        transactionType: Int
+    ): SourceFetchResult {
+        val now = System.currentTimeMillis()
+        val response = binanceEnvelopeArray(
+            "/sapi/v1/fiat/orders",
+            linkedMapOf(
+                "transactionType" to transactionType.toString(),
+                "beginTime" to (now - BINANCE_FIAT_WINDOW_MS).toString(),
+                "endTime" to now.toString(),
+                "page" to "1",
+                "rows" to BINANCE_FIAT_PAGE_SIZE.toString()
+            ),
+            credentials
+        )
+        val kind = if (transactionType == 0) "fiat_deposit" else "fiat_withdrawal"
+        val rows = mutableListOf<CryptoTransaction>()
+        response.data.forEachObject { item ->
+            val amount = (item.text("amount").ifBlank { item.text("indicatedAmount") })
+                .toDecimalAmount() ?: return@forEachObject
+            val asset = item.text("fiatCurrency").trim().uppercase()
+            val timestamp = item.epochMillis("createTime", "updateTime")
+            if (asset.isBlank() || timestamp <= 0L) return@forEachObject
+            val providerId = item.text("orderNo")
+            val fee = item.text("totalFee").toDecimalAmount()?.first
+            rows += CryptoTransaction(
+                id = stableHistoryId(kind, providerId, timestamp, asset, amount.first),
+                exchangeCode = CryptoExchange.BINANCE.code,
+                kind = kind,
+                asset = asset,
+                amount = amount.first,
+                isIncoming = transactionType == 0,
+                timestampEpochMs = timestamp,
+                status = item.text("status").ifBlank { "Unknown" },
+                feeAmount = fee,
+                feeAsset = asset.takeIf { fee != null },
+                details = item.text("method").takeIf(String::isNotBlank)
+            )
+        }
+        return SourceFetchResult(
+            rows,
+            truncated = response.total > response.data.length() ||
+                (response.total == 0 && response.data.length() == BINANCE_FIAT_PAGE_SIZE)
+        )
+    }
+
+    private fun fetchBinanceFiatPayments(
+        credentials: CryptoApiCredentials,
+        transactionType: Int
+    ): SourceFetchResult {
+        val now = System.currentTimeMillis()
+        val rows = mutableListOf<CryptoTransaction>()
+        var truncated = false
+        var page = 1
+        repeat(MAX_FIAT_PAYMENT_PAGES) { pageIndex ->
+            val response = binanceEnvelopeArray(
+                "/sapi/v1/fiat/payments",
+                linkedMapOf(
+                    "transactionType" to transactionType.toString(),
+                    "beginTime" to (now - BINANCE_FIAT_WINDOW_MS).toString(),
+                    "endTime" to now.toString(),
+                    "page" to page.toString(),
+                    "rows" to BINANCE_FIAT_PAGE_SIZE.toString()
+                ),
+                credentials
+            )
+            val kind = if (transactionType == 0) "fiat_buy" else "fiat_sell"
+            response.data.forEachObject { item ->
+                val cryptoAmountText = if (transactionType == 0) {
+                    item.text("obtainAmount")
+                } else {
+                    item.text("sourceAmount")
+                }
+                val fiatAmountText = if (transactionType == 0) {
+                    item.text("sourceAmount")
+                } else {
+                    item.text("obtainAmount")
+                }
+                val amount = cryptoAmountText.toDecimalAmount() ?: return@forEachObject
+                val asset = item.text("cryptoCurrency").trim().uppercase()
+                val quoteAmount = fiatAmountText.toDecimalAmount()?.first
+                val quoteAsset = item.text("fiatCurrency").trim().uppercase()
+                val timestamp = item.epochMillis("createTime", "updateTime")
+                if (asset.isBlank() || timestamp <= 0L) return@forEachObject
+                val providerId = item.text("orderNo")
+                val fee = item.text("totalFee").toDecimalAmount()?.first
+                rows += CryptoTransaction(
+                    id = stableHistoryId(kind, providerId, timestamp, asset, amount.first),
+                    exchangeCode = CryptoExchange.BINANCE.code,
+                    kind = kind,
+                    asset = asset,
+                    amount = amount.first,
+                    isIncoming = transactionType == 0,
+                    timestampEpochMs = timestamp,
+                    status = item.text("status").ifBlank { "Unknown" },
+                    secondaryAmount = quoteAmount,
+                    secondaryAsset = quoteAsset.takeIf(String::isNotBlank),
+                    secondaryIsIncoming = transactionType == 1,
+                    feeAmount = fee,
+                    feeAsset = quoteAsset.takeIf { fee != null && it.isNotBlank() },
+                    details = item.text("paymentMethod").takeIf(String::isNotBlank)
+                )
+            }
+            if (response.data.length() < BINANCE_FIAT_PAGE_SIZE) {
+                return SourceFetchResult(rows, truncated = response.total > 0 && rows.size < response.total)
+            }
+            page++
+            if (pageIndex == MAX_FIAT_PAYMENT_PAGES - 1) {
+                truncated = if (response.total > 0) {
+                    rows.size < response.total
+                } else {
+                    response.data.length() == BINANCE_FIAT_PAGE_SIZE
+                }
+            } else if (response.total > 0 && rows.size >= response.total) {
+                return SourceFetchResult(rows)
+            }
+        }
+        return SourceFetchResult(rows, truncated)
+    }
+
+    private fun fetchBinancePayHistory(credentials: CryptoApiCredentials): SourceFetchResult {
+        val now = System.currentTimeMillis()
+        val rows = mutableListOf<CryptoTransaction>()
+        var truncated = false
+        for ((startTime, endTime) in binancePayHistoryWindows(now)) {
+            val response = binanceEnvelopeArray(
+                "/sapi/v1/pay/transactions",
+                linkedMapOf(
+                    "startTime" to startTime.toString(),
+                    "endTime" to endTime.toString(),
+                    "limit" to BINANCE_PAY_PAGE_SIZE.toString()
+                ),
+                credentials
+            )
+            response.data.forEachObject { item ->
+                val rawAmount = item.text("amount").toBigDecimalOrNull()
+                    ?: return@forEachObject
+                if (rawAmount.signum() == 0) return@forEachObject
+                val amount = rawAmount.abs().stripTrailingZeros().toPlainString()
+                val asset = item.text("currency").trim().uppercase()
+                val timestamp = item.epochMillis("transactionTime")
+                if (asset.isBlank() || timestamp <= 0L) return@forEachObject
+                val isIncoming = rawAmount.signum() > 0
+                val info = item.optJSONObject(if (isIncoming) "payerInfo" else "receiverInfo")
+                val counterparty = info?.text("name")
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() && it.lowercase(Locale.ROOT) != "null" }
+                val orderType = item.text("orderType").trim()
+                val providerId = item.text("transactionId")
+                rows += CryptoTransaction(
+                    id = stableHistoryId("pay", providerId, timestamp, asset, amount),
+                    exchangeCode = CryptoExchange.BINANCE.code,
+                    kind = "pay",
+                    asset = asset,
+                    amount = amount,
+                    isIncoming = isIncoming,
+                    timestampEpochMs = timestamp,
+                    status = item.text("status").ifBlank { "Completed" },
+                    details = orderType.takeIf(String::isNotBlank),
+                    counterparty = counterparty
+                )
+            }
+            if (response.data.length() >= BINANCE_PAY_PAGE_SIZE) truncated = true
+        }
+        return SourceFetchResult(rows, truncated)
+    }
+
+    private fun binancePayHistoryWindows(now: Long): List<Pair<Long, Long>> {
+        val oldestCalendar = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US)
+            .apply {
+                timeInMillis = now
+                add(java.util.Calendar.MONTH, -BINANCE_PAY_HISTORY_MONTHS)
+            }
+        val oldest = oldestCalendar.timeInMillis
+        val windows = mutableListOf<Pair<Long, Long>>()
+        var start = oldest
+        while (start < now) {
+            val end = minOf(start + BINANCE_MAX_TIME_WINDOW_MS, now)
+            windows += start to end
+            start = end + 1
+        }
+        return windows
+    }
+
+    private fun recentBinanceWalletWindow(): Pair<Long, Long> {
+        val end = System.currentTimeMillis()
+        return (end - BINANCE_MAX_TIME_WINDOW_MS) to end
+    }
+
+    private fun stableHistoryId(
+        kind: String,
+        providerId: String,
+        timestamp: Long,
+        asset: String,
+        amount: String
+    ): String {
+        val sourceId = providerId.trim().takeIf(String::isNotBlank)
+            ?: "$timestamp-$asset-$amount"
+        return "$kind:$sourceId"
+    }
+
+    private fun JSONObject.text(key: String): String {
+        val value = opt(key) ?: return ""
+        if (value == JSONObject.NULL) return ""
+        return value.toString().trim().takeUnless { it.equals("null", ignoreCase = true) }.orEmpty()
+    }
+
+    private fun JSONObject.epochMillis(vararg keys: String): Long {
+        for (key in keys) {
+            val value = opt(key) ?: continue
+            val timestamp = when (value) {
+                is Number -> value.toLong()
+                is String -> value.toLongOrNull() ?: parseBinanceUtcTime(value)
+                else -> 0L
+            }
+            if (timestamp > 0) return timestamp
+        }
+        return 0L
+    }
+
+    private fun parseBinanceUtcTime(value: String): Long = try {
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .parse(value)?.time ?: 0L
+    } catch (_: Exception) {
+        0L
+    }
+
+    private fun String.toDecimalAmount(): Pair<String, Boolean>? {
+        val value = toBigDecimalOrNull() ?: return null
+        if (value.signum() == 0) return null
+        return value.abs().stripTrailingZeros().toPlainString() to (value.signum() > 0)
+    }
+
+    private fun depositStatus(status: String): String = when (status.toIntOrNull()) {
+        0 -> "Pending"
+        1 -> "Completed"
+        2 -> "Rejected"
+        6 -> "Credited; locked"
+        7 -> "Invalid deposit"
+        8 -> "Awaiting confirmation"
+        else -> status.ifBlank { "Unknown" }
+    }
+
+    private fun withdrawalStatus(status: String): String = when (status.toIntOrNull()) {
+        0 -> "Email sent"
+        2 -> "Awaiting approval"
+        3 -> "Rejected"
+        4 -> "Processing"
+        6 -> "Completed"
+        else -> status.ifBlank { "Unknown" }
+    }
+
+    private fun JSONArray.forEachObject(block: (JSONObject) -> Unit) {
+        for (index in 0 until length()) optJSONObject(index)?.let(block)
     }
 
     private fun fetchKraken(credentials: CryptoApiCredentials): List<CryptoBalance> {
@@ -368,12 +760,74 @@ class CryptoExchangeApiClient @Inject constructor() {
         }
     }
 
+    private fun binanceJsonObject(
+        path: String,
+        query: Map<String, String>,
+        credentials: CryptoApiCredentials
+    ): JSONObject = binanceJsonValue(path, query, credentials) as? JSONObject
+        ?: throw CryptoApiException("Binance returned an unexpected account-data response.")
+
+    private fun binanceJsonArray(
+        path: String,
+        query: Map<String, String>,
+        credentials: CryptoApiCredentials
+    ): JSONArray = binanceJsonValue(path, query, credentials) as? JSONArray
+        ?: throw CryptoApiException("Binance returned an unexpected history response. Check the key's read permission.")
+
+    private fun binanceEnvelopeArray(
+        path: String,
+        query: Map<String, String>,
+        credentials: CryptoApiCredentials
+    ): BinanceEnvelopeArray {
+        val response = binanceJsonObject(path, query, credentials)
+        val code = response.optString("code")
+        if (code.isNotBlank() && code != "000000") {
+            throw CryptoApiException("Binance did not authorize this history request. Check the key's read permissions and Binance Pay/Fiat access.")
+        }
+        if (response.has("success") && !response.optBoolean("success")) {
+            throw CryptoApiException("Binance did not return this history. Check the key's read permissions and Fiat/Pay access.")
+        }
+        val data = response.optJSONArray("data")
+            ?: throw CryptoApiException("Binance returned an unexpected history response.")
+        return BinanceEnvelopeArray(data, response.optInt("total", data.length()))
+    }
+
+    private fun binanceJsonValue(
+        path: String,
+        query: Map<String, String>,
+        credentials: CryptoApiCredentials
+    ): Any {
+        val parameters = LinkedHashMap(query)
+        if ("recvWindow" !in parameters) parameters["recvWindow"] = "5000"
+        parameters["timestamp"] = System.currentTimeMillis().toString()
+        val encodedQuery = parameters.entries.joinToString("&") { (key, value) ->
+            "${URLEncoder.encode(key, UTF_8.name())}=${URLEncoder.encode(value, UTF_8.name())}"
+        }
+        val signature = hmacHex(
+            "HmacSHA256",
+            credentials.apiSecret.toByteArray(UTF_8),
+            encodedQuery.toByteArray(UTF_8)
+        )
+        return requestJsonValue(
+            url = "https://api.binance.com$path?$encodedQuery&signature=$signature",
+            headers = mapOf("X-MBX-APIKEY" to credentials.apiKey)
+        )
+    }
+
     private fun requestJson(
         url: String,
         method: String = "GET",
         headers: Map<String, String> = emptyMap(),
         body: String? = null
-    ): JSONObject {
+    ): JSONObject = requestJsonValue(url, method, headers, body) as? JSONObject
+        ?: throw CryptoApiException("Exchange returned an unexpected account-data response.")
+
+    private fun requestJsonValue(
+        url: String,
+        method: String = "GET",
+        headers: Map<String, String> = emptyMap(),
+        body: String? = null
+    ): Any {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = CONNECT_TIMEOUT_MS
@@ -393,11 +847,15 @@ class CryptoExchangeApiClient @Inject constructor() {
                 val message = when (status) {
                     401, 403 -> "Exchange rejected the API key. Check that it is valid, read-only, and allowed from this network."
                     429 -> "The exchange is rate-limiting requests. Wait a little and retry."
-                    else -> "The exchange could not return balances (HTTP $status). Verify the API key settings and try again."
+                    else -> "The exchange could not return account data (HTTP $status). Verify the API key settings and try again."
                 }
                 throw CryptoApiException(message)
             }
-            return JSONObject(responseText)
+            val value = JSONTokener(responseText).nextValue()
+            if (value !is JSONObject && value !is JSONArray) {
+                throw CryptoApiException("Exchange returned an unexpected response format.")
+            }
+            return value
         } finally {
             connection.disconnect()
         }
@@ -415,12 +873,39 @@ class CryptoExchangeApiClient @Inject constructor() {
     private fun base64Url(value: ByteArray): String =
         Base64.encodeToString(value, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
 
+    private data class SourceFetchResult(
+        val transactions: List<CryptoTransaction>,
+        val truncated: Boolean = false
+    )
+
+    private data class BinanceEnvelopeArray(
+        val data: JSONArray,
+        val total: Int
+    )
+
     private companion object {
         val UTF_8 = StandardCharsets.UTF_8
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 25_000
         const val P256_COORDINATE_BYTES = 32
+        const val BINANCE_HISTORY_SOURCE_COUNT = 7
+        const val BINANCE_WALLET_PAGE_SIZE = 1_000
+        const val MAX_OFFSET_PAGES = 10
+        const val BINANCE_FIAT_PAGE_SIZE = 500
+        const val MAX_FIAT_PAYMENT_PAGES = 20
+        const val BINANCE_PAY_PAGE_SIZE = 100
+        const val BINANCE_PAY_HISTORY_MONTHS = 18
+        const val BINANCE_MAX_TIME_WINDOW_MS = 90L * 24 * 60 * 60 * 1_000 - 1
+        const val BINANCE_FIAT_WINDOW_MS = BINANCE_MAX_TIME_WINDOW_MS
     }
 }
+
+data class CryptoActivityFetchResult(
+    val transactions: List<CryptoTransaction>,
+    val failedSources: List<String>,
+    val truncatedSources: List<String>,
+    val successfulSources: Int,
+    val attemptedSources: Int
+)
 
 class CryptoApiException(val userMessage: String) : Exception(userMessage)

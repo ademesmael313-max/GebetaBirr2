@@ -123,7 +123,7 @@ class SettingsViewModel @Inject constructor(
     fun clearAllData() {
         viewModelScope.launch {
             repository.deleteAllData()
-            cryptoBalanceRepository.clearLocalBalances()
+            cryptoBalanceRepository.clearLocalCryptoData()
             propFirmRepository.clearLocalMetrics()
         }
     }
