@@ -210,6 +210,8 @@
     <string name="crypto_last_updated_note">Saved amounts are snapshots, not a live ticker. Refresh connected exchanges for current balances and check the timestamp shown; zero-balance assets are hidden.</string>
     <string name="crypto_no_nonzero_balances">No non-zero asset balances were returned. Refresh later or verify the selected exchange account.</string>
     <string name="crypto_exchange_not_connected">Not connected. Use Connect exchange above to add a read-only API key.</string>
+    <string name="crypto_exchange_transactions_heading">%1$s transactions</string>
+    <string name="crypto_exchange_activity_unavailable">History for %1$s is not available yet. Binance is the only exchange with transaction history currently.</string>
     <string name="crypto_balance_as_of">As of %1$s</string>
     <string name="crypto_disconnect">Disconnect</string>
     <string name="crypto_disconnect_title">Disconnect %1$s?</string>

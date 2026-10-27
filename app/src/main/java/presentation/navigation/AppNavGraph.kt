@@ -48,11 +48,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsScreen
 import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailViewModel
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoBalancesScreen
+import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoExchangeDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmTrackingScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeLaunchMotion
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeScreen
@@ -75,6 +77,12 @@ sealed class Screen(
     data object Transactions : Screen("transactions", R.string.transactions, Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong)
     data object CryptoBalances : Screen(
         "crypto_balances",
+        R.string.crypto_balances,
+        Icons.Filled.AccountBalanceWallet,
+        Icons.Outlined.AccountBalanceWallet
+    )
+    data object CryptoExchangeDetail : Screen(
+        "crypto_exchange/{exchangeCode}",
         R.string.crypto_balances,
         Icons.Filled.AccountBalanceWallet,
         Icons.Outlined.AccountBalanceWallet
@@ -118,6 +126,7 @@ fun AppNavGraph(
     LaunchedEffect(cryptoEnabled, propFirmTrackingEnabled, currentDestination?.route) {
         val disabledFeatureRoute =
             (!cryptoEnabled && currentDestination?.route == Screen.CryptoBalances.route) ||
+                (!cryptoEnabled && currentDestination?.route == Screen.CryptoExchangeDetail.route) ||
                 (!propFirmTrackingEnabled && currentDestination?.route == Screen.PropFirmTracking.route)
         if (disabledFeatureRoute && !navController.popBackStack()) {
             navController.navigate(Screen.Home.route) {
@@ -202,6 +211,9 @@ fun AppNavGraph(
                     onCryptoClick = {
                         if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
                     },
+                    onCryptoExchangeClick = { exchange ->
+                        if (cryptoEnabled) navController.navigate("crypto_exchange/${exchange.code}")
+                    },
                     launchMotion = launchMotion,
                     playLaunchMotion = playLaunchMotion,
                     animateTotalOnLaunch = animateTotalOnLaunch,
@@ -239,7 +251,30 @@ fun AppNavGraph(
 
             composable(Screen.CryptoBalances.route) {
                 if (cryptoEnabled) {
-                    CryptoBalancesScreen()
+                    CryptoBalancesScreen(
+                        onExchangeClick = { exchange ->
+                            navController.navigate("crypto_exchange/${exchange.code}")
+                        }
+                    )
+                }
+            }
+
+            composable(
+                route = Screen.CryptoExchangeDetail.route,
+                arguments = listOf(navArgument("exchangeCode") { type = NavType.StringType })
+            ) { entry ->
+                val exchangeCode = entry.arguments?.getString("exchangeCode")
+                val exchange = CryptoExchange.entries.firstOrNull { it.code == exchangeCode }
+                if (cryptoEnabled && exchange != null) {
+                    CryptoExchangeDetailScreen(
+                        exchange = exchange,
+                        onBack = { navController.popBackStack() },
+                        onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) }
+                    )
+                } else {
+                    LaunchedEffect(exchangeCode, cryptoEnabled) {
+                        navController.popBackStack()
+                    }
                 }
             }
 

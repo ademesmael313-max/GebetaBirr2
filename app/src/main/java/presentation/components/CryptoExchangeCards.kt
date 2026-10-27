@@ -44,7 +44,7 @@ import java.math.BigDecimal
 fun CryptoExchangeCards(
     balances: List<CryptoBalance>,
     hidden: Boolean,
-    onClick: () -> Unit,
+    onExchangeClick: (CryptoExchange) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val exchanges = remember { CryptoExchange.entries.sortedBy { it.displayName } }
@@ -65,7 +65,7 @@ fun CryptoExchangeCards(
                     exchange = exchange,
                     balances = balances,
                     hidden = hidden,
-                    onClick = onClick
+                    onClick = { onExchangeClick(exchange) }
                 )
             }
         }

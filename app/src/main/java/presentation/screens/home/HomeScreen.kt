@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
+import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -86,7 +87,8 @@ fun HomeScreen(
     animateTotalOnLaunch: Boolean = false,
     onReviewSms: () -> Unit = {},
     cryptoEnabled: Boolean = true,
-    onCryptoClick: () -> Unit = {}
+    onCryptoClick: () -> Unit = {},
+    onCryptoExchangeClick: (CryptoExchange) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val accountCardCount = state.accounts.size
@@ -197,7 +199,8 @@ fun HomeScreen(
                 cryptoBalances = state.cryptoBalances,
                 cryptoTransactions = state.cryptoTransactions,
                 cryptoHidden = state.hidden,
-                onOpenCrypto = onCryptoClick
+                onOpenCrypto = onCryptoClick,
+                onCryptoExchangeClick = onCryptoExchangeClick
             )
         } else {
             LazyColumn(
@@ -346,7 +349,7 @@ fun HomeScreen(
                         CryptoExchangeCards(
                             balances = state.cryptoBalances,
                             hidden = state.hidden,
-                            onClick = onCryptoClick,
+                            onExchangeClick = onCryptoExchangeClick,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
@@ -646,7 +649,8 @@ private fun EmptyDashboard(
     cryptoBalances: List<CryptoBalance>,
     cryptoTransactions: List<CryptoTransaction>,
     cryptoHidden: Boolean,
-    onOpenCrypto: () -> Unit
+    onOpenCrypto: () -> Unit,
+    onCryptoExchangeClick: (CryptoExchange) -> Unit
 ) {
     Column(
         modifier = modifier
@@ -710,7 +714,7 @@ private fun EmptyDashboard(
             CryptoExchangeCards(
                 balances = cryptoBalances,
                 hidden = cryptoHidden,
-                onClick = onOpenCrypto
+                onExchangeClick = onCryptoExchangeClick
             )
             Spacer(modifier = Modifier.height(16.dp))
             CryptoActivityPreview(
