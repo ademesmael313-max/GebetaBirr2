@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
@@ -48,11 +50,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
 import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
+import com.gebetabirr.ethiopia.presentation.components.CryptoPortfolioCard
 import com.gebetabirr.ethiopia.presentation.components.LiquidGoalCard
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
 import com.gebetabirr.ethiopia.presentation.components.PendingSmsBanner
@@ -78,11 +82,14 @@ fun HomeScreen(
     launchMotion: HomeLaunchMotion = HomeLaunchMotion.MORPHING_FILTER_DOCK,
     playLaunchMotion: Boolean = false,
     animateTotalOnLaunch: Boolean = false,
-    onReviewSms: () -> Unit = {}
+    onReviewSms: () -> Unit = {},
+    cryptoEnabled: Boolean = true,
+    onCryptoClick: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+    val walletCardCount = state.accounts.size + (if (cryptoEnabled) 1 else 0)
 
-    val pagerState = rememberPagerState(pageCount = { state.accounts.size })
+    val pagerState = rememberPagerState(pageCount = { walletCardCount })
     var showAllAccounts by rememberSaveable { mutableStateOf(false) }
     var selectedRecentFilter by rememberSaveable { mutableStateOf(0) }
     val recentFilterLabels = listOf(
@@ -130,10 +137,10 @@ fun HomeScreen(
         0f
     }
 
-    // Keep the carousel on a valid page when accounts disappear (e.g. after a rescan).
-    LaunchedEffect(state.accounts.size) {
-        if (state.accounts.isNotEmpty() && pagerState.currentPage > state.accounts.lastIndex) {
-            pagerState.scrollToPage(state.accounts.lastIndex)
+    // Keep the carousel on a valid page if a bank account or the Crypto option is removed.
+    LaunchedEffect(walletCardCount) {
+        if (walletCardCount > 0 && pagerState.currentPage >= walletCardCount) {
+            pagerState.scrollToPage(walletCardCount - 1)
         }
     }
 
@@ -183,7 +190,11 @@ fun HomeScreen(
                     if (!viewModel.approveSuggestedSms(review)) onReviewSms()
                 },
                 onDismissReview = { review -> viewModel.dismissSmsReview(review.id) },
-                onReviewSms = onReviewSms
+                onReviewSms = onReviewSms,
+                cryptoEnabled = cryptoEnabled,
+                cryptoBalances = state.cryptoBalances,
+                cryptoHidden = state.hidden,
+                onOpenCrypto = onCryptoClick
             )
         } else {
             LazyColumn(
@@ -252,7 +263,7 @@ fun HomeScreen(
                 item {
                     SectionHeader(
                         title = stringResource(R.string.accounts_and_wallets),
-                        countLabel = "${pagerState.currentPage + 1}/${state.accounts.size}",
+                        countLabel = "${pagerState.currentPage + 1}/$walletCardCount",
                         actionLabel = stringResource(
                             if (showAllAccounts) R.string.show_less else R.string.view_all
                         ),
@@ -271,8 +282,8 @@ fun HomeScreen(
                         val logoSwipeOffset = (
                             pagerState.currentPage - page + pagerState.currentPageOffsetFraction
                         ).coerceIn(-1f, 1f)
-                        if (account != null) {
-                            AccountWalletCard(
+                        when {
+                            account != null -> AccountWalletCard(
                                 account = account,
                                 hidden = state.hidden,
                                 onClick = { onAccountClick(account.id, account.bankCode) },
@@ -280,13 +291,18 @@ fun HomeScreen(
                                 playBalanceReveal = playLaunchMotion &&
                                     page == pagerState.currentPage
                             )
+                            cryptoEnabled && page == state.accounts.size -> CryptoPortfolioCard(
+                                balances = state.cryptoBalances,
+                                hidden = state.hidden,
+                                onClick = onCryptoClick
+                            )
                         }
                     }
                 }
 
                 item {
                     PageIndicator(
-                        pageCount = state.accounts.size,
+                        pageCount = walletCardCount,
                         currentPage = pagerState.currentPage,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -316,6 +332,16 @@ fun HomeScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                    if (cryptoEnabled) {
+                        item {
+                            CryptoPortfolioCard(
+                                balances = state.cryptoBalances,
+                                hidden = state.hidden,
+                                onClick = onCryptoClick,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
                         }
                     }
                 }
@@ -555,10 +581,15 @@ private fun EmptyDashboard(
     pendingReview: SmsReviewItem?,
     onApproveReview: (SmsReviewItem) -> Unit,
     onDismissReview: (SmsReviewItem) -> Unit,
-    onReviewSms: () -> Unit
+    onReviewSms: () -> Unit,
+    cryptoEnabled: Boolean,
+    cryptoBalances: List<CryptoBalance>,
+    cryptoHidden: Boolean,
+    onOpenCrypto: () -> Unit
 ) {
     Column(
         modifier = modifier
+            .verticalScroll(rememberScrollState())
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -606,6 +637,14 @@ private fun EmptyDashboard(
                 .height(52.dp)
         ) {
             Text(stringResource(R.string.try_demo_data), fontWeight = FontWeight.SemiBold)
+        }
+        if (cryptoEnabled) {
+            Spacer(modifier = Modifier.height(20.dp))
+            CryptoPortfolioCard(
+                balances = cryptoBalances,
+                hidden = cryptoHidden,
+                onClick = onOpenCrypto
+            )
         }
     }
 }

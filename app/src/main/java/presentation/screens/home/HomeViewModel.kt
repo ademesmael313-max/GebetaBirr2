@@ -2,12 +2,14 @@ package com.gebetabirr.ethiopia.presentation.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.SavingsGoal
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -24,6 +26,7 @@ import javax.inject.Inject
 
 data class HomeUiState(
     val accounts: List<BankAccount> = emptyList(),
+    val cryptoBalances: List<CryptoBalance> = emptyList(),
     val recentTransactions: List<BankTransaction> = emptyList(),
     val internalTransferIds: Set<Long> = emptySet(),
     val totalBalance: Double = 0.0,
@@ -43,6 +46,7 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: FinanceRepository,
+    private val cryptoBalanceRepository: CryptoBalanceRepository,
     private val scanner: SmsInboxScanner,
     private val seeder: DemoSmsSeeder,
     private val prefs: UserPreferences
@@ -69,8 +73,9 @@ class HomeViewModel @Inject constructor(
                 repository.getAllAccounts(),
                 repository.getAllTransactions(),
                 prefs.areBalancesHidden,
-                prefs.demoDataLoaded
-            ) { accounts, transactions, hidden, demoLoaded ->
+                prefs.demoDataLoaded,
+                cryptoBalanceRepository.balances
+            ) { accounts, transactions, hidden, demoLoaded, cryptoBalances ->
                 val walletCodes = BankRegistry.walletCodes
                 val startOfToday = startOfToday()
                 val internalTransferIds = FinancialInsights.internalTransferIds(transactions)
@@ -90,6 +95,7 @@ class HomeViewModel @Inject constructor(
 
                 HomeUiState(
                     accounts = accountsByBalance,
+                    cryptoBalances = cryptoBalances,
                     // Keep a wider recent pool so the Home filter can find the latest
                     // incoming or outgoing rows without rendering every transaction.
                     recentTransactions = transactions.take(30),

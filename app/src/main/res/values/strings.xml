@@ -113,8 +113,12 @@
     <string name="statement_page_number">Page %1$d</string>
     <string name="statement_continued">Transaction history — continued</string>
 
-    <!-- Crypto balances from exchange emails -->
+    <!-- Crypto balances from direct exchange APIs -->
     <string name="crypto_balances">Crypto</string>
+    <string name="crypto_home_portfolio_label">Exchange portfolio</string>
+    <string name="crypto_home_connect_hint">No crypto balances yet. Open Crypto to connect or refresh an exchange.</string>
+    <string name="crypto_home_more_assets">+%1$d more assets</string>
+    <string name="crypto_home_assets_summary">%1$d assets across %2$d exchanges</string>
     <string name="prop_firm_tracking">Prop Firm Accounts</string>
     <string name="prop_firm_feature_title">Prop firm account tracking</string>
     <string name="prop_firm_feature_enabled_desc">Enabled; open the tracker below. Gmail scans only run when you tap Scan.</string>

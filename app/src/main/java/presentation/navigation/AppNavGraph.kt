@@ -197,6 +197,10 @@ fun AppNavGraph(
                 val viewModel: HomeViewModel = hiltViewModel()
                 HomeScreen(
                     viewModel = viewModel,
+                    cryptoEnabled = cryptoEnabled,
+                    onCryptoClick = {
+                        if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
+                    },
                     launchMotion = launchMotion,
                     playLaunchMotion = playLaunchMotion,
                     animateTotalOnLaunch = animateTotalOnLaunch,

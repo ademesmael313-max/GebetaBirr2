@@ -110,6 +110,10 @@
     <string name="statement_continued">የግብይት ታሪክ — ቀጣይ</string>
 
     <string name="crypto_balances">ክሪፕቶ</string>
+    <string name="crypto_home_portfolio_label">የልውውጥ ፖርትፎሊዮ</string>
+    <string name="crypto_home_connect_hint">ገና የክሪፕቶ ቀሪ ሂሳብ የለም። ልውውጥ ለማገናኘት ወይም ለማደስ Cryptoን ይክፈቱ።</string>
+    <string name="crypto_home_more_assets">+%1$d ተጨማሪ ንብረቶች</string>
+    <string name="crypto_home_assets_summary">%1$d ንብረቶች በ%2$d ልውውጦች ውስጥ</string>
     <string name="prop_firm_tracking">የፕሮፕ ፈርም ሂሳቦች</string>
     <string name="prop_firm_feature_title">የፕሮፕ ፈርም ሂሳብ ክትትል</string>
     <string name="prop_firm_feature_enabled_desc">ተከፍቷል፤ ከታች ይክፈቱት። ጂሜይል የሚቃኘው እርስዎ ቃኝ ሲጫኑ ብቻ ነው።</string>
