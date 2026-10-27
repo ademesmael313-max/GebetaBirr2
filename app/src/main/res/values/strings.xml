@@ -36,7 +36,7 @@
     <string name="today_out">Today Out</string>
     <string name="net_flow">Net Flow</string>
     <string name="currency_etb_code">ETB</string>
-    <string name="accounts_and_wallets">Accounts &amp; Wallets</string>
+    <string name="accounts_and_wallets">Bank &amp; Mobile Wallets</string>
     <string name="verified_account">Verified Account</string>
     <string name="verified_account_for_bank">%1$s • Verified Account</string>
     <string name="available_balance">AVAILABLE BALANCE</string>
@@ -115,6 +115,11 @@
 
     <!-- Crypto balances from direct exchange APIs -->
     <string name="crypto_balances">Crypto</string>
+    <string name="crypto_home_wallet_heading">Crypto Wallet</string>
+    <string name="crypto_home_wallet_subtitle">Exchange balances stay separate from bank and mobile-wallet accounts.</string>
+    <string name="crypto_home_activity_heading">Crypto Transactions</string>
+    <string name="crypto_home_activity_subtitle">Exchange history is shown separately from bank transactions.</string>
+    <string name="crypto_home_activity_empty">No crypto transactions synced yet. Open Crypto to connect Binance and sync activity.</string>
     <string name="crypto_home_portfolio_label">Exchange portfolio</string>
     <string name="crypto_home_connect_hint">No crypto balances yet. Open Crypto to connect or refresh an exchange.</string>
     <string name="crypto_home_more_assets">+%1$d more assets</string>

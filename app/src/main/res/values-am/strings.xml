@@ -34,7 +34,7 @@
     <string name="today_out">ዛሬ ወጪ</string>
     <string name="net_flow">የተጣራ ፍሰት</string>
     <string name="currency_etb_code">ብር</string>
-    <string name="accounts_and_wallets">ሂሳቦች እና ቦርሳዎች</string>
+    <string name="accounts_and_wallets">ባንክ እና የሞባይል ቦርሳዎች</string>
     <string name="verified_account">የተረጋገጠ ሂሳብ</string>
     <string name="verified_account_for_bank">%1$s • የተረጋገጠ ሂሳብ</string>
     <string name="available_balance">ያለው ቀሪ ሂሳብ</string>
@@ -110,6 +110,11 @@
     <string name="statement_continued">የግብይት ታሪክ — ቀጣይ</string>
 
     <string name="crypto_balances">ክሪፕቶ</string>
+    <string name="crypto_home_wallet_heading">የክሪፕቶ ቦርሳ</string>
+    <string name="crypto_home_wallet_subtitle">የልውውጥ ቀሪ ሂሳቦች ከባንክና ከሞባይል ቦርሳ ሂሳቦች ተለይተው ይታያሉ።</string>
+    <string name="crypto_home_activity_heading">የክሪፕቶ ግብይቶች</string>
+    <string name="crypto_home_activity_subtitle">የልውውጥ ታሪክ ከባንክ ግብይቶች ተለይቶ ይታያል።</string>
+    <string name="crypto_home_activity_empty">ገና የክሪፕቶ ግብይት አልተመሳሰለም። Binanceን በCrypto ገጽ ያገናኙ እና ታሪክን ያመሳስሉ።</string>
     <string name="crypto_home_portfolio_label">የልውውጥ ፖርትፎሊዮ</string>
     <string name="crypto_home_connect_hint">ገና የክሪፕቶ ቀሪ ሂሳብ የለም። ልውውጥ ለማገናኘት ወይም ለማደስ Cryptoን ይክፈቱ።</string>
     <string name="crypto_home_more_assets">+%1$d ተጨማሪ ንብረቶች</string>

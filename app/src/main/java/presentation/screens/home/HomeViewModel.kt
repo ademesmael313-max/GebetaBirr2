@@ -10,6 +10,7 @@ import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
+import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
 import com.gebetabirr.ethiopia.domain.model.SavingsGoal
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import javax.inject.Inject
@@ -27,6 +29,7 @@ import javax.inject.Inject
 data class HomeUiState(
     val accounts: List<BankAccount> = emptyList(),
     val cryptoBalances: List<CryptoBalance> = emptyList(),
+    val cryptoTransactions: List<CryptoTransaction> = emptyList(),
     val recentTransactions: List<BankTransaction> = emptyList(),
     val internalTransferIds: Set<Long> = emptySet(),
     val totalBalance: Double = 0.0,
@@ -115,8 +118,14 @@ class HomeViewModel @Inject constructor(
                 _uiState.value = state.copy(
                     isScanning = current.isScanning,
                     pendingSmsReviews = current.pendingSmsReviews,
-                    savingsGoal = current.savingsGoal
+                    savingsGoal = current.savingsGoal,
+                    cryptoTransactions = current.cryptoTransactions
                 )
+            }
+        }
+        viewModelScope.launch {
+            cryptoBalanceRepository.transactions.collect { transactions ->
+                _uiState.update { it.copy(cryptoTransactions = transactions) }
             }
         }
         viewModelScope.launch {
