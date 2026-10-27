@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -33,18 +36,58 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
+import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import java.math.BigDecimal
 
-/** A Home carousel card that opens the direct exchange balance manager. */
+/** A swipeable Home carousel with a distinct card for every supported exchange. */
 @Composable
-fun CryptoPortfolioCard(
+fun CryptoExchangeCards(
     balances: List<CryptoBalance>,
     hidden: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val assetBalances = remember(balances) {
+    val exchanges = remember { CryptoExchange.entries.sortedBy { it.displayName } }
+    val pagerState = rememberPagerState(pageCount = { exchanges.size })
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            pageSpacing = 10.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) { page ->
+            exchanges.getOrNull(page)?.let { exchange ->
+                CryptoExchangePortfolioCard(
+                    exchange = exchange,
+                    balances = balances,
+                    hidden = hidden,
+                    onClick = onClick
+                )
+            }
+        }
+        PageIndicator(
+            pageCount = exchanges.size,
+            currentPage = pagerState.currentPage,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun CryptoExchangePortfolioCard(
+    exchange: CryptoExchange,
+    balances: List<CryptoBalance>,
+    hidden: Boolean,
+    onClick: () -> Unit
+) {
+    val assetBalances = remember(balances, exchange) {
         balances
+            .asSequence()
+            .filter { it.exchangeCode.equals(exchange.code, ignoreCase = true) }
             .groupBy { it.asset }
             .mapNotNull { (asset, snapshots) ->
                 val total = snapshots
@@ -55,29 +98,20 @@ fun CryptoPortfolioCard(
             }
             .sortedBy { it.first }
     }
-    val exchangeCount = balances
-        .filter { it.amount.toBigDecimalOrNull()?.signum()?.let { sign -> sign > 0 } == true }
-        .map { it.exchangeCode }
-        .distinct()
-        .size
 
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .height(202.dp)
             .clip(RoundedCornerShape(26.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF183A54), Color(0xFF0F766E), Color(0xFF123B4A))
-                )
-            )
+            .background(exchangeGradient(exchange))
             .clickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.crypto_balances),
+                        text = exchange.displayName,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -121,7 +155,10 @@ fun CryptoPortfolioCard(
 
             if (assetBalances.isEmpty()) {
                 Text(
-                    text = stringResource(R.string.crypto_home_connect_hint),
+                    text = stringResource(
+                        R.string.crypto_home_exchange_connect_hint,
+                        exchange.displayName
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.86f),
                     maxLines = 2,
@@ -158,7 +195,7 @@ fun CryptoPortfolioCard(
                     )
                 }
                 Text(
-                    stringResource(R.string.crypto_home_assets_summary, assetBalances.size, exchangeCount),
+                    stringResource(R.string.crypto_home_exchange_assets_summary, assetBalances.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.76f),
                     maxLines = 1,
@@ -181,4 +218,15 @@ fun CryptoPortfolioCard(
             }
         }
     }
+}
+
+private fun exchangeGradient(exchange: CryptoExchange): Brush {
+    val colors = when (exchange) {
+        CryptoExchange.BINANCE -> listOf(Color(0xFF665000), Color(0xFF382D12), Color(0xFF171E2C))
+        CryptoExchange.COINBASE -> listOf(Color(0xFF185ADB), Color(0xFF123A81), Color(0xFF10253F))
+        CryptoExchange.KRAKEN -> listOf(Color(0xFF593CA6), Color(0xFF34275F), Color(0xFF191D39))
+        CryptoExchange.BYBIT -> listOf(Color(0xFF604500), Color(0xFF342A16), Color(0xFF1A202B))
+        CryptoExchange.OKX -> listOf(Color(0xFF44505E), Color(0xFF2B3038), Color(0xFF171B21))
+    }
+    return Brush.linearGradient(colors)
 }

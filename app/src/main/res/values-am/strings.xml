@@ -111,10 +111,12 @@
 
     <string name="crypto_balances">ክሪፕቶ</string>
     <string name="crypto_home_wallet_heading">የክሪፕቶ ቦርሳ</string>
-    <string name="crypto_home_wallet_subtitle">የልውውጥ ቀሪ ሂሳቦች ከባንክና ከሞባይል ቦርሳ ሂሳቦች ተለይተው ይታያሉ።</string>
+    <string name="crypto_home_wallet_subtitle">እያንዳንዱ ልውውጥ የራሱ ካርድ አለው፤ ከባንክና ከሞባይል ቦርሳ ሂሳቦች ተለይቷል።</string>
     <string name="crypto_home_activity_heading">የክሪፕቶ ግብይቶች</string>
     <string name="crypto_home_activity_subtitle">የልውውጥ ታሪክ ከባንክ ግብይቶች ተለይቶ ይታያል።</string>
     <string name="crypto_home_activity_empty">ገና የክሪፕቶ ግብይት አልተመሳሰለም። Binanceን በCrypto ገጽ ያገናኙ እና ታሪክን ያመሳስሉ።</string>
+    <string name="crypto_home_exchange_connect_hint">ለ%1$s የተቀመጠ ቀሪ ሂሳብ ገና የለም። ይህን ልውውጥ ለማገናኘት ወይም ለማደስ Cryptoን ይክፈቱ።</string>
+    <string name="crypto_home_exchange_assets_summary">%1$d ንብረቶች</string>
     <string name="crypto_home_portfolio_label">የልውውጥ ፖርትፎሊዮ</string>
     <string name="crypto_home_connect_hint">ገና የክሪፕቶ ቀሪ ሂሳብ የለም። ልውውጥ ለማገናኘት ወይም ለማደስ Cryptoን ይክፈቱ።</string>
     <string name="crypto_home_more_assets">+%1$d ተጨማሪ ንብረቶች</string>
@@ -202,6 +204,7 @@
     <string name="crypto_empty_body">ንባብ ብቻ የሚፈቅድ API ቁልፍ በመጠቀም ልውውጥ ያገናኙ፣ ከዚያ የአሁኑን ቀሪ ሂሳብ ለማምጣት ያድሱ። Gmail ግንኙነት አይጠቀምም።</string>
     <string name="crypto_last_updated_note">የተቀመጡ መጠኖች ቅጽበታዊ መዝገቦች ናቸው እንጂ ቀጣይ የቀጥታ ዋጋ አይደሉም። የተገናኙ ልውውጦችን ለማደስ ቀሪ ሂሳቦችን ያድሱ እና የሚታየውን ጊዜ ያረጋግጡ፤ ዜሮ ቀሪ ሂሳብ ያላቸው ንብረቶች አይታዩም።</string>
     <string name="crypto_no_nonzero_balances">ዜሮ ያልሆነ የንብረት ቀሪ ሂሳብ አልተመለሰም። በኋላ ያድሱ ወይም ትክክለኛው የልውውጥ መለያ መሆኑን ያረጋግጡ።</string>
+    <string name="crypto_exchange_not_connected">አልተገናኘም። ንባብ ብቻ የሚፈቅድ API ቁልፍ ለማስገባት ከላይ ያለውን ልውውጥ አገናኝ ይጠቀሙ።</string>
     <string name="crypto_balance_as_of">ከዚህ ጊዜ ጀምሮ፦ %1$s</string>
     <string name="crypto_disconnect">ግንኙነት አቋርጥ</string>
     <string name="crypto_disconnect_title">ከ%1$s ጋር ያለውን ግንኙነት ያቋርጡ?</string>

@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -68,8 +67,7 @@ import com.gebetabirr.ethiopia.util.DateUtils
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CryptoBalancesScreen(
-    viewModel: CryptoBalancesViewModel = hiltViewModel(),
-    onBack: () -> Unit = {}
+    viewModel: CryptoBalancesViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
     var showCredentialDialog by rememberSaveable { mutableStateOf(false) }
@@ -80,14 +78,6 @@ fun CryptoBalancesScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.crypto_home_wallet_heading), fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
-                        )
-                    }
-                },
                 actions = {
                     if (state.connectedExchanges.isNotEmpty()) {
                         IconButton(
@@ -225,58 +215,23 @@ fun CryptoBalancesScreen(
             }
 
             val groupedBalances = state.balances.groupBy { it.exchangeCode }
-            val displayExchanges = (state.connectedExchanges + groupedBalances.keys.mapNotNull { code ->
-                CryptoExchange.entries.firstOrNull { it.code == code }
-            }).sortedBy { it.displayName }
+            val displayExchanges = CryptoExchange.entries.sortedBy { it.displayName }
 
-            if (displayExchanges.isEmpty()) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                Icons.Default.AccountBalanceWallet,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(34.dp)
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                stringResource(R.string.crypto_empty_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                stringResource(R.string.crypto_empty_body),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            } else {
-                items(displayExchanges, key = CryptoExchange::code) { exchange ->
-                    ExchangeBalanceCard(
-                        exchange = exchange,
-                        balances = groupedBalances[exchange.code].orEmpty(),
-                        isConnected = exchange in state.connectedExchanges,
-                        onDisconnect = { exchangeToDisconnect = exchange }
-                    )
-                }
-                item {
-                    Text(
-                        text = stringResource(R.string.crypto_last_updated_note),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                }
+            items(displayExchanges, key = CryptoExchange::code) { exchange ->
+                ExchangeBalanceCard(
+                    exchange = exchange,
+                    balances = groupedBalances[exchange.code].orEmpty(),
+                    isConnected = exchange in state.connectedExchanges,
+                    onDisconnect = { exchangeToDisconnect = exchange }
+                )
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.crypto_last_updated_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
             }
 
             item {
@@ -639,7 +594,10 @@ private fun ExchangeBalanceCard(
             }
             if (balances.isEmpty()) {
                 Text(
-                    stringResource(R.string.crypto_no_nonzero_balances),
+                    stringResource(
+                        if (isConnected) R.string.crypto_no_nonzero_balances
+                        else R.string.crypto_exchange_not_connected
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
