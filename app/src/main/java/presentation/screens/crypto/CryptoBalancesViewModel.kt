@@ -2,12 +2,14 @@ package com.gebetabirr.ethiopia.presentation.screens.crypto
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gebetabirr.ethiopia.data.crypto.CryptoActivityFetchResult
 import com.gebetabirr.ethiopia.data.crypto.CryptoApiCredentials
 import com.gebetabirr.ethiopia.data.crypto.CryptoApiException
 import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.crypto.RefreshSummary
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
+import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,11 +22,14 @@ import javax.inject.Inject
 
 data class CryptoBalancesUiState(
     val balances: List<CryptoBalance> = emptyList(),
+    val transactions: List<CryptoTransaction> = emptyList(),
     val connectedExchanges: Set<CryptoExchange> = emptySet(),
     val isSyncing: Boolean = false,
+    val isRefreshingActivity: Boolean = false,
     val connectedExchange: CryptoExchange? = null,
     val connectedBalanceCount: Int? = null,
     val refreshSummary: RefreshSummary? = null,
+    val activityRefreshResult: CryptoActivityFetchResult? = null,
     val errorMessage: String? = null
 )
 
@@ -41,6 +46,11 @@ class CryptoBalancesViewModel @Inject constructor(
         viewModelScope.launch {
             repository.balances.collect { balances ->
                 _uiState.update { it.copy(balances = balances) }
+            }
+        }
+        viewModelScope.launch {
+            repository.transactions.collect { transactions ->
+                _uiState.update { it.copy(transactions = transactions) }
             }
         }
     }
@@ -117,6 +127,44 @@ class CryptoBalancesViewModel @Inject constructor(
         }
     }
 
+    fun refreshBinanceActivity() {
+        if (_uiState.value.isSyncing) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isSyncing = true,
+                    isRefreshingActivity = true,
+                    activityRefreshResult = null,
+                    errorMessage = null
+                )
+            }
+            try {
+                val result = repository.refreshBinanceTransactions()
+                _uiState.update {
+                    it.copy(isSyncing = false, isRefreshingActivity = false, activityRefreshResult = result)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: CryptoApiException) {
+                _uiState.update {
+                    it.copy(
+                        isSyncing = false,
+                        isRefreshingActivity = false,
+                        errorMessage = error.userMessage
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSyncing = false,
+                        isRefreshingActivity = false,
+                        errorMessage = "Could not fetch Binance history. Check the read-only key permissions and connection."
+                    )
+                }
+            }
+        }
+    }
+
     fun disconnect(exchange: CryptoExchange) {
         viewModelScope.launch {
             repository.disconnect(exchange)
@@ -130,14 +178,16 @@ class CryptoBalancesViewModel @Inject constructor(
         }
     }
 
-    fun clearLocalBalances() {
+    fun clearLocalCryptoData() {
         viewModelScope.launch {
-            repository.clearLocalBalances()
+            repository.clearLocalCryptoData()
             _uiState.update {
                 it.copy(
                     connectedExchange = null,
                     connectedBalanceCount = null,
                     refreshSummary = null,
+                    isRefreshingActivity = false,
+                    activityRefreshResult = null,
                     errorMessage = null
                 )
             }

@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gebetabirr.ethiopia.data.local.AppDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoBalanceDao
+import com.gebetabirr.ethiopia.data.local.dao.CryptoTransactionDao
 import com.gebetabirr.ethiopia.data.local.dao.PropFirmMetricDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
@@ -120,6 +121,34 @@ object DatabaseModule {
         }
     }
 
+    /** v6 → v7: store normalized, read-only exchange activity locally without raw API payloads. */
+    private val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS crypto_transactions (
+                    exchangeCode TEXT NOT NULL,
+                    transactionId TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    asset TEXT NOT NULL,
+                    amount TEXT NOT NULL,
+                    isIncoming INTEGER NOT NULL,
+                    timestampEpochMs INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    secondaryAmount TEXT,
+                    secondaryAsset TEXT,
+                    secondaryIsIncoming INTEGER,
+                    feeAmount TEXT,
+                    feeAsset TEXT,
+                    details TEXT,
+                    counterparty TEXT,
+                    PRIMARY KEY(exchangeCode, transactionId)
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -127,7 +156,14 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "gebeta_birr.db"
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
+        ).addMigrations(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7
+        ).build()
     }
 
     @Provides
@@ -141,6 +177,9 @@ object DatabaseModule {
 
     @Provides
     fun provideCryptoBalanceDao(db: AppDatabase): CryptoBalanceDao = db.cryptoBalanceDao()
+
+    @Provides
+    fun provideCryptoTransactionDao(db: AppDatabase): CryptoTransactionDao = db.cryptoTransactionDao()
 
     @Provides
     fun providePropFirmMetricDao(db: AppDatabase): PropFirmMetricDao = db.propFirmMetricDao()

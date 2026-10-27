@@ -1,8 +1,11 @@
 package com.gebetabirr.ethiopia.data.crypto
 
 import com.gebetabirr.ethiopia.data.local.dao.CryptoBalanceDao
+import com.gebetabirr.ethiopia.data.local.dao.CryptoTransactionDao
 import com.gebetabirr.ethiopia.data.local.entity.CryptoBalanceEntity
+import com.gebetabirr.ethiopia.data.local.entity.CryptoTransactionEntity
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
+import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -16,10 +19,15 @@ import javax.inject.Singleton
 class CryptoBalanceRepository @Inject constructor(
     private val exchangeApiClient: CryptoExchangeApiClient,
     private val credentialStore: CryptoApiCredentialStore,
-    private val balanceDao: CryptoBalanceDao
+    private val balanceDao: CryptoBalanceDao,
+    private val transactionDao: CryptoTransactionDao
 ) {
     val balances: Flow<List<CryptoBalance>> = balanceDao.observeAll().map { rows ->
         rows.map(CryptoBalanceEntity::toDomain)
+    }
+
+    val transactions: Flow<List<CryptoTransaction>> = transactionDao.observeAll().map { rows ->
+        rows.map(CryptoTransactionEntity::toDomain)
     }
 
     fun connectedExchanges(): Set<CryptoExchange> = credentialStore.connectedExchanges()
@@ -64,11 +72,26 @@ class CryptoBalanceRepository @Inject constructor(
         return RefreshSummary(exchangesUpdated, balancesFound, failures)
     }
 
+    /** This explicit action is separate from balance refresh because Binance history has API weight limits. */
+    suspend fun refreshBinanceTransactions(): CryptoActivityFetchResult {
+        val credentials = withContext(Dispatchers.IO) {
+            credentialStore.get(CryptoExchange.BINANCE)
+        } ?: throw CryptoApiException("Connect Binance first to fetch transaction history.")
+        val result = exchangeApiClient.fetchTransactions(CryptoExchange.BINANCE, credentials)
+        if (result.successfulSources > 0 && result.transactions.isNotEmpty()) {
+            transactionDao.upsertAll(result.transactions.map(CryptoTransactionEntity::fromDomain))
+        }
+        return result
+    }
+
     suspend fun disconnect(exchange: CryptoExchange) = withContext(Dispatchers.IO) {
         credentialStore.remove(exchange)
     }
 
-    suspend fun clearLocalBalances() = balanceDao.clearAll()
+    suspend fun clearLocalCryptoData() {
+        balanceDao.clearAll()
+        transactionDao.clearAll()
+    }
 
     private suspend fun replaceExchangeBalances(exchange: CryptoExchange, balances: List<CryptoBalance>) {
         balanceDao.replaceForExchange(exchange.code, balances.map(CryptoBalanceEntity::fromDomain))
