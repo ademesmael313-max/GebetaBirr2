@@ -1,5 +1,10 @@
 package com.gebetabirr.ethiopia.presentation.screens.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -308,8 +313,18 @@ fun HomeScreen(
                     )
                 }
 
-                if (showAllAccounts) {
-                    item {
+                item(key = "home-expanded-accounts") {
+                    AnimatedVisibility(
+                        visible = showAllAccounts,
+                        enter = expandVertically(
+                            expandFrom = Alignment.Top,
+                            animationSpec = tween(260)
+                        ) + fadeIn(animationSpec = tween(180)),
+                        exit = shrinkVertically(
+                            shrinkTowards = Alignment.Top,
+                            animationSpec = tween(220)
+                        ) + fadeOut(animationSpec = tween(140))
+                    ) {
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
