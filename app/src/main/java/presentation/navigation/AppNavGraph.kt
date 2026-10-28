@@ -1,5 +1,9 @@
 package com.gebetabirr.ethiopia.presentation.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -216,7 +220,35 @@ fun AppNavGraph(
         NavHost(
             navController = navController,
             startDestination = Screen.Home.route,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(innerPadding),
+            enterTransition = {
+                fadeIn(animationSpec = tween(220)) + slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(260),
+                    initialOffset = { fullSlide -> fullSlide / 7 }
+                )
+            },
+            exitTransition = {
+                fadeOut(animationSpec = tween(160)) + slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(220),
+                    targetOffset = { fullSlide -> fullSlide / 9 }
+                )
+            },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(220)) + slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(260),
+                    initialOffset = { fullSlide -> fullSlide / 7 }
+                )
+            },
+            popExitTransition = {
+                fadeOut(animationSpec = tween(160)) + slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(220),
+                    targetOffset = { fullSlide -> fullSlide / 9 }
+                )
+            }
         ) {
             composable(Screen.Home.route) {
                 val viewModel: HomeViewModel = hiltViewModel()

@@ -104,7 +104,7 @@ fun AccountWalletCard(
             .height(202.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(gradient)
-            .clickable(onClick = onClick)
+            .pressScaleClickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

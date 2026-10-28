@@ -3,7 +3,6 @@ package com.gebetabirr.ethiopia.presentation.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,7 +109,7 @@ private fun CryptoExchangePortfolioCard(
             .height(202.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(exchangeGradient(exchange))
-            .clickable(onClick = onClick)
+            .pressScaleClickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
