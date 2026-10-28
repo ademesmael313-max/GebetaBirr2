@@ -241,6 +241,7 @@
     <string name="settings">ቅንብሮች</string>
     <string name="appearance">መልክ</string>
     <string name="features">ባህሪያት</string>
+    <string name="connections">ግንኙነቶች</string>
     <string name="crypto_feature_title">የክሪፕቶ ባህሪ</string>
     <string name="crypto_feature_enabled_desc">የክሪፕቶ ትርና የኪስ ቦርሳ ካርዶች ይታያሉ። የልውውጥ API ቁልፎች በተለየ በቅንብሮች ይተዳደራሉ።</string>
     <string name="crypto_feature_disabled_desc">የክሪፕቶ ትርና ካርዶች ተደብቀዋል። የተቀመጡ ቀሪ ሂሳቦችና የልውውጥ API ግንኙነቶች አይቀየሩም።</string>

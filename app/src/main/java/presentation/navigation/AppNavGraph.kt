@@ -54,7 +54,7 @@ import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailViewModel
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoBalancesScreen
-import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoExchangeConnectionsScreen
+import com.gebetabirr.ethiopia.presentation.screens.settings.CryptoExchangeConnectionsScreen
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoExchangeDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmTrackingScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeLaunchMotion
@@ -261,9 +261,6 @@ fun AppNavGraph(
                     CryptoBalancesScreen(
                         onExchangeClick = { exchange ->
                             navController.navigate("crypto_exchange/${exchange.code}")
-                        },
-                        onManageConnections = {
-                            navController.navigate(Screen.CryptoApiConnections.route)
                         }
                     )
                 }
@@ -279,10 +276,7 @@ fun AppNavGraph(
                     CryptoExchangeDetailScreen(
                         exchange = exchange,
                         onBack = { navController.popBackStack() },
-                        onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) },
-                        onManageConnections = {
-                            navController.navigate(Screen.CryptoApiConnections.route)
-                        }
+                        onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) }
                     )
                 } else {
                     LaunchedEffect(exchangeCode, cryptoEnabled) {

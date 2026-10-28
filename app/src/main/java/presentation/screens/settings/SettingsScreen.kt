@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -275,13 +276,6 @@ fun SettingsScreen(
                         )
                     }
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    SettingsRow(
-                        icon = Icons.Default.AccountBalanceWallet,
-                        title = stringResource(R.string.crypto_api_connections),
-                        subtitle = stringResource(R.string.crypto_api_connections_desc),
-                        onClick = onManageCryptoConnections
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -326,6 +320,17 @@ fun SettingsScreen(
                             onClick = onOpenPropFirmTracker
                         )
                     }
+                }
+            }
+
+            item {
+                SettingsSection(title = stringResource(R.string.connections)) {
+                    SettingsRow(
+                        icon = Icons.Default.VpnKey,
+                        title = stringResource(R.string.crypto_api_connections),
+                        subtitle = stringResource(R.string.crypto_api_connections_desc),
+                        onClick = onManageCryptoConnections
+                    )
                 }
             }
 
