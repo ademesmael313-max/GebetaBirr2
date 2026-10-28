@@ -22,9 +22,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,11 +72,15 @@ import com.gebetabirr.ethiopia.util.DateUtils
 @Composable
 fun CryptoBalancesScreen(
     viewModel: CryptoBalancesViewModel = hiltViewModel(),
-    onExchangeClick: (CryptoExchange) -> Unit = {}
+    onExchangeClick: (CryptoExchange) -> Unit = {},
+    onManageConnections: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
-    var showCredentialDialog by rememberSaveable { mutableStateOf(false) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshConnectionState()
+    }
 
     Scaffold(
         topBar = {
@@ -94,12 +99,12 @@ fun CryptoBalancesScreen(
                         }
                     }
                     IconButton(
-                        onClick = { showCredentialDialog = true },
+                        onClick = onManageConnections,
                         enabled = !state.isSyncing
                     ) {
                         Icon(
-                            Icons.Default.Add,
-                            contentDescription = stringResource(R.string.crypto_connect_exchange)
+                            Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.crypto_api_connections)
                         )
                     }
                     if (state.balances.isNotEmpty() || state.transactions.isNotEmpty()) {
@@ -119,63 +124,6 @@ fun CryptoBalancesScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Default.AccountBalanceWallet,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = stringResource(R.string.crypto_direct_heading),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.crypto_direct_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.crypto_direct_security),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-
-            item {
-                Button(
-                    onClick = { showCredentialDialog = true },
-                    enabled = !state.isSyncing,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    if (state.isSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Spacer(Modifier.width(10.dp))
-                    } else {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(stringResource(R.string.crypto_connect_exchange))
-                }
-            }
-
             if (state.connectedExchange != null && state.connectedBalanceCount != null) {
                 item {
                     Text(
@@ -239,7 +187,7 @@ fun CryptoBalancesScreen(
                     isBinanceConnected = CryptoExchange.BINANCE in state.connectedExchanges,
                     isSyncing = state.isRefreshingActivity,
                     isBusy = state.isSyncing,
-                    onConnect = { showCredentialDialog = true },
+                    onManageConnections = onManageConnections,
                     onRefresh = viewModel::refreshBinanceActivity
                 )
             }
@@ -307,17 +255,6 @@ fun CryptoBalancesScreen(
         }
     }
 
-    if (showCredentialDialog) {
-        ExchangeConnectionDialog(
-            isConnecting = state.isSyncing,
-            onDismiss = { showCredentialDialog = false },
-            onConnect = { exchange, credentials ->
-                showCredentialDialog = false
-                viewModel.connectAndSync(exchange, credentials)
-            }
-        )
-    }
-
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
@@ -341,13 +278,223 @@ fun CryptoBalancesScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun CryptoExchangeConnectionsScreen(
+    viewModel: CryptoBalancesViewModel = hiltViewModel(),
+    onBack: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsState()
+    val exchanges = remember { CryptoExchange.entries.sortedBy { it.displayName } }
+    var exchangeToConnect by rememberSaveable { mutableStateOf<CryptoExchange?>(null) }
+    var exchangeToDisconnect by rememberSaveable { mutableStateOf<CryptoExchange?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshConnectionState()
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.crypto_api_connections), fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.AccountBalanceWallet,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                stringResource(R.string.crypto_direct_heading),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.crypto_direct_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.crypto_direct_security),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+
+            if (state.isSyncing) {
+                item(key = "crypto-api-connecting") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.crypto_connecting), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
+            state.connectedExchange?.let { exchange ->
+                item(key = "crypto-api-connection-result") {
+                    Text(
+                        stringResource(
+                            R.string.crypto_exchange_connected,
+                            exchange.displayName,
+                            state.connectedBalanceCount ?: 0
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+            }
+
+            state.errorMessage?.takeIf(String::isNotBlank)?.let { error ->
+                item(key = "crypto-api-connection-error") {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+            }
+
+            items(exchanges, key = CryptoExchange::code) { exchange ->
+                CryptoApiConnectionCard(
+                    exchange = exchange,
+                    isConnected = exchange in state.connectedExchanges,
+                    isBusy = state.isSyncing,
+                    onConnect = { exchangeToConnect = exchange },
+                    onDisconnect = { exchangeToDisconnect = exchange }
+                )
+            }
+        }
+    }
+
+    exchangeToConnect?.let { initialExchange ->
+        ExchangeConnectionDialog(
+            initialExchange = initialExchange,
+            isConnecting = state.isSyncing,
+            onDismiss = { exchangeToConnect = null },
+            onConnect = { exchange, credentials ->
+                exchangeToConnect = null
+                viewModel.connectAndSync(exchange, credentials)
+            }
+        )
+    }
+
+    exchangeToDisconnect?.let { exchange ->
+        AlertDialog(
+            onDismissRequest = { exchangeToDisconnect = null },
+            title = { Text(stringResource(R.string.crypto_disconnect_title, exchange.displayName)) },
+            text = { Text(stringResource(R.string.crypto_disconnect_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.disconnect(exchange)
+                    exchangeToDisconnect = null
+                }) { Text(stringResource(R.string.crypto_disconnect)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { exchangeToDisconnect = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun CryptoApiConnectionCard(
+    exchange: CryptoExchange,
+    isConnected: Boolean,
+    isBusy: Boolean,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CryptoExchangeLogoBadge(exchange = exchange, modifier = Modifier.size(44.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(exchange.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(
+                            if (isConnected) R.string.crypto_connection_connected
+                            else R.string.crypto_connection_not_connected
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isConnected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isConnected) {
+                    TextButton(onClick = onDisconnect, enabled = !isBusy) {
+                        Text(stringResource(R.string.crypto_disconnect))
+                    }
+                }
+                Button(onClick = onConnect, enabled = !isBusy) {
+                    Text(
+                        stringResource(
+                            if (isConnected) R.string.crypto_replace_api_key
+                            else R.string.crypto_connect_exchange
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun CryptoExchangeDetailScreen(
     exchange: CryptoExchange,
     viewModel: CryptoBalancesViewModel = hiltViewModel(),
     onBack: () -> Unit,
-    onManageCrypto: () -> Unit
+    onManageCrypto: () -> Unit,
+    onManageConnections: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshConnectionState()
+    }
     val exchangeBalances = remember(state.balances, exchange) {
         state.balances.filter { it.exchangeCode.equals(exchange.code, ignoreCase = true) }
     }
@@ -356,8 +503,6 @@ fun CryptoExchangeDetailScreen(
     }
     val isBinance = exchange == CryptoExchange.BINANCE
     val isConnected = exchange in state.connectedExchanges
-    var showCredentialDialog by rememberSaveable { mutableStateOf(false) }
-    var exchangeToDisconnect by remember { mutableStateOf<CryptoExchange?>(null) }
 
     Scaffold(
         topBar = {
@@ -389,8 +534,7 @@ fun CryptoExchangeDetailScreen(
                     exchange = exchange,
                     balances = exchangeBalances,
                     isConnected = isConnected,
-                    hidden = state.balancesHidden,
-                    onDisconnect = { exchangeToDisconnect = exchange }
+                    hidden = state.balancesHidden
                 )
             }
 
@@ -400,7 +544,7 @@ fun CryptoExchangeDetailScreen(
                         isBinanceConnected = isConnected,
                         isSyncing = state.isRefreshingActivity,
                         isBusy = state.isSyncing,
-                        onConnect = { showCredentialDialog = true },
+                        onManageConnections = onManageConnections,
                         onRefresh = viewModel::refreshBinanceActivity
                     )
                 }
@@ -498,35 +642,6 @@ fun CryptoExchangeDetailScreen(
         }
     }
 
-    if (showCredentialDialog) {
-        ExchangeConnectionDialog(
-            isConnecting = state.isSyncing,
-            onDismiss = { showCredentialDialog = false },
-            onConnect = { connectedExchange, credentials ->
-                showCredentialDialog = false
-                viewModel.connectAndSync(connectedExchange, credentials)
-            }
-        )
-    }
-
-    exchangeToDisconnect?.let { disconnectExchange ->
-        AlertDialog(
-            onDismissRequest = { exchangeToDisconnect = null },
-            title = { Text(stringResource(R.string.crypto_disconnect_title, disconnectExchange.displayName)) },
-            text = { Text(stringResource(R.string.crypto_disconnect_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.disconnect(disconnectExchange)
-                    exchangeToDisconnect = null
-                }) { Text(stringResource(R.string.crypto_disconnect)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { exchangeToDisconnect = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
-    }
 }
 
 @Composable
@@ -534,7 +649,7 @@ private fun CryptoActivityHeader(
     isBinanceConnected: Boolean,
     isSyncing: Boolean,
     isBusy: Boolean,
-    onConnect: () -> Unit,
+    onManageConnections: () -> Unit,
     onRefresh: () -> Unit
 ) {
     Card(
@@ -561,11 +676,11 @@ private fun CryptoActivityHeader(
                 color = MaterialTheme.colorScheme.error
             )
             Button(
-                onClick = if (isBinanceConnected) onRefresh else onConnect,
+                onClick = if (isBinanceConnected) onRefresh else onManageConnections,
                 enabled = !isBusy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (isSyncing) {
+                if (isSyncing && isBinanceConnected) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
@@ -574,7 +689,10 @@ private fun CryptoActivityHeader(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.crypto_activity_syncing))
                 } else {
-                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Icon(
+                        if (isBinanceConnected) Icons.Default.Refresh else Icons.Default.Settings,
+                        contentDescription = null
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         stringResource(
@@ -603,11 +721,12 @@ private fun localizedActivitySourceNames(sources: List<String>): String {
 
 @Composable
 private fun ExchangeConnectionDialog(
+    initialExchange: CryptoExchange = CryptoExchange.BINANCE,
     isConnecting: Boolean,
     onDismiss: () -> Unit,
     onConnect: (CryptoExchange, CryptoApiCredentials) -> Unit
 ) {
-    var selectedExchange by remember { mutableStateOf(CryptoExchange.BINANCE) }
+    var selectedExchange by remember(initialExchange) { mutableStateOf(initialExchange) }
     var isExchangeMenuExpanded by remember { mutableStateOf(false) }
     var apiKey by remember { mutableStateOf("") }
     var apiSecret by remember { mutableStateOf("") }
@@ -744,8 +863,7 @@ private fun ExchangeBalanceCard(
     exchange: CryptoExchange,
     balances: List<CryptoBalance>,
     isConnected: Boolean,
-    hidden: Boolean,
-    onDisconnect: () -> Unit
+    hidden: Boolean
 ) {
     Card(
         shape = RoundedCornerShape(18.dp),
@@ -763,12 +881,6 @@ private fun ExchangeBalanceCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.weight(1f))
-                if (isConnected) {
-                    TextButton(onClick = onDisconnect) {
-                        Text(stringResource(R.string.crypto_disconnect))
-                    }
-                }
             }
             if (balances.isEmpty()) {
                 Text(
