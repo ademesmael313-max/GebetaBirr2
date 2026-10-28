@@ -1,5 +1,9 @@
 package com.gebetabirr.ethiopia.presentation.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -13,8 +17,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @Composable
 fun PendingSmsBanner(
@@ -33,27 +45,60 @@ fun PendingSmsBanner(
     modifier: Modifier = Modifier
 ) {
     val swipeThreshold = with(LocalDensity.current) { 56.dp.toPx() }
+    val cardWidthPx = remember(item.id) { mutableFloatStateOf(1f) }
+    val swipeOffset = remember(item.id) { Animatable(0f) }
+    val coroutineScope = rememberCoroutineScope()
     val bankName = item.suggestedBankCode?.let { BankRegistry.findByCode(it)?.name } ?: item.sender
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .pointerInput(item.id, swipeThreshold) {
+            .onSizeChanged { cardWidthPx.floatValue = it.width.coerceAtLeast(1).toFloat() }
+            .graphicsLayer {
+                val progress = (swipeOffset.value / swipeThreshold).coerceIn(-1f, 1f)
+                translationX = swipeOffset.value
+                rotationZ = progress * 2.4f
+                alpha = (1f - abs(swipeOffset.value) / (cardWidthPx.floatValue * 1.25f))
+                    .coerceIn(0.2f, 1f)
+            }
+            .pointerInput(item.id, swipeThreshold, cardWidthPx.floatValue) {
                 var drag = 0f
-                var handled = false
                 detectHorizontalDragGestures(
-                    onDragStart = { drag = 0f; handled = false },
+                    onDragStart = { drag = swipeOffset.value },
                     onHorizontalDrag = { change, amount ->
-                        drag += amount
                         change.consume()
-                        if (!handled && drag >= swipeThreshold) {
-                            handled = true
-                        } else if (!handled && drag <= -swipeThreshold) {
-                            handled = true
-                        }
+                        val targetOffset =
+                            (drag + amount).coerceIn(-cardWidthPx.floatValue, cardWidthPx.floatValue)
+                        drag = targetOffset
+                        coroutineScope.launch { swipeOffset.snapTo(targetOffset) }
                     },
                     onDragEnd = {
-                        if (drag >= swipeThreshold) onApprove()
-                        else if (drag <= -swipeThreshold) onDismiss()
+                        if (abs(drag) >= swipeThreshold) {
+                            val approve = drag > 0f
+                            coroutineScope.launch {
+                                swipeOffset.animateTo(
+                                    targetValue = if (approve) cardWidthPx.floatValue else -cardWidthPx.floatValue,
+                                    animationSpec = tween(210, easing = FastOutSlowInEasing)
+                                )
+                                if (approve) onApprove() else onDismiss()
+                                delay(120L)
+                                swipeOffset.snapTo(0f)
+                            }
+                        } else {
+                            coroutineScope.launch {
+                                swipeOffset.animateTo(
+                                    0f,
+                                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f)
+                                )
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        coroutineScope.launch {
+                            swipeOffset.animateTo(
+                                0f,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f)
+                            )
+                        }
                     }
                 )
             },
