@@ -1,10 +1,14 @@
 package com.gebetabirr.ethiopia.presentation.screens.home
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -106,11 +110,6 @@ fun HomeScreen(
         stringResource(R.string.income),
         stringResource(R.string.expense)
     )
-    val filteredRecentTransactions = when (selectedRecentFilter) {
-        1 -> state.recentTransactions.filter { it.type == TransactionType.CREDIT }
-        2 -> state.recentTransactions.filter { it.type == TransactionType.DEBIT }
-        else -> state.recentTransactions
-    }.take(5)
     val effectiveLaunchMotion = if (
         state.accounts.isNotEmpty() && state.recentTransactions.isEmpty() &&
         launchMotion != HomeLaunchMotion.FLUID_BALANCE
@@ -414,35 +413,63 @@ fun HomeScreen(
                         ),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
-                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            if (filteredRecentTransactions.isEmpty()) {
-                                Text(
-                                    text = stringResource(
-                                        if (state.recentTransactions.isEmpty()) {
-                                            R.string.no_transactions_yet
-                                        } else {
-                                            R.string.no_transactions_for_filter
-                                        }
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp)
-                                )
-                            } else {
-                                filteredRecentTransactions.forEachIndexed { index, transaction ->
-                                    TransactionItem(
-                                        transaction = transaction,
-                                        isInternalTransfer = transaction.id in state.internalTransferIds,
-                                        onEdit = { viewModel.updateTransaction(it) },
-                                        spotlightOnLaunch = playLaunchMotion &&
-                                            effectiveLaunchMotion == HomeLaunchMotion.TRANSACTION_SPOTLIGHT &&
-                                            index == 0
+                        AnimatedContent(
+                            targetState = selectedRecentFilter,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.TopStart,
+                            transitionSpec = {
+                                val direction = if (targetState >= initialState) 1 else -1
+                                (fadeIn(animationSpec = tween(180)) + slideInVertically(
+                                    animationSpec = tween(220),
+                                    initialOffsetY = { height -> direction * height / 12 }
+                                )) togetherWith (fadeOut(animationSpec = tween(120)) + slideOutVertically(
+                                    animationSpec = tween(180),
+                                    targetOffsetY = { height -> -direction * height / 12 }
+                                ))
+                            },
+                            label = "recent-filter-results"
+                        ) { targetFilter ->
+                            val filteredTransactions = when (targetFilter) {
+                                1 -> state.recentTransactions.filter {
+                                    it.type == TransactionType.CREDIT
+                                }
+                                2 -> state.recentTransactions.filter {
+                                    it.type == TransactionType.DEBIT
+                                }
+                                else -> state.recentTransactions
+                            }.take(5)
+
+                            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                if (filteredTransactions.isEmpty()) {
+                                    Text(
+                                        text = stringResource(
+                                            if (state.recentTransactions.isEmpty()) {
+                                                R.string.no_transactions_yet
+                                            } else {
+                                                R.string.no_transactions_for_filter
+                                            }
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp)
                                     )
-                                    if (index < filteredRecentTransactions.lastIndex) {
-                                        SoftDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                } else {
+                                    filteredTransactions.forEachIndexed { index, transaction ->
+                                        TransactionItem(
+                                            transaction = transaction,
+                                            isInternalTransfer = transaction.id in state.internalTransferIds,
+                                            onEdit = { viewModel.updateTransaction(it) },
+                                            spotlightOnLaunch = playLaunchMotion &&
+                                                effectiveLaunchMotion == HomeLaunchMotion.TRANSACTION_SPOTLIGHT &&
+                                                targetFilter == selectedRecentFilter &&
+                                                index == 0
+                                        )
+                                        if (index < filteredTransactions.lastIndex) {
+                                            SoftDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                        }
                                     }
                                 }
                             }
