@@ -63,6 +63,10 @@ class CryptoBalancesViewModel @Inject constructor(
         }
     }
 
+    fun refreshConnectionState() {
+        _uiState.update { it.copy(connectedExchanges = repository.connectedExchanges()) }
+    }
+
     fun connectAndSync(exchange: CryptoExchange, credentials: CryptoApiCredentials) {
         if (_uiState.value.isSyncing) return
         viewModelScope.launch {

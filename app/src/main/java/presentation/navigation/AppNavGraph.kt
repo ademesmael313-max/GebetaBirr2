@@ -54,6 +54,7 @@ import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailViewModel
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoBalancesScreen
+import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoExchangeConnectionsScreen
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoExchangeDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmTrackingScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeLaunchMotion
@@ -84,6 +85,12 @@ sealed class Screen(
     data object CryptoExchangeDetail : Screen(
         "crypto_exchange/{exchangeCode}",
         R.string.crypto_balances,
+        Icons.Filled.AccountBalanceWallet,
+        Icons.Outlined.AccountBalanceWallet
+    )
+    data object CryptoApiConnections : Screen(
+        "crypto_api_connections",
+        R.string.crypto_api_connections,
         Icons.Filled.AccountBalanceWallet,
         Icons.Outlined.AccountBalanceWallet
     )
@@ -254,6 +261,9 @@ fun AppNavGraph(
                     CryptoBalancesScreen(
                         onExchangeClick = { exchange ->
                             navController.navigate("crypto_exchange/${exchange.code}")
+                        },
+                        onManageConnections = {
+                            navController.navigate(Screen.CryptoApiConnections.route)
                         }
                     )
                 }
@@ -269,13 +279,20 @@ fun AppNavGraph(
                     CryptoExchangeDetailScreen(
                         exchange = exchange,
                         onBack = { navController.popBackStack() },
-                        onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) }
+                        onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) },
+                        onManageConnections = {
+                            navController.navigate(Screen.CryptoApiConnections.route)
+                        }
                     )
                 } else {
                     LaunchedEffect(exchangeCode, cryptoEnabled) {
                         navController.popBackStack()
                     }
                 }
+            }
+
+            composable(Screen.CryptoApiConnections.route) {
+                CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Screen.PropFirmTracking.route) {
@@ -300,6 +317,9 @@ fun AppNavGraph(
                     onBack = { navController.popBackStack() },
                     onOpenCrypto = {
                         if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
+                    },
+                    onManageCryptoConnections = {
+                        navController.navigate(Screen.CryptoApiConnections.route)
                     },
                     onOpenPropFirmTracker = {
                         if (propFirmTrackingEnabled) {

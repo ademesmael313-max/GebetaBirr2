@@ -83,6 +83,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onOpenCrypto: () -> Unit,
+    onManageCryptoConnections: () -> Unit,
     onOpenPropFirmTracker: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -273,6 +274,13 @@ fun SettingsScreen(
                             onClick = onOpenCrypto
                         )
                     }
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    SettingsRow(
+                        icon = Icons.Default.AccountBalanceWallet,
+                        title = stringResource(R.string.crypto_api_connections),
+                        subtitle = stringResource(R.string.crypto_api_connections_desc),
+                        onClick = onManageCryptoConnections
+                    )
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     Row(
                         modifier = Modifier
