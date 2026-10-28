@@ -337,7 +337,7 @@ fun SettingsScreen(
                             title = stringResource(R.string.app_lock),
                             subtitle = stringResource(R.string.app_lock_desc),
                             checked = state.appLockEnabled,
-                            onCheckedChange = ::requestAppLockChange
+                            onCheckedChange = { enabled -> requestAppLockChange(enabled) }
                         )
                         SettingsRow(
                             icon = Icons.Default.Lock,
@@ -363,7 +363,7 @@ fun SettingsScreen(
                             title = stringResource(R.string.notification_capture_title),
                             subtitle = stringResource(R.string.notification_capture_desc),
                             checked = state.notificationCaptureEnabled && notificationAccessGranted,
-                            onCheckedChange = ::requestNotificationCaptureChange
+                            onCheckedChange = { enabled -> requestNotificationCaptureChange(enabled) }
                         )
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp))
                         SettingsRow(
