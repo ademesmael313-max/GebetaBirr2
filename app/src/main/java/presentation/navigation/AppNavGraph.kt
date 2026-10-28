@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -159,7 +160,7 @@ fun AppNavGraph(
                     Surface(
                         shape = RoundedCornerShape(26.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 10.dp,
+                        shadowElevation = 8.dp,
                         border = BorderStroke(
                             1.dp,
                             MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
@@ -191,11 +192,18 @@ fun AppNavGraph(
                                             contentDescription = stringResource(screen.labelResId)
                                         )
                                     },
-                                    label = { Text(stringResource(screen.labelResId)) },
+                                    label = {
+                                        Text(
+                                            text = stringResource(screen.labelResId),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = MaterialTheme.colorScheme.primary,
                                         selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
                                     )
                                 )
                             }
