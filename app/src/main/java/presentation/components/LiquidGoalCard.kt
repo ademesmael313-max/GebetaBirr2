@@ -7,9 +7,12 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +75,14 @@ fun LiquidGoalCard(
         ),
         label = "liquid-wave-phase"
     )
+    val animatedProgress by animateFloatAsState(
+        targetValue = goal.progress.coerceIn(0f, 1f),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "savings-goal-progress"
+    )
 
     DisposableEffect(sensorManager) {
         val sensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
@@ -120,8 +131,7 @@ fun LiquidGoalCard(
             ) {
                 Canvas(Modifier.fillMaxSize()) {
                     drawRect(colorScheme.surfaceVariant.copy(alpha = 0.7f))
-                    val progress = goal.progress.coerceIn(0f, 1f)
-                    val baseY = size.height * (1f - progress)
+                    val baseY = size.height * (1f - animatedProgress)
                     val amplitude = 7.dp.toPx()
                     val tiltOffset = tilt * size.width * 0.045f
                     val wavePath = Path().apply {
@@ -164,7 +174,7 @@ fun LiquidGoalCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        "${(goal.progress * 100).toInt()}%",
+                        "${(animatedProgress * 100).toInt()}%",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = colorScheme.onSurface
