@@ -1,5 +1,7 @@
 package com.gebetabirr.ethiopia.presentation.components
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,7 +79,7 @@ fun CryptoTransactionCard(
         ?: transaction.exchangeCode
 
     Card(
-        modifier = modifier,
+        modifier = modifier.animateContentSize(animationSpec = tween(220)),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {

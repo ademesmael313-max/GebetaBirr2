@@ -1,5 +1,8 @@
 package com.gebetabirr.ethiopia.presentation.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,6 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -20,12 +28,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
 import com.gebetabirr.ethiopia.presentation.theme.DebitRed
-import com.gebetabirr.ethiopia.util.CurrencyUtils
 
 data class MonthlyData(
     val label: String,
@@ -40,7 +46,38 @@ fun BarChart(
 ) {
     if (data.isEmpty()) return
 
-    val maxVal = data.maxOfOrNull { maxOf(it.income, it.expense) }?.toFloat() ?: 1f
+    val maxVal = (data.maxOfOrNull { maxOf(it.income, it.expense) }?.toFloat() ?: 1f)
+        .coerceAtLeast(1f)
+    var targetBarFractions by remember(data.size) {
+        mutableStateOf(List(data.size) { 0f to 0f })
+    }
+    LaunchedEffect(data, maxVal) {
+        targetBarFractions = data.map { month ->
+            (month.income.toFloat() / maxVal).coerceIn(0f, 1f) to
+                (month.expense.toFloat() / maxVal).coerceIn(0f, 1f)
+        }
+    }
+    val animatedBarFractions = targetBarFractions.mapIndexed { index, target ->
+        val income by animateFloatAsState(
+            targetValue = target.first,
+            animationSpec = tween(
+                durationMillis = 620,
+                delayMillis = index * 45,
+                easing = FastOutSlowInEasing
+            ),
+            label = "income-bar-$index"
+        )
+        val expense by animateFloatAsState(
+            targetValue = target.second,
+            animationSpec = tween(
+                durationMillis = 620,
+                delayMillis = index * 45,
+                easing = FastOutSlowInEasing
+            ),
+            label = "expense-bar-$index"
+        )
+        income to expense
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -77,8 +114,9 @@ fun BarChart(
 
             data.forEachIndexed { index, month ->
                 val x = index * barGroupWidth + barGroupWidth * 0.15f
-                val incomeH = (month.income / maxVal * chartHeight).toFloat().coerceAtLeast(2f)
-                val expenseH = (month.expense / maxVal * chartHeight).toFloat().coerceAtLeast(2f)
+                val animatedFractions = animatedBarFractions[index]
+                val incomeH = (animatedFractions.first * chartHeight).coerceAtLeast(2f)
+                val expenseH = (animatedFractions.second * chartHeight).coerceAtLeast(2f)
 
                 drawRoundRect(
                     color = CreditGreen,

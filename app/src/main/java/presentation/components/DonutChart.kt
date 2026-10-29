@@ -1,5 +1,8 @@
 package com.gebetabirr.ethiopia.presentation.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,6 +42,14 @@ fun DonutChart(
     totalAmount: Double,
     modifier: Modifier = Modifier
 ) {
+    val revealProgress = remember(slices, totalAmount) { Animatable(0f) }
+    LaunchedEffect(revealProgress) {
+        revealProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 760, easing = FastOutSlowInEasing)
+        )
+    }
+
     Column(modifier = modifier.fillMaxWidth()) {
         Canvas(
             modifier = Modifier
@@ -54,7 +67,7 @@ fun DonutChart(
 
             if (totalAmount > 0) {
                 for (slice in slices) {
-                    val sweep = (slice.amount / totalAmount * 360f).toFloat()
+                    val sweep = (slice.amount / totalAmount * 360f).toFloat() * revealProgress.value
                     drawArc(
                         color = slice.color,
                         startAngle = startAngle,

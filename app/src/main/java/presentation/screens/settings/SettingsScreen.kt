@@ -14,20 +14,39 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContactMail
@@ -54,23 +73,33 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
+import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 private const val INSTAGRAM_URL = "https://www.instagram.com/adem_44474"
@@ -156,6 +185,9 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = { Text(stringResource(R.string.settings), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -171,275 +203,209 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(padding),
+            contentPadding = PaddingValues(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        GebetaMarkBadge(
-                            size = 52.dp,
-                            cornerRadius = 16.dp
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.greeting_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                SettingsSection(title = stringResource(R.string.appearance)) {
-                    SettingsRow(
-                        icon = Icons.Default.DarkMode,
-                        title = stringResource(R.string.theme),
-                        subtitle = when (state.themeMode) {
+            item(key = "settings-hero") {
+                SettingsEntrance(delayMillis = 0L) {
+                    SettingsHeroCard(
+                        themeSummary = when (state.themeMode) {
                             "dark" -> "Dark"
                             "light" -> "Light"
                             else -> "System"
                         },
-                        onClick = { showThemeDialog = true }
-                    )
-                    SettingsRow(
-                        icon = Icons.Default.Language,
-                        title = stringResource(R.string.language),
-                        subtitle = if (state.languageCode == "am") "አማርኛ" else "English",
-                        onClick = { showLangDialog = true }
+                        languageSummary = if (state.languageCode == "am") "አማርኛ" else "English",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
                     )
                 }
             }
 
-            item {
-                SettingsSection(title = stringResource(R.string.features)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { viewModel.setCryptoEnabled(!state.cryptoEnabled) }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+            item(key = "settings-appearance") {
+                SettingsEntrance(delayMillis = 40L) {
+                    SettingsSection(title = stringResource(R.string.appearance)) {
+                        SettingsRow(
+                            icon = Icons.Default.DarkMode,
+                            title = stringResource(R.string.theme),
+                            subtitle = when (state.themeMode) {
+                                "dark" -> "Dark"
+                                "light" -> "Light"
+                                else -> "System"
+                            },
+                            onClick = { showThemeDialog = true }
                         )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.crypto_feature_title),
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text(
-                                stringResource(
-                                    if (state.cryptoEnabled) {
-                                        R.string.crypto_feature_enabled_desc
-                                    } else {
-                                        R.string.crypto_feature_disabled_desc
-                                    }
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
+                        SettingsRow(
+                            icon = Icons.Default.Language,
+                            title = stringResource(R.string.language),
+                            subtitle = if (state.languageCode == "am") "አማርኛ" else "English",
+                            onClick = { showLangDialog = true }
+                        )
+                    }
+                }
+            }
+
+            item(key = "settings-features") {
+                SettingsEntrance(delayMillis = 80L) {
+                    SettingsSection(title = stringResource(R.string.features)) {
+                        SettingsToggleRow(
+                            icon = Icons.Default.AccountBalanceWallet,
+                            title = stringResource(R.string.crypto_feature_title),
+                            subtitle = stringResource(
+                                if (state.cryptoEnabled) R.string.crypto_feature_enabled_desc
+                                else R.string.crypto_feature_disabled_desc
+                            ),
                             checked = state.cryptoEnabled,
                             onCheckedChange = viewModel::setCryptoEnabled
                         )
-                    }
-                    if (state.cryptoEnabled) {
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                        SettingsRow(
-                            icon = Icons.Default.AccountBalanceWallet,
-                            title = stringResource(R.string.crypto_balances),
-                            subtitle = stringResource(R.string.crypto_open_desc),
-                            onClick = onOpenCrypto
-                        )
-                    }
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { viewModel.setPropFirmTrackingEnabled(!state.propFirmTrackingEnabled) }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.prop_firm_feature_title),
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text(
-                                stringResource(
-                                    if (state.propFirmTrackingEnabled) {
-                                        R.string.prop_firm_feature_enabled_desc
-                                    } else {
-                                        R.string.prop_firm_feature_disabled_desc
-                                    }
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        AnimatedVisibility(
+                            visible = state.cryptoEnabled,
+                            enter = expandVertically(
+                                expandFrom = Alignment.Top,
+                                animationSpec = tween(240)
+                            ) + fadeIn(animationSpec = tween(180)),
+                            exit = shrinkVertically(
+                                shrinkTowards = Alignment.Top,
+                                animationSpec = tween(200)
+                            ) + fadeOut(animationSpec = tween(140))
+                        ) {
+                            Column {
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                SettingsRow(
+                                    icon = Icons.Default.AccountBalanceWallet,
+                                    title = stringResource(R.string.crypto_balances),
+                                    subtitle = stringResource(R.string.crypto_open_desc),
+                                    onClick = onOpenCrypto
+                                )
+                            }
                         }
-                        Switch(
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp))
+                        SettingsToggleRow(
+                            icon = Icons.Default.AccountBalanceWallet,
+                            title = stringResource(R.string.prop_firm_feature_title),
+                            subtitle = stringResource(
+                                if (state.propFirmTrackingEnabled) R.string.prop_firm_feature_enabled_desc
+                                else R.string.prop_firm_feature_disabled_desc
+                            ),
                             checked = state.propFirmTrackingEnabled,
                             onCheckedChange = viewModel::setPropFirmTrackingEnabled
                         )
-                    }
-                    if (state.propFirmTrackingEnabled) {
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                        SettingsRow(
-                            icon = Icons.Default.AccountBalanceWallet,
-                            title = stringResource(R.string.prop_firm_tracking),
-                            subtitle = stringResource(R.string.prop_firm_open_desc),
-                            onClick = onOpenPropFirmTracker
-                        )
-                    }
-                }
-            }
-
-            item {
-                SettingsSection(title = stringResource(R.string.connections)) {
-                    SettingsRow(
-                        icon = Icons.Default.VpnKey,
-                        title = stringResource(R.string.crypto_api_connections),
-                        subtitle = stringResource(R.string.crypto_api_connections_desc),
-                        onClick = onManageCryptoConnections
-                    )
-                }
-            }
-
-            item {
-                SettingsSection(title = stringResource(R.string.security)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { requestAppLockChange(!state.appLockEnabled) }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.app_lock), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                stringResource(R.string.app_lock_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = state.appLockEnabled,
-                            onCheckedChange = { requestAppLockChange(it) }
-                        )
-                    }
-                    SettingsRow(
-                        icon = Icons.Default.Lock,
-                        title = stringResource(R.string.change_pin),
-                        subtitle = stringResource(
-                            if (state.pinCode.isValidFourDigitPin()) R.string.pin_is_set else R.string.pin_not_set
-                        ),
-                        onClick = {
-                            enableLockAfterPinSetup = false
-                            showPinSetupDialog = true
-                        }
-                    )
-                }
-            }
-
-            item {
-                SettingsSection(title = stringResource(R.string.data)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                requestNotificationCaptureChange(
-                                    !(state.notificationCaptureEnabled && notificationAccessGranted)
+                        AnimatedVisibility(
+                            visible = state.propFirmTrackingEnabled,
+                            enter = expandVertically(
+                                expandFrom = Alignment.Top,
+                                animationSpec = tween(240)
+                            ) + fadeIn(animationSpec = tween(180)),
+                            exit = shrinkVertically(
+                                shrinkTowards = Alignment.Top,
+                                animationSpec = tween(200)
+                            ) + fadeOut(animationSpec = tween(140))
+                        ) {
+                            Column {
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                SettingsRow(
+                                    icon = Icons.Default.AccountBalanceWallet,
+                                    title = stringResource(R.string.prop_firm_tracking),
+                                    subtitle = stringResource(R.string.prop_firm_open_desc),
+                                    onClick = onOpenPropFirmTracker
                                 )
                             }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.notification_capture_title), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                stringResource(R.string.notification_capture_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
-                        Switch(
+                    }
+                }
+            }
+
+            item(key = "settings-connections") {
+                SettingsEntrance(delayMillis = 120L) {
+                    SettingsSection(title = stringResource(R.string.connections)) {
+                        SettingsRow(
+                            icon = Icons.Default.VpnKey,
+                            title = stringResource(R.string.crypto_api_connections),
+                            subtitle = stringResource(R.string.crypto_api_connections_desc),
+                            onClick = onManageCryptoConnections
+                        )
+                    }
+                }
+            }
+
+            item(key = "settings-security") {
+                SettingsEntrance(delayMillis = 160L) {
+                    SettingsSection(title = stringResource(R.string.security)) {
+                        SettingsToggleRow(
+                            icon = Icons.Default.Lock,
+                            title = stringResource(R.string.app_lock),
+                            subtitle = stringResource(R.string.app_lock_desc),
+                            checked = state.appLockEnabled,
+                            onCheckedChange = { enabled -> requestAppLockChange(enabled) }
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.Lock,
+                            title = stringResource(R.string.change_pin),
+                            subtitle = stringResource(
+                                if (state.pinCode.isValidFourDigitPin()) R.string.pin_is_set
+                                else R.string.pin_not_set
+                            ),
+                            onClick = {
+                                enableLockAfterPinSetup = false
+                                showPinSetupDialog = true
+                            }
+                        )
+                    }
+                }
+            }
+
+            item(key = "settings-data") {
+                SettingsEntrance(delayMillis = 200L) {
+                    SettingsSection(title = stringResource(R.string.data)) {
+                        SettingsToggleRow(
+                            icon = Icons.Default.Notifications,
+                            title = stringResource(R.string.notification_capture_title),
+                            subtitle = stringResource(R.string.notification_capture_desc),
                             checked = state.notificationCaptureEnabled && notificationAccessGranted,
                             onCheckedChange = { enabled -> requestNotificationCaptureChange(enabled) }
                         )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp))
+                        SettingsRow(
+                            icon = Icons.Default.Refresh,
+                            title = stringResource(R.string.rescan_sms),
+                            subtitle = "${state.accountCount} accounts, ${state.transactionCount} transactions",
+                            onClick = { viewModel.rescanInbox() }
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.Download,
+                            title = stringResource(R.string.export_csv),
+                            subtitle = stringResource(R.string.export_csv_desc),
+                            onClick = { csvLauncher.launch("gebeta_birr_export.csv") }
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.Science,
+                            title = stringResource(R.string.load_demo),
+                            subtitle = stringResource(R.string.load_demo_desc),
+                            onClick = { viewModel.loadDemoData() }
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.CleaningServices,
+                            title = stringResource(R.string.clear_data),
+                            subtitle = stringResource(R.string.clear_data_desc),
+                            onClick = { showClearDialog = true }
+                        )
                     }
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    SettingsRow(
-                        icon = Icons.Default.Refresh,
-                        title = stringResource(R.string.rescan_sms),
-                        subtitle = "${state.accountCount} accounts, ${state.transactionCount} transactions",
-                        onClick = { viewModel.rescanInbox() }
-                    )
-                    SettingsRow(
-                        icon = Icons.Default.Download,
-                        title = stringResource(R.string.export_csv),
-                        subtitle = stringResource(R.string.export_csv_desc),
-                        onClick = { csvLauncher.launch("gebeta_birr_export.csv") }
-                    )
-                    SettingsRow(
-                        icon = Icons.Default.Science,
-                        title = stringResource(R.string.load_demo),
-                        subtitle = stringResource(R.string.load_demo_desc),
-                        onClick = { viewModel.loadDemoData() }
-                    )
-                    SettingsRow(
-                        icon = Icons.Default.CleaningServices,
-                        title = stringResource(R.string.clear_data),
-                        subtitle = stringResource(R.string.clear_data_desc),
-                        onClick = { showClearDialog = true }
-                    )
                 }
             }
 
-            item {
-                SettingsSection(title = stringResource(R.string.contact)) {
-                    SettingsRow(
-                        icon = Icons.Default.ContactMail,
-                        title = stringResource(R.string.contact_builder),
-                        subtitle = stringResource(R.string.contact_builder_desc),
-                        onClick = { showContactDialog = true }
-                    )
+            item(key = "settings-contact") {
+                SettingsEntrance(delayMillis = 240L) {
+                    SettingsSection(title = stringResource(R.string.contact)) {
+                        SettingsRow(
+                            icon = Icons.Default.ContactMail,
+                            title = stringResource(R.string.contact_builder),
+                            subtitle = stringResource(R.string.contact_builder_desc),
+                            onClick = { showContactDialog = true }
+                        )
+                    }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(80.dp)) }
         }
     }
 
@@ -453,10 +419,13 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    viewModel.setThemeMode(value)
-                                    showThemeDialog = false
-                                }
+                                .pressScaleClickable(
+                                    role = Role.Button,
+                                    onClick = {
+                                        viewModel.setThemeMode(value)
+                                        showThemeDialog = false
+                                    }
+                                )
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -489,11 +458,14 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    viewModel.setLanguageCode(code)
-                                    setLocale(context, code)
-                                    showLangDialog = false
-                                }
+                                .pressScaleClickable(
+                                    role = Role.Button,
+                                    onClick = {
+                                        viewModel.setLanguageCode(code)
+                                        setLocale(context, code)
+                                        showLangDialog = false
+                                    }
+                                )
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -588,29 +560,247 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsSection(
-    title: String,
+private fun SettingsEntrance(
+    delayMillis: Long,
     content: @Composable () -> Unit
 ) {
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 4.dp)
+    var hasEntered by rememberSaveable { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(hasEntered) }
+
+    LaunchedEffect(delayMillis) {
+        if (!hasEntered) {
+            if (delayMillis > 0L) delay(delayMillis)
+            visible = true
+            hasEntered = true
+        }
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(animationSpec = tween(260)) +
+            expandVertically(
+                expandFrom = Alignment.Top,
+                animationSpec = tween(300, easing = FastOutSlowInEasing)
+            ) +
+            slideInVertically(
+                animationSpec = tween(320, easing = FastOutSlowInEasing),
+                initialOffsetY = { height -> height / 12 }
+            )
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun SettingsHeroCard(
+    themeSummary: String,
+    languageSummary: String,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val heroEnd = androidx.compose.ui.graphics.lerp(colors.primary, colors.secondary, 0.18f)
+
+    Box(
+        modifier = modifier
+            .shadow(8.dp, RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(listOf(colors.primary, heroEnd)))
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 30.dp, y = (-42).dp)
+                .size(142.dp)
+                .clip(CircleShape)
+                .background(colors.onPrimary.copy(alpha = 0.08f))
         )
-        Card(
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = (-56).dp, y = 42.dp)
+                .size(90.dp)
+                .clip(CircleShape)
+                .background(colors.onPrimary.copy(alpha = 0.06f))
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            content()
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(colors.onPrimary.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                GebetaMarkBadge(size = 50.dp, cornerRadius = 15.dp)
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onPrimary
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = stringResource(R.string.greeting_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onPrimary.copy(alpha = 0.82f)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    SettingsHeroChip(Icons.Default.DarkMode, themeSummary)
+                    SettingsHeroChip(Icons.Default.Language, languageSummary)
+                }
+            }
         }
     }
 }
 
 @Composable
+private fun SettingsHeroChip(
+    icon: ImageVector,
+    label: String
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.13f))
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimary,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 5.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(
+                    animationSpec = tween(260, easing = FastOutSlowInEasing)
+                ),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Column(content = content)
+        }
+    }
+}
+
+@Composable
+private fun SettingsIconBadge(icon: ImageVector) {
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScaleClickable(onClick = { onCheckedChange(!checked) })
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIconBadge(icon)
+        Spacer(modifier = Modifier.width(13.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            AnimatedContent(
+                targetState = subtitle,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(150)) togetherWith
+                        fadeOut(animationSpec = tween(110))
+                },
+                label = "settings-toggle-subtitle"
+            ) { currentSubtitle ->
+                Text(
+                    text = currentSubtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
 private fun SettingsRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit
@@ -618,20 +808,31 @@ private fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(16.dp),
+            .pressScaleClickable(onClick = onClick, role = Role.Button)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(modifier = Modifier.width(16.dp))
+        SettingsIconBadge(icon)
+        Spacer(modifier = Modifier.width(13.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(
-                subtitle,
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
@@ -645,7 +846,7 @@ private fun ContactOptionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressScaleClickable(onClick = onClick, role = Role.Button)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

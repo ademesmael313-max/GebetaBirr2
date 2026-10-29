@@ -12,12 +12,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 
 /** Adds a quick, restrained press response while preserving the normal ripple and click semantics. */
 @Composable
 fun Modifier.pressScaleClickable(
     onClick: () -> Unit,
-    pressedScale: Float = 0.985f
+    pressedScale: Float = 0.985f,
+    role: Role? = null
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -38,6 +40,7 @@ fun Modifier.pressScaleClickable(
         .clickable(
             interactionSource = interactionSource,
             indication = LocalIndication.current,
+            role = role,
             onClick = onClick
         )
 }
