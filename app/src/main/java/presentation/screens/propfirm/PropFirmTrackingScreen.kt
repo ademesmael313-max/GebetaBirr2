@@ -8,18 +8,25 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,20 +58,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.DatedPropFirmValue
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountSummary
+import com.gebetabirr.ethiopia.presentation.components.PageIndicator
 import com.gebetabirr.ethiopia.util.DateUtils
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
+import kotlin.math.abs
 
 private const val GMAIL_READ_ONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 private const val GOOGLE_ACCESS_SETTINGS_URL = "https://myaccount.google.com/permissions"
@@ -76,8 +90,16 @@ fun PropFirmTrackingScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val pagerState = rememberPagerState(pageCount = { state.accounts.size.coerceAtLeast(1) })
+    val selectedAccount = state.accounts.getOrNull(pagerState.currentPage)
     val context = LocalContext.current
     val authorizationClient = remember(context) { Identity.getAuthorizationClient(context) }
+
+    LaunchedEffect(state.accounts.size) {
+        if (state.accounts.isNotEmpty() && pagerState.currentPage >= state.accounts.size) {
+            pagerState.scrollToPage(state.accounts.lastIndex)
+        }
+    }
     var showAccessDisclosure by rememberSaveable { mutableStateOf(false) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
     var isAuthorizing by remember { mutableStateOf(false) }
@@ -345,10 +367,38 @@ fun PropFirmTrackingScreen(
                     }
                 }
             } else {
-                items(state.accounts, key = { "${it.firmCode}:${it.accountKey}" }) { account ->
-                    PropFirmAccountCard(account)
+                item(key = "prop-firm-account-carousel") {
+                    HorizontalPager(
+                        state = pagerState,
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        pageSpacing = 10.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { page ->
+                        state.accounts.getOrNull(page)?.let { account ->
+                            val swipeOffset = (
+                                pagerState.currentPage - page + pagerState.currentPageOffsetFraction
+                            ).coerceIn(-1f, 1f)
+                            PropFirmWalletCard(
+                                account = account,
+                                swipeOffset = swipeOffset,
+                                isSelected = page == pagerState.currentPage
+                            )
+                        }
+                    }
                 }
-                item {
+                item(key = "prop-firm-account-page-indicator") {
+                    PageIndicator(
+                        pageCount = state.accounts.size,
+                        currentPage = pagerState.currentPage,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                selectedAccount?.let { account ->
+                    item(key = "prop-firm-account-details:${account.firmCode}:${account.accountKey}") {
+                        PropFirmAccountDetailsCard(account)
+                    }
+                }
+                item(key = "prop-firm-data-note") {
                     Text(
                         stringResource(R.string.prop_firm_data_note),
                         style = MaterialTheme.typography.labelSmall,
@@ -405,10 +455,156 @@ fun PropFirmTrackingScreen(
     }
 }
 
+private val PROP_FIRM_CARD_PALETTE = listOf(
+    Color(0xFF173A68),
+    Color(0xFF503578),
+    Color(0xFF126257),
+    Color(0xFF85471E),
+    Color(0xFF67364E)
+)
+
 @Composable
-private fun PropFirmAccountCard(account: PropFirmAccountSummary) {
+private fun PropFirmWalletCard(
+    account: PropFirmAccountSummary,
+    swipeOffset: Float,
+    isSelected: Boolean
+) {
+    val brandColor = remember(account.firmCode) {
+        PROP_FIRM_CARD_PALETTE[account.firmCode.hashCode().ushr(1) % PROP_FIRM_CARD_PALETTE.size]
+    }
+    val primaryMetric = account.equity ?: account.balance
+    val primaryLabel = if (account.equity != null) {
+        R.string.prop_firm_metric_equity
+    } else {
+        R.string.prop_firm_metric_balance
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(202.dp)
+            .graphicsLayer {
+                val pageScale = 1f - abs(swipeOffset) * 0.025f
+                scaleX = pageScale
+                scaleY = pageScale
+                rotationY = -swipeOffset * 5f
+            }
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(brandColor, Color.Black.copy(alpha = 0.42f))
+                )
+            )
+            .border(
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color = Color.White.copy(alpha = if (isSelected) 0.34f else 0.10f),
+                shape = RoundedCornerShape(26.dp)
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 52.dp, y = 62.dp)
+                .size(176.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.07f))
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 26.dp, y = (-66).dp)
+                .size(124.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.045f))
+        )
+
+        Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = account.firmName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = account.accountLabel.ifBlank {
+                            stringResource(R.string.prop_firm_unknown_account)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.82f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AccountBalanceWallet,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(23.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(modifier = Modifier.weight(1.2f)) {
+                    Text(
+                        text = stringResource(primaryLabel),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.74f)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = primaryMetric?.value ?: "—",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(0.8f),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Text(
+                        text = stringResource(R.string.prop_firm_metric_profit_loss),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.74f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = account.profitLoss?.value ?: "—",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PropFirmAccountDetailsCard(account: PropFirmAccountSummary) {
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
