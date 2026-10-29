@@ -468,9 +468,6 @@ fun HomeScreen(
                                                 targetFilter == selectedRecentFilter &&
                                                 index == 0
                                         )
-                                        if (index < filteredTransactions.lastIndex) {
-                                            SoftDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                                        }
                                     }
                                 }
                             }

@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
@@ -145,7 +144,6 @@ fun TransactionsScreen(
                     isInternalTransfer = tx.id in state.internalTransferIds,
                     onEdit = { viewModel.updateTransaction(it) }
                 )
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             }
 
             item { Spacer(modifier = Modifier.height(80.dp)) }
