@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.screens.crypto
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,7 +55,7 @@ import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeLogoBadge
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.util.DateUtils
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CryptoBalancesScreen(
     viewModel: CryptoBalancesViewModel = hiltViewModel(),
@@ -218,7 +219,10 @@ fun CryptoBalancesScreen(
                 }
             } else if (state.transactions.isNotEmpty()) {
                 items(state.transactions, key = CryptoTransaction::id) { transaction ->
-                    CryptoTransactionCard(transaction)
+                    CryptoTransactionCard(
+                        transaction = transaction,
+                        modifier = Modifier.animateItem()
+                    )
                 }
             }
         }
@@ -245,7 +249,7 @@ fun CryptoBalancesScreen(
 
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CryptoExchangeDetailScreen(
     exchange: CryptoExchange,
@@ -365,7 +369,10 @@ fun CryptoExchangeDetailScreen(
                     }
                 } else if (exchangeTransactions.isNotEmpty()) {
                     items(exchangeTransactions, key = CryptoTransaction::id) { transaction ->
-                        CryptoTransactionCard(transaction)
+                        CryptoTransactionCard(
+                            transaction = transaction,
+                            modifier = Modifier.animateItem()
+                        )
                     }
                 }
             } else {
