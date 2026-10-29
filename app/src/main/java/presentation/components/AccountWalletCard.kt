@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -54,11 +55,14 @@ fun AccountWalletCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     logoSwipeOffset: Float = 0f,
+    isSelected: Boolean = false,
     playBalanceReveal: Boolean = false
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val clipboard = LocalClipboardManager.current
     val normalizedLogoOffset = logoSwipeOffset.coerceIn(-1f, 1f)
+    val logoBounce = rememberCardLogoBounce(account.id, isSelected)
+    val density = LocalDensity.current.density
     val balancePulse = remember(account.id) { Animatable(0f) }
 
     LaunchedEffect(account.id, playBalanceReveal) {
@@ -102,10 +106,22 @@ fun AccountWalletCard(
         modifier = modifier
             .fillMaxWidth()
             .height(202.dp)
+            .graphicsLayer {
+                rotationY = -normalizedLogoOffset * 6f
+                val pageScale = 1f - abs(normalizedLogoOffset) * 0.025f
+                scaleX = pageScale
+                scaleY = pageScale
+                cameraDistance = 28f * density
+            }
             .clip(RoundedCornerShape(26.dp))
             .background(gradient)
             .pressScaleClickable(onClick = onClick)
     ) {
+        CardSelectionSheen(
+            key = account.id,
+            isSelected = isSelected,
+            modifier = Modifier.matchParentSize()
+        )
         Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -168,9 +184,11 @@ fun AccountWalletCard(
                             shape = RoundedCornerShape(12.dp)
                         )
                         .graphicsLayer {
-                            scaleX = 0.82f + logoFocus * 0.30f
-                            scaleY = 0.82f + logoFocus * 0.30f
-                            rotationZ = -normalizedLogoOffset * 18f
+                            val bounce = logoBounce.value
+                            val focusScale = 0.82f + logoFocus * 0.30f
+                            scaleX = focusScale * bounce
+                            scaleY = focusScale * bounce
+                            rotationZ = -normalizedLogoOffset * 18f + (1f - bounce) * 5f
                             translationY = -logoFocus * 3.dp.toPx()
                             alpha = 0.55f + logoFocus * 0.45f
                         },

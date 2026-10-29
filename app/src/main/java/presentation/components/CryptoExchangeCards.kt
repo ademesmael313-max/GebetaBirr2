@@ -29,7 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +41,7 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import java.math.BigDecimal
+import kotlin.math.abs
 
 /** A swipeable exchange-card carousel, styled to pair with the bank-account cards. */
 @Composable
@@ -51,6 +54,7 @@ fun CryptoExchangeCards(
 ) {
     val exchanges = remember { CryptoExchange.entries.sortedBy { it.displayName } }
     val pagerState = rememberPagerState(pageCount = { exchanges.size })
+    val density = LocalDensity.current.density
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -63,11 +67,23 @@ fun CryptoExchangeCards(
             modifier = Modifier.fillMaxWidth()
         ) { page ->
             exchanges.getOrNull(page)?.let { exchange ->
+                val pageTransform = Modifier.graphicsLayer {
+                    val pageOffset = (
+                        pagerState.currentPage - page + pagerState.currentPageOffsetFraction
+                    ).coerceIn(-1f, 1f)
+                    rotationY = -pageOffset * 6f
+                    val pageScale = 1f - abs(pageOffset) * 0.025f
+                    scaleX = pageScale
+                    scaleY = pageScale
+                    cameraDistance = 28f * density
+                }
                 CryptoExchangePortfolioCard(
                     exchange = exchange,
                     balances = balances,
                     hidden = hidden,
                     connectedExchanges = connectedExchanges,
+                    isSelected = page == pagerState.currentPage,
+                    modifier = pageTransform,
                     onClick = { onExchangeClick(exchange) }
                 )
             }
@@ -86,6 +102,8 @@ private fun CryptoExchangePortfolioCard(
     balances: List<CryptoBalance>,
     hidden: Boolean,
     connectedExchanges: Set<CryptoExchange>,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val assetBalances = remember(balances, exchange) {
@@ -102,15 +120,21 @@ private fun CryptoExchangePortfolioCard(
             }
             .sortedBy { it.first }
     }
+    val logoBounce = rememberCardLogoBounce(exchange, isSelected)
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(202.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(exchangeGradient(exchange))
             .pressScaleClickable(onClick = onClick)
     ) {
+        CardSelectionSheen(
+            key = exchange,
+            isSelected = isSelected,
+            modifier = Modifier.matchParentSize()
+        )
         Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -141,7 +165,14 @@ private fun CryptoExchangePortfolioCard(
                 }
                 CryptoExchangeLogoBadge(
                     exchange = exchange,
-                    modifier = Modifier.size(60.dp)
+                    modifier = Modifier
+                        .size(60.dp)
+                        .graphicsLayer {
+                            val bounce = logoBounce.value
+                            scaleX = bounce
+                            scaleY = bounce
+                            rotationZ = (1f - bounce) * 5f
+                        }
                 )
             }
 
