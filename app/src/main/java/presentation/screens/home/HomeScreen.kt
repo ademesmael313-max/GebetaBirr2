@@ -297,6 +297,7 @@ fun HomeScreen(
                                 hidden = state.hidden,
                                 onClick = { onAccountClick(account.id, account.bankCode) },
                                 logoSwipeOffset = logoSwipeOffset,
+                                isSelected = page == pagerState.currentPage,
                                 playBalanceReveal = playLaunchMotion &&
                                     page == pagerState.currentPage
                             )
