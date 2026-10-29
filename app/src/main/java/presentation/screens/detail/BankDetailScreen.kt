@@ -5,6 +5,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,7 +64,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun BankDetailScreen(
     viewModel: BankDetailViewModel,
@@ -236,8 +237,12 @@ fun BankDetailScreen(
                 )
             }
 
-            items(state.transactions) { tx ->
+            items(
+                items = state.transactions,
+                key = { transaction -> transaction.id }
+            ) { tx ->
                 TransactionItem(
+                    modifier = Modifier.animateItem(),
                     transaction = tx,
                     isInternalTransfer = tx.id in state.internalTransferIds,
                     onEdit = { viewModel.updateTransaction(it) }

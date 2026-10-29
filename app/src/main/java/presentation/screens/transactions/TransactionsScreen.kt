@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.screens.transactions
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +33,7 @@ import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TransactionsScreen(
     viewModel: TransactionsViewModel,
@@ -138,8 +139,12 @@ fun TransactionsScreen(
                 }
             }
 
-            items(state.filteredTransactions) { tx ->
+            items(
+                items = state.filteredTransactions,
+                key = { transaction -> transaction.id }
+            ) { tx ->
                 TransactionItem(
+                    modifier = Modifier.animateItem(),
                     transaction = tx,
                     isInternalTransfer = tx.id in state.internalTransferIds,
                     onEdit = { viewModel.updateTransaction(it) }
