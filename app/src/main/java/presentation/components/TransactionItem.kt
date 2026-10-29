@@ -1,28 +1,35 @@
 package com.gebetabirr.ethiopia.presentation.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,11 +40,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
@@ -60,6 +69,7 @@ fun TransactionItem(
     val bankInfo = BankRegistry.findByCode(transaction.bankCode) ?: return
     val isCredit = transaction.type == TransactionType.CREDIT
     val amountColor = if (isCredit) CreditGreen else DebitRed
+    val cardColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
     val icon = if (isCredit) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
     var showFullMessage by remember(transaction.id) { mutableStateOf(false) }
     var showEditDialog by remember(transaction.id) { mutableStateOf(false) }
@@ -141,7 +151,7 @@ fun TransactionItem(
         )
     }
 
-    Column(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .pointerInput(transaction.id, gestureThresholdPx) {
@@ -167,100 +177,146 @@ fun TransactionItem(
                     }
                 )
             }
+            .padding(horizontal = 16.dp, vertical = 5.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = cardColor,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .pressScaleClickable(
-                    role = Role.Button,
-                    onClick = {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressScaleClickable(
+                        role = Role.Button,
+                        onClick = {
+                            userInteracted = true
+                            showFullMessage = true
+                        }
+                    )
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    MiniBankLogo(bankInfo = bankInfo, size = 40.dp)
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(20.dp),
+                        shape = CircleShape,
+                        color = amountColor,
+                        border = BorderStroke(2.dp, cardColor)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(11.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // Prefer the transfer counterparty (sender/receiver) — it belongs to this
+                // transaction — and fall back to the generic SMS description.
+                val counterparty = transaction.counterpartyName ?: transaction.counterpartyMask
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = bankInfo.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (counterparty != null) {
+                            val direction = stringResource(
+                                if (isCredit) R.string.tx_from else R.string.tx_to
+                            )
+                            val who = listOfNotNull(
+                                transaction.counterpartyName,
+                                transaction.counterpartyMask
+                            ).joinToString(" • ")
+                            "$direction $who"
+                        } else {
+                            transaction.description
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (isInternalTransfer) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.tertiaryContainer
+                        ) {
+                            Text(
+                                text = stringResource(R.string.internal_transfer),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Surface(
+                        shape = RoundedCornerShape(11.dp),
+                        color = amountColor.copy(alpha = 0.12f)
+                    ) {
+                        Text(
+                            text = CurrencyUtils.formatSignedAmount(
+                                transaction.amount,
+                                transaction.type
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = amountColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                        )
+                    }
+                    Text(
+                        text = DateUtils.formatDateTime(transaction.timestamp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = isSpotlightExpanded,
+                enter = expandVertically(
+                    animationSpec = spring(dampingRatio = 0.76f, stiffness = 360f)
+                ) + fadeIn(),
+                exit = shrinkVertically(
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f)
+                ) + fadeOut()
+            ) {
+                TransactionSpotlight(
+                    bankName = bankInfo.name,
+                    counterparty = transaction.counterpartyName ?: transaction.counterpartyMask,
+                    description = transaction.description,
+                    timestamp = transaction.timestamp,
+                    amount = transaction.amount,
+                    type = transaction.type,
+                    onOpenFullMessage = {
                         userInteracted = true
                         showFullMessage = true
                     }
                 )
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MiniBankLogo(bankInfo = bankInfo, size = 36.dp)
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = bankInfo.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                // Prefer the transfer counterparty (sender/receiver) — it belongs to this
-                // transaction — and fall back to the generic SMS description.
-                val counterparty = transaction.counterpartyName ?: transaction.counterpartyMask
-                Text(
-                    text = if (counterparty != null) {
-                        val direction = stringResource(
-                            if (isCredit) R.string.tx_from else R.string.tx_to
-                        )
-                        val who = listOfNotNull(
-                            transaction.counterpartyName,
-                            transaction.counterpartyMask
-                        ).joinToString(" • ")
-                        "$direction $who"
-                    } else {
-                        transaction.description
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-                if (isInternalTransfer) {
-                    Text(
-                        text = stringResource(R.string.internal_transfer),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                }
             }
-
-            Column(horizontalAlignment = Alignment.End) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = amountColor,
-                        modifier = Modifier.padding(end = 2.dp)
-                    )
-                    Text(
-                        text = CurrencyUtils.formatSignedAmount(transaction.amount, transaction.type),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = amountColor
-                    )
-                }
-                Text(
-                    text = DateUtils.formatDateTime(transaction.timestamp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = isSpotlightExpanded,
-            enter = expandVertically(animationSpec = spring(dampingRatio = 0.76f, stiffness = 360f)) + fadeIn(),
-            exit = shrinkVertically(animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f)) + fadeOut()
-        ) {
-            TransactionSpotlight(
-                bankName = bankInfo.name,
-                counterparty = transaction.counterpartyName ?: transaction.counterpartyMask,
-                description = transaction.description,
-                timestamp = transaction.timestamp,
-                amount = transaction.amount,
-                type = transaction.type,
-                onOpenFullMessage = {
-                    userInteracted = true
-                    showFullMessage = true
-                }
-            )
         }
     }
 }
