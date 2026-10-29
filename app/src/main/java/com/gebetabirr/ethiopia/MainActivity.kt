@@ -40,7 +40,6 @@ import com.gebetabirr.ethiopia.presentation.screens.startup.StartupAnimationScre
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -67,54 +66,16 @@ class MainActivity : FragmentActivity() {
             var isUnlocked by remember { mutableStateOf(false) }
             val lockedSettings = lockSettings?.takeIf { it.enabled && !isUnlocked }
             var showStartupAnimation by rememberSaveable { mutableStateOf(true) }
-            var playLaunchMotion by rememberSaveable { mutableStateOf(false) }
-            var launchMotionStarted by rememberSaveable { mutableStateOf(false) }
-            var appInForeground by remember { mutableStateOf(true) }
-            val launchMotionName = rememberSaveable {
-                mutableStateOf(HomeLaunchMotion.entries.random().name)
-            }
             val lifecycleOwner = LocalLifecycleOwner.current
 
             LaunchedEffect(lockSettings?.enabled) {
                 lockSettings?.let { isUnlocked = !it.enabled }
             }
 
-            LaunchedEffect(
-                appInForeground,
-                showStartupAnimation,
-                onboardingDone,
-                lockSettings,
-                lockedSettings,
-                launchMotionStarted
-            ) {
-                if (
-                    appInForeground && !showStartupAnimation && onboardingDone &&
-                    lockSettings != null && lockedSettings == null && !launchMotionStarted
-                ) {
-                    launchMotionName.value = HomeLaunchMotion.entries.random().name
-                    launchMotionStarted = true
-                    playLaunchMotion = true
-                }
-            }
-
-            LaunchedEffect(playLaunchMotion) {
-                if (playLaunchMotion) {
-                    delay(4_500L)
-                    playLaunchMotion = false
-                }
-            }
-
             DisposableEffect(lifecycleOwner, lockSettings?.enabled) {
                 val observer = LifecycleEventObserver { _, event ->
-                    when (event) {
-                        Lifecycle.Event.ON_START -> appInForeground = true
-                        Lifecycle.Event.ON_STOP -> {
-                            appInForeground = false
-                            launchMotionStarted = false
-                            playLaunchMotion = false
-                            if (lockSettings?.enabled == true) isUnlocked = false
-                        }
-                        else -> Unit
+                    if (event == Lifecycle.Event.ON_STOP && lockSettings?.enabled == true) {
+                        isUnlocked = false
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -172,9 +133,9 @@ class MainActivity : FragmentActivity() {
                                 AppNavGraph(
                                     cryptoEnabled = cryptoEnabled,
                                     propFirmTrackingEnabled = propFirmTrackingEnabled,
-                                    launchMotion = HomeLaunchMotion.valueOf(launchMotionName.value),
-                                    playLaunchMotion = playLaunchMotion,
-                                    animateTotalOnLaunch = launchMotionStarted
+                                    launchMotion = HomeLaunchMotion.MORPHING_FILTER_DOCK,
+                                    playLaunchMotion = false,
+                                    animateTotalOnLaunch = false
                                 )
                             }
                         }
