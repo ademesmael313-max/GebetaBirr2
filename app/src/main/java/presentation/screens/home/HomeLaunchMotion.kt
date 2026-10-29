@@ -1,6 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.screens.home
 
-/** One motion accent is chosen at random for each fresh app launch. */
+/** Optional dashboard launch accents, enabled explicitly by callers. */
 enum class HomeLaunchMotion {
     FLUID_BALANCE,
     TRANSACTION_SPOTLIGHT,
