@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ReceiptLong
@@ -62,6 +63,7 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
+import com.gebetabirr.ethiopia.domain.model.PropFirmAccountSummary
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
@@ -81,6 +83,7 @@ import com.gebetabirr.ethiopia.presentation.components.NetWorthCard
 import com.gebetabirr.ethiopia.presentation.components.MorphingFilterDock
 import com.gebetabirr.ethiopia.presentation.components.NoticeBanner
 import com.gebetabirr.ethiopia.presentation.components.PageIndicator
+import com.gebetabirr.ethiopia.presentation.components.PropFirmWalletCard
 import com.gebetabirr.ethiopia.presentation.components.SectionHeader
 import com.gebetabirr.ethiopia.presentation.components.SoftDivider
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
@@ -97,7 +100,9 @@ fun HomeScreen(
     onReviewSms: () -> Unit = {},
     cryptoEnabled: Boolean = true,
     onCryptoClick: () -> Unit = {},
-    onCryptoExchangeClick: (CryptoExchange) -> Unit = {}
+    onCryptoExchangeClick: (CryptoExchange) -> Unit = {},
+    propFirmTrackingEnabled: Boolean = false,
+    onPropFirmClick: (String?) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val accountCardCount = state.accounts.size
@@ -204,7 +209,11 @@ fun HomeScreen(
                 cryptoTransactions = state.cryptoTransactions,
                 cryptoHidden = state.hidden,
                 onOpenCrypto = onCryptoClick,
-                onCryptoExchangeClick = onCryptoExchangeClick
+                onCryptoExchangeClick = onCryptoExchangeClick,
+                propFirmTrackingEnabled = propFirmTrackingEnabled,
+                propFirmAccounts = state.propFirmAccounts,
+                propFirmHidden = state.hidden,
+                onPropFirmClick = onPropFirmClick
             )
         } else {
             LazyColumn(
@@ -348,6 +357,17 @@ fun HomeScreen(
                                 }
                             }
                         }
+                    }
+                }
+
+                if (propFirmTrackingEnabled) {
+                    item(key = "home-prop-firm-wallets") {
+                        PropFirmHomeSection(
+                            accounts = state.propFirmAccounts,
+                            hidden = state.hidden,
+                            onOpenTracker = { onPropFirmClick(null) },
+                            onAccountClick = { accountKey -> onPropFirmClick(accountKey) }
+                        )
                     }
                 }
 
@@ -568,6 +588,113 @@ private fun CryptoActivityPreview(
 }
 
 @Composable
+private fun PropFirmHomeSection(
+    accounts: List<PropFirmAccountSummary>,
+    hidden: Boolean,
+    onOpenTracker: () -> Unit,
+    onAccountClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val pagerState = rememberPagerState(pageCount = { accounts.size.coerceAtLeast(1) })
+
+    LaunchedEffect(accounts.size) {
+        if (accounts.isNotEmpty() && pagerState.currentPage >= accounts.size) {
+            pagerState.scrollToPage(accounts.lastIndex)
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SectionHeader(
+            title = stringResource(R.string.prop_firm_tracking),
+            countLabel = accounts.size.takeIf { it > 0 }?.let {
+                "${pagerState.currentPage + 1}/$it"
+            },
+            actionLabel = stringResource(
+                if (accounts.isEmpty()) R.string.prop_firm_connect_scan else R.string.view_all
+            ),
+            onActionClick = onOpenTracker
+        )
+
+        if (accounts.isEmpty()) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clickable(onClick = onOpenTracker),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.prop_firm_empty_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.prop_firm_home_empty_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3
+                        )
+                    }
+                }
+            }
+        } else {
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = 28.dp),
+                pageSpacing = 10.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) { page ->
+                accounts.getOrNull(page)?.let { account ->
+                    val swipeOffset = (
+                        pagerState.currentPage - page + pagerState.currentPageOffsetFraction
+                    ).coerceIn(-1f, 1f)
+                    PropFirmWalletCard(
+                        account = account,
+                        swipeOffset = swipeOffset,
+                        isSelected = page == pagerState.currentPage,
+                        hidden = hidden,
+                        onClick = { onAccountClick(account.accountKey) }
+                    )
+                }
+            }
+            PageIndicator(
+                pageCount = accounts.size,
+                currentPage = pagerState.currentPage,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
 private fun DashboardTopBar(
     isScanning: Boolean,
     rotation: Float,
@@ -690,7 +817,11 @@ private fun EmptyDashboard(
     cryptoTransactions: List<CryptoTransaction>,
     cryptoHidden: Boolean,
     onOpenCrypto: () -> Unit,
-    onCryptoExchangeClick: (CryptoExchange) -> Unit
+    onCryptoExchangeClick: (CryptoExchange) -> Unit,
+    propFirmTrackingEnabled: Boolean,
+    propFirmAccounts: List<PropFirmAccountSummary>,
+    propFirmHidden: Boolean,
+    onPropFirmClick: (String?) -> Unit
 ) {
     Column(
         modifier = modifier
@@ -742,6 +873,15 @@ private fun EmptyDashboard(
                 .height(52.dp)
         ) {
             Text(stringResource(R.string.try_demo_data), fontWeight = FontWeight.SemiBold)
+        }
+        if (propFirmTrackingEnabled) {
+            Spacer(modifier = Modifier.height(20.dp))
+            PropFirmHomeSection(
+                accounts = propFirmAccounts,
+                hidden = propFirmHidden,
+                onOpenTracker = { onPropFirmClick(null) },
+                onAccountClick = { accountKey -> onPropFirmClick(accountKey) }
+            )
         }
         if (cryptoEnabled) {
             Spacer(modifier = Modifier.height(20.dp))
