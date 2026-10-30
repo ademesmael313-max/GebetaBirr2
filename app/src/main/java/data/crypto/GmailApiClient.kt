@@ -119,6 +119,21 @@ class GmailApiClient @Inject constructor() {
         }
     }
 
+    private fun readApiErrorReason(connection: HttpURLConnection): String? {
+        val body = runCatching {
+            connection.errorStream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }
+        }.getOrNull().orEmpty()
+        if (body.isBlank()) return null
+
+        val error = runCatching { JSONObject(body).optJSONObject("error") }.getOrNull() ?: return null
+        val reason = error.optJSONArray("errors")
+            ?.optJSONObject(0)
+            ?.optString("reason")
+            ?.takeIf(String::isNotBlank)
+            ?: error.optString("status").takeIf(String::isNotBlank)
+        return reason?.takeIf { API_ERROR_REASON.matches(it) }
+    }
+
     private fun requestJson(token: String, path: String): JSONObject {
         val connection = (URL("$GMAIL_API/$path").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -130,11 +145,23 @@ class GmailApiClient @Inject constructor() {
         try {
             val status = connection.responseCode
             if (status !in 200..299) {
-                val message = when (status) {
-                    401 -> "Gmail access expired. Connect Gmail and try again."
-                    403 -> "Google denied Gmail API access. Check that the Gmail API and OAuth setup are enabled."
-                    429 -> "Gmail is temporarily limiting requests. Please try again later."
-                    else -> "Gmail could not return messages (HTTP $status)."
+                val apiReason = readApiErrorReason(connection)
+                val reasonNote = apiReason?.let { " (Google reason: $it)" }.orEmpty()
+                val message = when {
+                    status == 401 -> "Gmail access expired. Connect Gmail and try again."
+                    status == 403 && apiReason?.equals("accessNotConfigured", ignoreCase = true) == true ->
+                        "The Gmail API is disabled in the Google Cloud project used by this app. Enable it there, then retry."
+                    status == 403 && apiReason?.let {
+                        it.equals("insufficientPermissions", ignoreCase = true) ||
+                            it.equals("insufficient_scope", ignoreCase = true)
+                    } == true ->
+                        "Google did not grant gmail.readonly. Reconnect Gmail and approve the requested read-only access."
+                    status == 403 ->
+                        "Google denied Gmail API access (HTTP 403$reasonNote). Check Gmail API enablement, OAuth consent, test-user access, and any Workspace admin policy."
+                    status == 404 ->
+                        "Gmail returned HTTP 404$reasonNote. This app uses Gmail's standard users/me endpoint; confirm the selected Google account has an active Gmail mailbox and that the Gmail API is enabled in the same Cloud project."
+                    status == 429 -> "Gmail is temporarily limiting requests. Please try again later."
+                    else -> "Gmail could not return messages (HTTP $status$reasonNote)."
                 }
                 throw GmailApiException(message, status)
             }
@@ -161,5 +188,6 @@ class GmailApiClient @Inject constructor() {
         const val MAX_EMAILS_PER_PROP_FIRM = 50
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 25_000
+        val API_ERROR_REASON = Regex("[A-Za-z0-9_.-]{1,80}")
     }
 }
