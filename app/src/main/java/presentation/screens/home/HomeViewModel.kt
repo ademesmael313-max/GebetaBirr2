@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
+import com.gebetabirr.ethiopia.data.propfirm.PropFirmRepository
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
@@ -11,6 +12,7 @@ import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
+import com.gebetabirr.ethiopia.domain.model.PropFirmAccountSummary
 import com.gebetabirr.ethiopia.domain.model.SavingsGoal
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -30,6 +32,7 @@ data class HomeUiState(
     val accounts: List<BankAccount> = emptyList(),
     val cryptoBalances: List<CryptoBalance> = emptyList(),
     val cryptoTransactions: List<CryptoTransaction> = emptyList(),
+    val propFirmAccounts: List<PropFirmAccountSummary> = emptyList(),
     val recentTransactions: List<BankTransaction> = emptyList(),
     val internalTransferIds: Set<Long> = emptySet(),
     val totalBalance: Double = 0.0,
@@ -50,6 +53,7 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     private val repository: FinanceRepository,
     private val cryptoBalanceRepository: CryptoBalanceRepository,
+    private val propFirmRepository: PropFirmRepository,
     private val scanner: SmsInboxScanner,
     private val seeder: DemoSmsSeeder,
     private val prefs: UserPreferences
@@ -114,13 +118,20 @@ class HomeViewModel @Inject constructor(
                     isDemoData = demoLoaded
                 )
             }.collect { state ->
-                val current = _uiState.value
-                _uiState.value = state.copy(
-                    isScanning = current.isScanning,
-                    pendingSmsReviews = current.pendingSmsReviews,
-                    savingsGoal = current.savingsGoal,
-                    cryptoTransactions = current.cryptoTransactions
-                )
+                _uiState.update { current ->
+                    state.copy(
+                        isScanning = current.isScanning,
+                        pendingSmsReviews = current.pendingSmsReviews,
+                        savingsGoal = current.savingsGoal,
+                        cryptoTransactions = current.cryptoTransactions,
+                        propFirmAccounts = current.propFirmAccounts
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            propFirmRepository.accounts.collect { accounts ->
+                _uiState.update { it.copy(propFirmAccounts = accounts) }
             }
         }
         viewModelScope.launch {

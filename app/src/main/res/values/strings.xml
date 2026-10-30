@@ -128,8 +128,8 @@
     <string name="crypto_home_assets_summary">%1$d assets across %2$d exchanges</string>
     <string name="prop_firm_tracking">Prop Firm Accounts</string>
     <string name="prop_firm_feature_title">Prop firm account tracking</string>
-    <string name="prop_firm_feature_enabled_desc">Enabled; open the tracker below. Gmail scans only run when you tap Scan.</string>
-    <string name="prop_firm_feature_disabled_desc">Disabled; the tracker is hidden. Previously granted Gmail access is not revoked.</string>
+    <string name="prop_firm_feature_enabled_desc">Enabled; Prop Firm cards appear on Home, and you can open the tracker below. Gmail scans only run when you tap Scan.</string>
+    <string name="prop_firm_feature_disabled_desc">Disabled; Prop Firm cards and the tracker are hidden. Previously granted Gmail access is not revoked.</string>
     <string name="prop_firm_open_desc">Review account metrics, challenge progress and objectives, risk limits, and payouts from emails.</string>
     <string name="prop_firm_gmail_heading">Email-based account tracking</string>
     <string name="prop_firm_gmail_disclosure">Google’s read-only Gmail permission can access every message in the selected mailbox. This app searches only messages mentioning FTMO, FundedNext, Topstep, The5ers, Funding Pips, Maven, or Equity Edge with account and trading terms, up to 50 matching messages per firm per scan. Messages are processed on this phone; only explicitly parsed metrics and masked account IDs are saved, not full email bodies. Email reports are not live trading data.</string>
@@ -140,6 +140,7 @@
     <string name="prop_firm_sync_complete">%1$d account summaries updated · %2$d metrics found in %3$d matching emails.</string>
     <string name="prop_firm_empty_title">No prop-firm metrics yet</string>
     <string name="prop_firm_empty_body">Enable the tracker and scan Gmail. Only clearly labelled values from the supported firms are saved; unclear values are ignored.</string>
+    <string name="prop_firm_home_empty_body">Open the tracker to connect Gmail and scan; cards appear when supported account metrics are found.</string>
     <string name="prop_firm_data_note">Email reports can be delayed and are not live account data. Each value shows its source email date.</string>
     <string name="prop_firm_unknown_account">Account not identified</string>
     <string name="prop_firm_metric_as_of">Email date: %1$s</string>

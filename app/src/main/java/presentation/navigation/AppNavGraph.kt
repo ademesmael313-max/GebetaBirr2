@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.navigation
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -108,11 +109,15 @@ sealed class Screen(
         Icons.Outlined.AccountBalanceWallet
     )
     data object PropFirmTracking : Screen(
-        "prop_firm_tracking",
+        "prop_firm_tracking?accountKey={accountKey}",
         R.string.prop_firm_tracking,
         Icons.Filled.AccountBalanceWallet,
         Icons.Outlined.AccountBalanceWallet
-    )
+    ) {
+        fun routeFor(accountKey: String? = null): String =
+            accountKey?.let { "prop_firm_tracking?accountKey=${Uri.encode(it)}" }
+                ?: "prop_firm_tracking"
+    }
     data object Analytics : Screen("analytics", R.string.analytics, Icons.Filled.Analytics, Icons.Outlined.Analytics)
     data object Qibla : Screen("qibla", R.string.qibla, Icons.Filled.Explore, Icons.Outlined.Explore)
     data object Settings : Screen("settings", R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
@@ -315,6 +320,12 @@ fun AppNavGraph(
                 HomeScreen(
                     viewModel = viewModel,
                     cryptoEnabled = cryptoEnabled,
+                    propFirmTrackingEnabled = propFirmTrackingEnabled,
+                    onPropFirmClick = { accountKey ->
+                        if (propFirmTrackingEnabled) {
+                            navController.navigate(Screen.PropFirmTracking.routeFor(accountKey))
+                        }
+                    },
                     onCryptoClick = {
                         if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
                     },
@@ -389,9 +400,20 @@ fun AppNavGraph(
                 CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
             }
 
-            composable(Screen.PropFirmTracking.route) {
+            composable(
+                route = Screen.PropFirmTracking.route,
+                arguments = listOf(
+                    navArgument("accountKey") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    }
+                )
+            ) { entry ->
                 if (propFirmTrackingEnabled) {
-                    PropFirmTrackingScreen(onBack = { navController.popBackStack() })
+                    PropFirmTrackingScreen(
+                        onBack = { navController.popBackStack() },
+                        initialAccountKey = entry.arguments?.getString("accountKey")
+                    )
                 }
             }
 
@@ -417,7 +439,7 @@ fun AppNavGraph(
                     },
                     onOpenPropFirmTracker = {
                         if (propFirmTrackingEnabled) {
-                            navController.navigate(Screen.PropFirmTracking.route)
+                            navController.navigate(Screen.PropFirmTracking.routeFor())
                         }
                     }
                 )
