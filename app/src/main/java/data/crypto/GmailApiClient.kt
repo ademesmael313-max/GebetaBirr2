@@ -14,6 +14,16 @@ import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private const val GMAIL_API_ROOT = "https://gmail.googleapis.com/gmail/v1"
+private const val GMAIL_MESSAGES_PATH = "users/me/messages"
+
+internal fun buildGmailApiUrl(path: String): String {
+    require(!path.startsWith("http://", ignoreCase = true) && !path.startsWith("https://", ignoreCase = true)) {
+        "Gmail API request paths must be relative to the v1 API root"
+    }
+    return "$GMAIL_API_ROOT/${path.trimStart('/')}"
+}
+
 /**
  * Small, on-device Gmail REST client. It queries only selected prop-firm messages,
  * never sends message content to a GebetaBirr server, and never persists the OAuth token or full
@@ -50,7 +60,7 @@ class GmailApiClient @Inject constructor() {
             }.orEmpty()
             val json = requestJson(
                 token,
-                "$GMAIL_API/messages?maxResults=$remaining&q=$encodedQuery$pageParam"
+                "$GMAIL_MESSAGES_PATH?maxResults=$remaining&q=$encodedQuery$pageParam"
             )
             val messages = json.optJSONArray("messages") ?: break
             for (index in 0 until messages.length()) {
@@ -64,7 +74,7 @@ class GmailApiClient @Inject constructor() {
     }
 
     private fun getMessage(token: String, messageId: String): ExchangeEmail? {
-        val message = requestJson(token, "$GMAIL_API/messages/$messageId?format=full")
+        val message = requestJson(token, "$GMAIL_MESSAGES_PATH/$messageId?format=full")
         val payload = message.optJSONObject("payload") ?: return null
         val headers = payload.optJSONArray("headers")
         fun header(name: String): String = (0 until (headers?.length() ?: 0))
@@ -135,7 +145,7 @@ class GmailApiClient @Inject constructor() {
     }
 
     private fun requestJson(token: String, path: String): JSONObject {
-        val connection = (URL("$GMAIL_API/$path").openConnection() as HttpURLConnection).apply {
+        val connection = (URL(buildGmailApiUrl(path)).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
@@ -183,7 +193,6 @@ class GmailApiClient @Inject constructor() {
     ) : IOException(userMessage, cause)
 
     private companion object {
-        const val GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me"
         const val PAGE_SIZE = 100
         const val MAX_EMAILS_PER_PROP_FIRM = 50
         const val CONNECT_TIMEOUT_MS = 15_000
