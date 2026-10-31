@@ -9,6 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,9 @@ import kotlinx.coroutines.withContext
 
 private const val GMAIL_API_ROOT = "https://gmail.googleapis.com/gmail/v1"
 private const val GMAIL_MESSAGES_PATH = "users/me/messages"
+private const val GMAIL_MESSAGES_URL_PATH = "/gmail/v1/users/me/messages"
+private val SAFE_GMAIL_HOST = Regex("[a-z0-9.-]{1,253}")
+private val SAFE_CONTENT_TYPE = Regex("[A-Za-z0-9.+_-]+/[A-Za-z0-9.+_-]+")
 
 internal fun buildGmailApiUrl(path: String): String {
     require(!path.startsWith("http://", ignoreCase = true) && !path.startsWith("https://", ignoreCase = true)) {
@@ -23,6 +27,37 @@ internal fun buildGmailApiUrl(path: String): String {
     }
     return "$GMAIL_API_ROOT/${path.trimStart('/')}"
 }
+
+/** Excludes query parameters and masks any Gmail message identifier before diagnostics are shown. */
+internal fun safeGmailRequestTarget(url: URL): String {
+    val host = url.host.lowercase(Locale.ROOT)
+        .takeIf(SAFE_GMAIL_HOST::matches)
+        ?: "unknown-host"
+    val rawPath = url.path
+    val redactedPath = when {
+        rawPath == GMAIL_MESSAGES_URL_PATH -> rawPath
+        rawPath.startsWith("$GMAIL_MESSAGES_URL_PATH/") -> "$GMAIL_MESSAGES_URL_PATH/{messageId}"
+        else -> rawPath
+    }
+    val path = redactedPath
+        .map { character ->
+            if (character in 'a'..'z' || character in 'A'..'Z' || character in '0'..'9' ||
+                character in "/._%{}-"
+            ) character else '_'
+        }
+        .joinToString("")
+        .take(256)
+    return "$host${path.ifBlank { "/" }}"
+}
+
+/** Keeps only a valid media type, omitting parameters and any malformed header content. */
+internal fun safeResponseContentType(header: String?): String =
+    header
+        ?.substringBefore(';')
+        ?.trim()
+        ?.lowercase(Locale.ROOT)
+        ?.takeIf { it.length <= 128 && SAFE_CONTENT_TYPE.matches(it) }
+        ?: "unknown"
 
 /**
  * Small, on-device Gmail REST client. It queries only selected prop-firm messages,
@@ -152,9 +187,11 @@ class GmailApiClient @Inject constructor() {
             setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", "application/json")
         }
+        val requestTarget = safeGmailRequestTarget(connection.url)
         try {
             val status = connection.responseCode
             if (status !in 200..299) {
+                val responseContentType = safeResponseContentType(connection.getHeaderField("Content-Type"))
                 val apiReason = readApiErrorReason(connection)
                 val reasonNote = apiReason?.let { " (Google reason: $it)" }.orEmpty()
                 val message = when {
@@ -168,19 +205,29 @@ class GmailApiClient @Inject constructor() {
                         "Google did not grant gmail.readonly. Reconnect Gmail and approve the requested read-only access."
                     status == 403 ->
                         "Google denied Gmail API access (HTTP 403$reasonNote). Check Gmail API enablement, OAuth consent, test-user access, and any Workspace admin policy."
-                    status == 404 ->
-                        "Gmail returned HTTP 404$reasonNote. This app uses Gmail's standard users/me endpoint; confirm the selected Google account has an active Gmail mailbox and that the Gmail API is enabled in the same Cloud project."
+                    status == 404 -> "Gmail returned HTTP 404$reasonNote."
                     status == 429 -> "Gmail is temporarily limiting requests. Please try again later."
                     else -> "Gmail could not return messages (HTTP $status$reasonNote)."
                 }
-                throw GmailApiException(message, status)
+                val diagnostic = "\nDiagnostic: GET $requestTarget; response Content-Type: $responseContentType."
+                throw GmailApiException(
+                    userMessage = message + diagnostic,
+                    httpStatus = status,
+                    requestTarget = requestTarget,
+                    responseContentType = responseContentType
+                )
             }
             val response = connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
             return JSONObject(response)
         } catch (error: GmailApiException) {
             throw error
         } catch (error: Exception) {
-            throw GmailApiException("Could not reach Gmail. Check your connection and try again.", null, error)
+            throw GmailApiException(
+                "Could not reach Gmail. Check your connection and try again.",
+                null,
+                error,
+                requestTarget = requestTarget
+            )
         } finally {
             connection.disconnect()
         }
@@ -189,7 +236,9 @@ class GmailApiClient @Inject constructor() {
     class GmailApiException(
         val userMessage: String,
         val httpStatus: Int?,
-        cause: Throwable? = null
+        cause: Throwable? = null,
+        val requestTarget: String? = null,
+        val responseContentType: String? = null
     ) : IOException(userMessage, cause)
 
     private companion object {
