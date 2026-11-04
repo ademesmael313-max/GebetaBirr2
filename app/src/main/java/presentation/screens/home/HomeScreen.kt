@@ -1,5 +1,13 @@
 package com.gebetabirr.ethiopia.presentation.screens.home
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -34,6 +42,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,6 +52,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,15 +64,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
+import com.gebetabirr.ethiopia.domain.model.MobileBalanceFeedback
+import com.gebetabirr.ethiopia.domain.model.MobileBalanceSnapshot
+import com.gebetabirr.ethiopia.domain.model.MobileNetwork
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountSummary
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -73,6 +88,7 @@ import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.presentation.components.LiquidGoalCard
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
+import com.gebetabirr.ethiopia.presentation.components.MobileOperatorBalanceSection
 import com.gebetabirr.ethiopia.presentation.components.PendingSmsBanner
 import com.gebetabirr.ethiopia.presentation.components.QuickDialAction
 import com.gebetabirr.ethiopia.presentation.components.ReceiptCaptureDialog
@@ -129,6 +145,81 @@ fun HomeScreen(
     var manualEntryType by remember { mutableStateOf(TransactionType.DEBIT) }
     var manualEntryDescription by remember { mutableStateOf("") }
     var showGoalEditor by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var pendingBalanceNetwork by remember { mutableStateOf<MobileNetwork?>(null) }
+    var showUssdPermissionDialog by rememberSaveable { mutableStateOf(false) }
+    val ussdPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val network = pendingBalanceNetwork
+        pendingBalanceNetwork = null
+        if (network != null && granted) {
+            viewModel.checkMobileBalance(network)
+        } else if (network != null) {
+            viewModel.reportMobileBalanceFeedback(MobileBalanceFeedback.PERMISSION_REQUIRED)
+        }
+    }
+
+    fun checkMobileBalance(network: MobileNetwork) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            viewModel.reportMobileBalanceFeedback(MobileBalanceFeedback.UNSUPPORTED)
+        } else if (
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            viewModel.checkMobileBalance(network)
+        } else {
+            pendingBalanceNetwork = network
+            showUssdPermissionDialog = true
+        }
+    }
+
+    fun dialMobileBalance(network: MobileNetwork) {
+        viewModel.reportMobileBalanceFeedback(MobileBalanceFeedback.MANUAL_DIAL)
+        try {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_DIAL,
+                    Uri.parse("tel:${Uri.encode(network.ussdCode)}")
+                )
+            )
+        } catch (_: ActivityNotFoundException) {
+            viewModel.reportMobileBalanceFeedback(MobileBalanceFeedback.UNAVAILABLE)
+        }
+    }
+
+    if (showUssdPermissionDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showUssdPermissionDialog = false
+                pendingBalanceNetwork = null
+            },
+            title = { Text(stringResource(R.string.mobile_balance_permission_title)) },
+            text = { Text(stringResource(R.string.mobile_balance_permission_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val network = pendingBalanceNetwork
+                    showUssdPermissionDialog = false
+                    if (network != null) {
+                        ussdPermissionLauncher.launch(Manifest.permission.CALL_PHONE)
+                    } else {
+                        pendingBalanceNetwork = null
+                    }
+                }) {
+                    Text(stringResource(R.string.crypto_continue))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showUssdPermissionDialog = false
+                    pendingBalanceNetwork = null
+                }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
     LaunchedEffect(state.isDemoData) {
         if (!state.isDemoData) bannerDismissed = false
     }
@@ -213,7 +304,12 @@ fun HomeScreen(
                 propFirmTrackingEnabled = propFirmTrackingEnabled,
                 propFirmAccounts = state.propFirmAccounts,
                 propFirmHidden = state.hidden,
-                onPropFirmClick = onPropFirmClick
+                onPropFirmClick = onPropFirmClick,
+                mobileBalanceSnapshots = state.mobileBalanceSnapshots,
+                checkingMobileBalance = state.checkingMobileBalance,
+                mobileBalanceFeedback = state.mobileBalanceFeedback,
+                onCheckMobileBalance = ::checkMobileBalance,
+                onDialMobileBalance = ::dialMobileBalance
             )
         } else {
             LazyColumn(
@@ -358,6 +454,17 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+
+                item(key = "home-mobile-operator-balances") {
+                    MobileOperatorBalanceSection(
+                        snapshots = state.mobileBalanceSnapshots,
+                        hidden = state.hidden,
+                        checkingNetwork = state.checkingMobileBalance,
+                        feedback = state.mobileBalanceFeedback,
+                        onCheck = ::checkMobileBalance,
+                        onDialManually = ::dialMobileBalance
+                    )
                 }
 
                 if (propFirmTrackingEnabled) {
@@ -821,7 +928,12 @@ private fun EmptyDashboard(
     propFirmTrackingEnabled: Boolean,
     propFirmAccounts: List<PropFirmAccountSummary>,
     propFirmHidden: Boolean,
-    onPropFirmClick: (String?) -> Unit
+    onPropFirmClick: (String?) -> Unit,
+    mobileBalanceSnapshots: List<MobileBalanceSnapshot>,
+    checkingMobileBalance: MobileNetwork?,
+    mobileBalanceFeedback: MobileBalanceFeedback?,
+    onCheckMobileBalance: (MobileNetwork) -> Unit,
+    onDialMobileBalance: (MobileNetwork) -> Unit
 ) {
     Column(
         modifier = modifier
@@ -874,6 +986,15 @@ private fun EmptyDashboard(
         ) {
             Text(stringResource(R.string.try_demo_data), fontWeight = FontWeight.SemiBold)
         }
+        Spacer(modifier = Modifier.height(24.dp))
+        MobileOperatorBalanceSection(
+            snapshots = mobileBalanceSnapshots,
+            hidden = cryptoHidden,
+            checkingNetwork = checkingMobileBalance,
+            feedback = mobileBalanceFeedback,
+            onCheck = onCheckMobileBalance,
+            onDialManually = onDialMobileBalance
+        )
         if (propFirmTrackingEnabled) {
             Spacer(modifier = Modifier.height(20.dp))
             PropFirmHomeSection(

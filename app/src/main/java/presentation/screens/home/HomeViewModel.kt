@@ -7,11 +7,16 @@ import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.propfirm.PropFirmRepository
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
+import com.gebetabirr.ethiopia.data.sms.MobileBalanceParser
+import com.gebetabirr.ethiopia.data.sms.MobileBalanceUssdClient
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
+import com.gebetabirr.ethiopia.domain.model.MobileBalanceFeedback
+import com.gebetabirr.ethiopia.domain.model.MobileBalanceSnapshot
+import com.gebetabirr.ethiopia.domain.model.MobileNetwork
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountSummary
 import com.gebetabirr.ethiopia.domain.model.SavingsGoal
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
@@ -19,6 +24,7 @@ import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +38,9 @@ data class HomeUiState(
     val accounts: List<BankAccount> = emptyList(),
     val cryptoBalances: List<CryptoBalance> = emptyList(),
     val cryptoTransactions: List<CryptoTransaction> = emptyList(),
+    val mobileBalanceSnapshots: List<MobileBalanceSnapshot> = emptyList(),
+    val checkingMobileBalance: MobileNetwork? = null,
+    val mobileBalanceFeedback: MobileBalanceFeedback? = null,
     val propFirmAccounts: List<PropFirmAccountSummary> = emptyList(),
     val recentTransactions: List<BankTransaction> = emptyList(),
     val internalTransferIds: Set<Long> = emptySet(),
@@ -56,6 +65,8 @@ class HomeViewModel @Inject constructor(
     private val propFirmRepository: PropFirmRepository,
     private val scanner: SmsInboxScanner,
     private val seeder: DemoSmsSeeder,
+    private val mobileBalanceParser: MobileBalanceParser,
+    private val mobileBalanceUssdClient: MobileBalanceUssdClient,
     private val prefs: UserPreferences
 ) : ViewModel() {
 
@@ -124,6 +135,9 @@ class HomeViewModel @Inject constructor(
                         pendingSmsReviews = current.pendingSmsReviews,
                         savingsGoal = current.savingsGoal,
                         cryptoTransactions = current.cryptoTransactions,
+                        mobileBalanceSnapshots = current.mobileBalanceSnapshots,
+                        checkingMobileBalance = current.checkingMobileBalance,
+                        mobileBalanceFeedback = current.mobileBalanceFeedback,
                         propFirmAccounts = current.propFirmAccounts
                     )
                 }
@@ -146,7 +160,19 @@ class HomeViewModel @Inject constructor(
         }
         viewModelScope.launch {
             prefs.savingsGoal.collect { goal ->
-                _uiState.value = _uiState.value.copy(savingsGoal = goal)
+                _uiState.update { it.copy(savingsGoal = goal) }
+            }
+        }
+        viewModelScope.launch {
+            prefs.mobileBalanceSnapshots.collect { snapshots ->
+                _uiState.update { current ->
+                    current.copy(
+                        mobileBalanceSnapshots = snapshots,
+                        mobileBalanceFeedback = if (
+                            snapshots.isNotEmpty() && snapshots != current.mobileBalanceSnapshots
+                        ) null else current.mobileBalanceFeedback
+                    )
+                }
             }
         }
     }
@@ -172,6 +198,62 @@ class HomeViewModel @Inject constructor(
             } finally {
                 _uiState.value = _uiState.value.copy(isScanning = false)
             }
+        }
+    }
+
+    fun checkMobileBalance(network: MobileNetwork) {
+        if (_uiState.value.checkingMobileBalance != null) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(checkingMobileBalance = network, mobileBalanceFeedback = null)
+            }
+            try {
+                val response = mobileBalanceUssdClient.request(network)
+                val snapshot = mobileBalanceParser.parseUssd(
+                    network = network,
+                    response = response,
+                    timestamp = System.currentTimeMillis()
+                )
+                if (snapshot == null) {
+                    _uiState.update {
+                        it.copy(
+                            checkingMobileBalance = null,
+                            mobileBalanceFeedback = MobileBalanceFeedback.UNRECOGNIZED_RESPONSE
+                        )
+                    }
+                } else {
+                    prefs.saveMobileBalanceSnapshot(snapshot)
+                    _uiState.update {
+                        it.copy(checkingMobileBalance = null, mobileBalanceFeedback = null)
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: MobileBalanceUssdClient.MobileBalanceUssdException) {
+                val feedback = when (error.failure) {
+                    MobileBalanceUssdClient.Failure.PERMISSION_REQUIRED ->
+                        MobileBalanceFeedback.PERMISSION_REQUIRED
+                    MobileBalanceUssdClient.Failure.UNSUPPORTED -> MobileBalanceFeedback.UNSUPPORTED
+                    MobileBalanceUssdClient.Failure.UNAVAILABLE -> MobileBalanceFeedback.UNAVAILABLE
+                    MobileBalanceUssdClient.Failure.REQUEST_FAILED -> MobileBalanceFeedback.REQUEST_FAILED
+                }
+                _uiState.update {
+                    it.copy(checkingMobileBalance = null, mobileBalanceFeedback = feedback)
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        checkingMobileBalance = null,
+                        mobileBalanceFeedback = MobileBalanceFeedback.REQUEST_FAILED
+                    )
+                }
+            }
+        }
+    }
+
+    fun reportMobileBalanceFeedback(feedback: MobileBalanceFeedback) {
+        _uiState.update {
+            it.copy(checkingMobileBalance = null, mobileBalanceFeedback = feedback)
         }
     }
 
