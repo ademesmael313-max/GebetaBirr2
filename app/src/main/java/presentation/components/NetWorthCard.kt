@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,8 +48,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gebetabirr.ethiopia.R
-import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
-import com.gebetabirr.ethiopia.presentation.theme.DebitRed
+import com.gebetabirr.ethiopia.presentation.theme.Emerald500
+import com.gebetabirr.ethiopia.presentation.theme.Emerald700
+import com.gebetabirr.ethiopia.presentation.theme.Emerald900
+import com.gebetabirr.ethiopia.presentation.theme.Gold500
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -68,10 +71,11 @@ fun NetWorthCard(
     playLaunchWave: Boolean = false,
     animateTotalOnLaunch: Boolean = false
 ) {
-    val neutral = MaterialTheme.colorScheme.onSurfaceVariant
-    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val statusColor = if (netFlow >= 0) CreditGreen else DebitRed
+    val neutral = Color.White.copy(alpha = 0.72f)
+    val onSurfaceColor = Color.White
+    val positiveColor = Color(0xFFB5F0D0)
+    val negativeColor = Color(0xFFFFB4AB)
+    val statusColor = if (netFlow >= 0) positiveColor else negativeColor
     val density = LocalDensity.current
     val swipeTilt = remember { Animatable(0f) }
     val launchWaveProgress = remember { Animatable(0f) }
@@ -164,24 +168,37 @@ fun NetWorthCard(
                     }
                 )
             },
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = Emerald900),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val horizontalShift = swipeTilt.value * size.width * 0.12f
                 drawRect(
                     brush = Brush.linearGradient(
-                        colors = listOf(
-                            primaryColor.copy(alpha = 0.08f),
-                            statusColor.copy(alpha = 0.12f),
-                            primaryColor.copy(alpha = 0.03f)
-                        ),
+                        colors = listOf(Emerald900, Emerald700, Emerald500),
                         start = Offset(horizontalShift, 0f),
                         end = Offset(size.width + horizontalShift, size.height)
                     )
+                )
+                val haloCenter = Offset(size.width * 0.96f, size.height * 0.03f)
+                drawCircle(
+                    color = Gold500.copy(alpha = 0.10f),
+                    radius = size.minDimension * 0.44f,
+                    center = haloCenter
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.12f),
+                    radius = size.minDimension * 0.43f,
+                    center = haloCenter,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.04f),
+                    radius = size.minDimension * 0.29f,
+                    center = haloCenter
                 )
 
                 val canvasWidth = size.width
@@ -224,7 +241,7 @@ fun NetWorthCard(
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
+                            .background(Gold500)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
@@ -240,7 +257,7 @@ fun NetWorthCard(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                            .background(Color.White.copy(alpha = 0.12f))
                     ) {
                         Icon(
                             imageVector = if (hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
@@ -260,13 +277,13 @@ fun NetWorthCard(
                         text = CurrencyUtils.formatAmountHidden(displayedTotal, hidden),
                         style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp),
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = Color.White,
                         maxLines = 1
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                        color = Color.White.copy(alpha = 0.13f)
                     ) {
                         Text(
                             text = stringResource(R.string.currency_etb_code),
@@ -279,7 +296,12 @@ fun NetWorthCard(
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
-                SoftDivider()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(Color.White.copy(alpha = 0.16f))
+                )
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -287,20 +309,24 @@ fun NetWorthCard(
                         icon = Icons.Rounded.TrendingUp,
                         label = stringResource(R.string.today_in),
                         value = CurrencyUtils.formatSignedAmount(todayIn, isCredit = true, hidden = hidden),
-                        tint = CreditGreen,
+                        tint = positiveColor,
+                        valueColor = Color.White,
+                        labelColor = neutral,
                         modifier = Modifier.weight(1f)
                     )
                     Box(
                         modifier = Modifier
                             .width(1.dp)
                             .height(34.dp)
-                            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                            .background(Color.White.copy(alpha = 0.16f))
                     )
                     StatItem(
                         icon = Icons.Rounded.TrendingDown,
                         label = stringResource(R.string.today_out),
                         value = CurrencyUtils.formatSignedAmount(todayOut, isCredit = false, hidden = hidden),
-                        tint = DebitRed,
+                        tint = negativeColor,
+                        valueColor = Color.White,
+                        labelColor = neutral,
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 12.dp)
@@ -309,18 +335,19 @@ fun NetWorthCard(
                         modifier = Modifier
                             .width(1.dp)
                             .height(34.dp)
-                            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                            .background(Color.White.copy(alpha = 0.16f))
                     )
                     StatItem(
-                        icon = Icons.Rounded.TrendingUp,
+                        icon = if (netFlow >= 0) Icons.Rounded.TrendingUp else Icons.Rounded.TrendingDown,
                         label = stringResource(R.string.net_flow),
                         value = CurrencyUtils.formatSignedAmount(
                             kotlin.math.abs(netFlow),
                             isCredit = netFlow >= 0,
                             hidden = hidden
                         ),
-                        tint = if (netFlow >= 0) CreditGreen else DebitRed,
-                        valueColor = if (netFlow >= 0) CreditGreen else DebitRed,
+                        tint = statusColor,
+                        valueColor = statusColor,
+                        labelColor = neutral,
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 12.dp)
