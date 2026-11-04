@@ -8,6 +8,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.gebetabirr.ethiopia.domain.model.CategoryLimit
+import com.gebetabirr.ethiopia.domain.model.MobileBalanceKind
+import com.gebetabirr.ethiopia.domain.model.MobileBalanceMetric
+import com.gebetabirr.ethiopia.domain.model.MobileBalanceSnapshot
+import com.gebetabirr.ethiopia.domain.model.MobileBalanceUnit
+import com.gebetabirr.ethiopia.domain.model.MobileNetwork
 import com.gebetabirr.ethiopia.domain.model.SavingsGoal
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +45,8 @@ class UserPreferences @Inject constructor(
         val SAVINGS_GOAL = stringPreferencesKey("savings_goal")
         val CATEGORY_LIMIT = stringPreferencesKey("category_limit")
         val NOTIFICATION_CAPTURE_ENABLED = booleanPreferencesKey("notification_capture_enabled")
+        val MOBILE_BALANCE_ETHIO_TELECOM = stringPreferencesKey("mobile_balance_ethio_telecom")
+        val MOBILE_BALANCE_SAFARICOM = stringPreferencesKey("mobile_balance_safaricom")
     }
 
     val isOnboardingComplete: Flow<Boolean> = context.dataStore.data.map {
@@ -107,6 +114,29 @@ class UserPreferences @Inject constructor(
 
     val isNotificationCaptureEnabled: Flow<Boolean> = context.dataStore.data.map {
         it[Keys.NOTIFICATION_CAPTURE_ENABLED] ?: false
+    }
+
+    /** Stores parsed balance values only; carrier message/USSD response text is never persisted. */
+    val mobileBalanceSnapshots: Flow<List<MobileBalanceSnapshot>> = context.dataStore.data.map { preferences ->
+        listOf(
+            MobileNetwork.ETHIO_TELECOM to Keys.MOBILE_BALANCE_ETHIO_TELECOM,
+            MobileNetwork.SAFARICOM to Keys.MOBILE_BALANCE_SAFARICOM
+        ).mapNotNull { (network, key) ->
+            preferences[key]?.let { decodeMobileBalanceSnapshot(network, it) }
+        }
+    }
+
+    suspend fun saveMobileBalanceSnapshot(snapshot: MobileBalanceSnapshot) {
+        val key = when (snapshot.network) {
+            MobileNetwork.ETHIO_TELECOM -> Keys.MOBILE_BALANCE_ETHIO_TELECOM
+            MobileNetwork.SAFARICOM -> Keys.MOBILE_BALANCE_SAFARICOM
+        }
+        context.dataStore.edit { preferences ->
+            val existing = preferences[key]?.let { decodeMobileBalanceSnapshot(snapshot.network, it) }
+            if (existing == null || snapshot.updatedAtEpochMs >= existing.updatedAtEpochMs) {
+                preferences[key] = encodeMobileBalanceSnapshot(snapshot)
+            }
+        }
     }
 
     suspend fun isDemoDataLoaded(): Boolean =
@@ -177,6 +207,41 @@ class UserPreferences @Inject constructor(
     suspend fun setNotificationCaptureEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.NOTIFICATION_CAPTURE_ENABLED] = enabled }
     }
+}
+
+private fun encodeMobileBalanceSnapshot(snapshot: MobileBalanceSnapshot): String {
+    val encodedMetrics = snapshot.metrics.joinToString(";") { metric ->
+        "${metric.kind.name},${metric.amount},${metric.unit.name}"
+    }
+    return "${snapshot.updatedAtEpochMs}|$encodedMetrics"
+}
+
+private fun decodeMobileBalanceSnapshot(
+    network: MobileNetwork,
+    encoded: String
+): MobileBalanceSnapshot? {
+    val parts = encoded.split('|', limit = 2)
+    val updatedAt = parts.firstOrNull()?.toLongOrNull()?.takeIf { it > 0L } ?: return null
+    val metrics = parts.getOrNull(1)
+        ?.split(';')
+        .orEmpty()
+        .mapNotNull { entry ->
+            val fields = entry.split(',', limit = 3)
+            val kind = fields.getOrNull(0)?.let { stored ->
+                MobileBalanceKind.entries.firstOrNull { it.name == stored }
+            } ?: return@mapNotNull null
+            val amount = fields.getOrNull(1)?.toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it >= 0.0 }
+                ?: return@mapNotNull null
+            val unit = fields.getOrNull(2)?.let { stored ->
+                MobileBalanceUnit.entries.firstOrNull { it.name == stored }
+            } ?: return@mapNotNull null
+            MobileBalanceMetric(kind, amount, unit)
+        }
+        .distinctBy(MobileBalanceMetric::kind)
+        .take(6)
+    if (metrics.isEmpty()) return null
+    return MobileBalanceSnapshot(network, metrics, updatedAt)
 }
 
 private fun String.isValidFourDigitPin(): Boolean =
