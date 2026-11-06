@@ -70,8 +70,6 @@
     <string name="no_transactions_yet">No transactions yet. Scan your SMS to import them.</string>
     <string name="no_transactions_for_filter">No recent transactions match this filter.</string>
     <string name="transaction_spotlight_hint">Swipe a transaction right to spotlight it; swipe left to collapse. Tap to read the full message.</string>
-    <string name="tx_spotlight_account">Account: %1$s</string>
-    <string name="tx_spotlight_counterparty">Counterparty: %1$s</string>
     <string name="tx_spotlight_tap_message">Tap the transaction to open the full original message.</string>
 
     <!-- Transactions -->
@@ -82,6 +80,7 @@
     <string name="close">Close</string>
     <string name="tx_from">From</string>
     <string name="tx_to">To</string>
+    <string name="tx_unknown_party">Unknown</string>
     <string name="review_sms">Review SMS</string>
     <string name="review_sms_count">%1$d to review</string>
     <string name="review_sms_intro">Check messages the parser could not confidently read. The original SMS stays attached to any imported transaction.</string>

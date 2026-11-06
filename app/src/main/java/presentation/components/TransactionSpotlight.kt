@@ -25,8 +25,8 @@ import androidx.compose.ui.semantics.Role
 
 @Composable
 internal fun TransactionSpotlight(
-    bankName: String,
-    counterparty: String?,
+    fromParty: String,
+    toParty: String,
     description: String,
     timestamp: Long,
     amount: Double,
@@ -67,19 +67,19 @@ internal fun TransactionSpotlight(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = stringResource(R.string.tx_spotlight_account, bankName),
+                text = "${stringResource(R.string.tx_from)} $fromParty",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
-            counterparty?.takeIf(String::isNotBlank)?.let {
-                Text(
-                    text = stringResource(R.string.tx_spotlight_counterparty, it),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = "${stringResource(R.string.tx_to)} $toParty",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             Text(
                 text = DateUtils.formatDateTime(timestamp),
                 style = MaterialTheme.typography.labelSmall,

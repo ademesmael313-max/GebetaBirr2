@@ -77,6 +77,22 @@ fun TransactionItem(
     var isSpotlightExpanded by remember(transaction.id) { mutableStateOf(false) }
     var userInteracted by remember(transaction.id) { mutableStateOf(false) }
     val gestureThresholdPx = with(LocalDensity.current) { 40.dp.toPx() }
+    val ownAccount = transaction.accountMask
+        .takeIf { it.isNotBlank() && it != "****0000" }
+        ?.let { "${bankInfo.name} • $it" }
+        ?: bankInfo.name
+    val counterpartyParts = listOfNotNull(
+        transaction.counterpartyName?.trim()?.takeIf(String::isNotBlank),
+        transaction.counterpartyMask?.trim()?.takeIf { it.isNotBlank() && it != "****0000" }
+    ).distinct()
+    val counterparty = if (counterpartyParts.isEmpty()) {
+        stringResource(R.string.tx_unknown_party)
+    } else {
+        counterpartyParts.joinToString(" • ")
+    }
+    val hasCounterpartyDetails = counterpartyParts.isNotEmpty()
+    val fromParty = if (isCredit) counterparty else ownAccount
+    val toParty = if (isCredit) ownAccount else counterparty
 
     LaunchedEffect(transaction.id, spotlightOnLaunch) {
         if (spotlightOnLaunch && !userInteracted) {
@@ -219,9 +235,6 @@ fun TransactionItem(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Prefer the transfer counterparty (sender/receiver) — it belongs to this
-                // transaction — and fall back to the generic SMS description.
-                val counterparty = transaction.counterpartyName ?: transaction.counterpartyMask
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = bankInfo.name,
@@ -232,23 +245,28 @@ fun TransactionItem(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (counterparty != null) {
-                            val direction = stringResource(
-                                if (isCredit) R.string.tx_from else R.string.tx_to
-                            )
-                            val who = listOfNotNull(
-                                transaction.counterpartyName,
-                                transaction.counterpartyMask
-                            ).joinToString(" • ")
-                            "$direction $who"
-                        } else {
-                            transaction.description
-                        },
+                        text = "${stringResource(R.string.tx_from)} $fromParty",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Text(
+                        text = "${stringResource(R.string.tx_to)} $toParty",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!hasCounterpartyDetails && transaction.description.isNotBlank()) {
+                        Text(
+                            text = transaction.description,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     if (isInternalTransfer) {
                         Surface(
                             shape = RoundedCornerShape(50),
@@ -305,8 +323,8 @@ fun TransactionItem(
                 ) + fadeOut()
             ) {
                 TransactionSpotlight(
-                    bankName = bankInfo.name,
-                    counterparty = transaction.counterpartyName ?: transaction.counterpartyMask,
+                    fromParty = fromParty,
+                    toParty = toParty,
                     description = transaction.description,
                     timestamp = transaction.timestamp,
                     amount = transaction.amount,
