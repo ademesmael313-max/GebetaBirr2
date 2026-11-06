@@ -114,7 +114,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenCrypto: () -> Unit,
     onManageCryptoConnections: () -> Unit,
-    onOpenPropFirmTracker: () -> Unit
+    onOpenPropFirmTracker: () -> Unit,
+    onOpenTradingJournal: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -324,6 +325,13 @@ fun SettingsScreen(
                             title = stringResource(R.string.crypto_api_connections),
                             subtitle = stringResource(R.string.crypto_api_connections_desc),
                             onClick = onManageCryptoConnections
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                        SettingsRow(
+                            icon = Icons.Default.Refresh,
+                            title = stringResource(R.string.trade_journal_title),
+                            subtitle = stringResource(R.string.trade_journal_settings_desc),
+                            onClick = onOpenTradingJournal
                         )
                     }
                 }
