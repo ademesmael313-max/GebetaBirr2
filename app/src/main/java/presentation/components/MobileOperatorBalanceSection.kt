@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,23 +115,26 @@ private fun MobileBalanceCard(
         MobileNetwork.ETHIO_TELECOM -> Color(0xFF12834B)
         MobileNetwork.SAFARICOM -> Color(0xFF2A8A47)
     }
+    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val balanceAccent = if (darkTheme) Color(0xFF9BE8B2) else brandColor
     val mainCredit = snapshot?.metrics?.firstOrNull { it.kind == MobileBalanceKind.AIRTIME }
 
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        border = BorderStroke(1.dp, brandColor.copy(alpha = if (darkTheme) 0.32f else 0.18f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.layout.Box(
-                    modifier = Modifier.size(32.dp).background(brandColor, CircleShape),
+                    modifier = Modifier.size(34.dp).background(brandColor.copy(alpha = 0.13f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = if (network == MobileNetwork.ETHIO_TELECOM) "E" else "S",
-                        color = Color.White,
+                        color = balanceAccent,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleSmall
                     )
@@ -158,6 +163,7 @@ private fun MobileBalanceCard(
                     },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
+                    color = if (mainCredit != null) balanceAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
