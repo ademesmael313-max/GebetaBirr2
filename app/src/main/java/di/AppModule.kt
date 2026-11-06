@@ -11,6 +11,7 @@ import com.gebetabirr.ethiopia.data.local.dao.CryptoTransactionDao
 import com.gebetabirr.ethiopia.data.local.dao.PropFirmMetricDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
+import com.gebetabirr.ethiopia.data.local.dao.TradeJournalDao
 import com.gebetabirr.ethiopia.data.repository.FinanceRepositoryImpl
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import dagger.Binds
@@ -149,6 +150,42 @@ object DatabaseModule {
         }
     }
 
+    /** v7 → v8: local-first trading journal entries linked to optional Notion pages. */
+    private val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS trading_journal_entries (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    symbol TEXT NOT NULL,
+                    side TEXT NOT NULL,
+                    tradeTimeEpochMs INTEGER NOT NULL,
+                    entryPrice REAL,
+                    exitPrice REAL,
+                    lotSize REAL,
+                    pnl REAL,
+                    outcome TEXT NOT NULL,
+                    strategy TEXT,
+                    riskRewardRatio TEXT,
+                    psychologyTags TEXT NOT NULL,
+                    notes TEXT NOT NULL,
+                    notionPageId TEXT,
+                    updatedAtEpochMs INTEGER NOT NULL,
+                    lastSyncedAtEpochMs INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_trading_journal_entries_notionPageId " +
+                    "ON trading_journal_entries(notionPageId)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_trading_journal_entries_tradeTimeEpochMs " +
+                    "ON trading_journal_entries(tradeTimeEpochMs)"
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -162,7 +199,8 @@ object DatabaseModule {
             MIGRATION_3_4,
             MIGRATION_4_5,
             MIGRATION_5_6,
-            MIGRATION_6_7
+            MIGRATION_6_7,
+            MIGRATION_7_8
         ).build()
     }
 
@@ -183,6 +221,9 @@ object DatabaseModule {
 
     @Provides
     fun providePropFirmMetricDao(db: AppDatabase): PropFirmMetricDao = db.propFirmMetricDao()
+
+    @Provides
+    fun provideTradeJournalDao(db: AppDatabase): TradeJournalDao = db.tradeJournalDao()
 }
 
 @Module

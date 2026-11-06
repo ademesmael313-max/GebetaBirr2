@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.propfirm.PropFirmRepository
+import com.gebetabirr.ethiopia.data.notion.TradeJournalRepository
 import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
@@ -41,6 +42,7 @@ class SettingsViewModel @Inject constructor(
     private val repository: FinanceRepository,
     private val cryptoBalanceRepository: CryptoBalanceRepository,
     private val propFirmRepository: PropFirmRepository,
+    private val tradeJournalRepository: TradeJournalRepository,
     private val scanner: SmsInboxScanner,
     private val seeder: DemoSmsSeeder
 ) : ViewModel() {
@@ -125,6 +127,7 @@ class SettingsViewModel @Inject constructor(
             repository.deleteAllData()
             cryptoBalanceRepository.clearLocalCryptoData()
             propFirmRepository.clearLocalMetrics()
+            tradeJournalRepository.clearLocalEntries()
         }
     }
 

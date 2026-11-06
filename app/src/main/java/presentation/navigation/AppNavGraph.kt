@@ -81,6 +81,8 @@ import com.gebetabirr.ethiopia.presentation.screens.review.ReviewSmsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsScreen
 import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.qibla.QiblaScreen
+import com.gebetabirr.ethiopia.presentation.screens.tradingjournal.TradeJournalScreen
+import com.gebetabirr.ethiopia.presentation.screens.tradingjournal.TradeJournalViewModel
 
 sealed class Screen(
     val route: String,
@@ -119,6 +121,12 @@ sealed class Screen(
                 ?: "prop_firm_tracking"
     }
     data object Analytics : Screen("analytics", R.string.analytics, Icons.Filled.Analytics, Icons.Outlined.Analytics)
+    data object TradeJournal : Screen(
+        "trade_journal",
+        R.string.trade_journal_title,
+        Icons.Filled.Analytics,
+        Icons.Outlined.Analytics
+    )
     data object Qibla : Screen("qibla", R.string.qibla, Icons.Filled.Explore, Icons.Outlined.Explore)
     data object Settings : Screen("settings", R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
     data object Detail : Screen("detail/{bankCode}", R.string.tab_banks, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance)
@@ -339,6 +347,9 @@ fun AppNavGraph(
                         navController.navigate("detail/$bankCode")
                     },
                     onReviewSms = { navController.navigate(Screen.ReviewSms.route) },
+                    onOpenTradingJournal = {
+                        navController.navigate(Screen.TradeJournal.route)
+                    },
                     onSeeAllTransactions = {
                         navController.navigate(Screen.Transactions.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
@@ -417,9 +428,20 @@ fun AppNavGraph(
                 }
             }
 
+            composable(Screen.TradeJournal.route) {
+                val viewModel: TradeJournalViewModel = hiltViewModel()
+                TradeJournalScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
             composable(Screen.Analytics.route) {
                 val viewModel: AnalyticsViewModel = hiltViewModel()
-                AnalyticsScreen(viewModel = viewModel)
+                AnalyticsScreen(
+                    viewModel = viewModel,
+                    onOpenTradingJournal = { navController.navigate(Screen.TradeJournal.route) }
+                )
             }
 
             composable(Screen.Qibla.route) {
@@ -441,6 +463,9 @@ fun AppNavGraph(
                         if (propFirmTrackingEnabled) {
                             navController.navigate(Screen.PropFirmTracking.routeFor())
                         }
+                    },
+                    onOpenTradingJournal = {
+                        navController.navigate(Screen.TradeJournal.route)
                     }
                 )
             }
