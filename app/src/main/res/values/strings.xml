@@ -266,7 +266,9 @@
     <string name="recurring_estimate_note">Estimates are based on repeated transaction timing and amount.</string>
     <string name="internal_transfers_excluded">%1$d matched internal transfers excluded from income and expense totals.</string>
     <string name="trade_journal_title">Trading Journal</string>
-    <string name="trade_journal_home_desc">Log trades and review your performance.</string>
+    <string name="trade_journal_home_desc">All-time performance and your latest trades.</string>
+    <string name="trade_journal_home_empty">Your all-time performance and recent trades will appear here once you log a trade.</string>
+    <string name="trade_journal_recent_trades">Recent trades</string>
     <string name="trade_journal_analytics_desc">Open weekly/monthly win rate, P&amp;L, streaks, pair filters, and your trade notes.</string>
     <string name="trade_journal_settings_desc">Record trades, review weekly and monthly P&amp;L, and manage Notion sync.</string>
     <string name="trade_journal_add">Add trade</string>
