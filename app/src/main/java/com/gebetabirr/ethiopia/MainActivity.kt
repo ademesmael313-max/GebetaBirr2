@@ -32,7 +32,6 @@ import androidx.lifecycle.lifecycleScope
 import com.gebetabirr.ethiopia.data.local.datastore.AppLockSettings
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.presentation.navigation.AppNavGraph
-import com.gebetabirr.ethiopia.presentation.screens.home.HomeLaunchMotion
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinLockScreen
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
 import com.gebetabirr.ethiopia.presentation.screens.onboarding.OnboardingScreen
@@ -133,9 +132,7 @@ class MainActivity : FragmentActivity() {
                                 AppNavGraph(
                                     cryptoEnabled = cryptoEnabled,
                                     propFirmTrackingEnabled = propFirmTrackingEnabled,
-                                    launchMotion = HomeLaunchMotion.MORPHING_FILTER_DOCK,
-                                    playLaunchMotion = false,
-                                    animateTotalOnLaunch = false
+                                    playLaunchMotion = false
                                 )
                             }
                         }

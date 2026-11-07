@@ -23,6 +23,9 @@
     <string name="tab_banks">Banks</string>
     <string name="tab_wallets">Wallets</string>
     <string name="tab_home">Home</string>
+    <string name="tab_more">More</string>
+    <string name="more_tools_heading">More tools</string>
+    <string name="more_tools_subtitle">Additional ways to manage your money and tools.</string>
     <string name="dashboard_title">Gebeta SMS</string>
     <string name="greeting_morning">Good morning</string>
     <string name="greeting_afternoon">Good afternoon</string>
@@ -31,7 +34,8 @@
     <string name="accounts_count">%1$d accounts</string>
     <string name="show_balances">Show balances</string>
     <string name="hide_balances">Hide balances</string>
-    <string name="total_net_worth">TOTAL NET WORTH</string>
+    <string name="total_net_worth">Total net worth</string>
+    <string name="net_worth_accounts_summary">Across your linked accounts</string>
     <string name="today_in">Today In</string>
     <string name="today_out">Today Out</string>
     <string name="net_flow">Net Flow</string>

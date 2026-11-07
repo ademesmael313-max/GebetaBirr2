@@ -21,6 +21,9 @@
     <string name="tab_banks">ባንኮች</string>
     <string name="tab_wallets">ቦርሳዎች</string>
     <string name="tab_home">መነሻ</string>
+    <string name="tab_more">ተጨማሪ</string>
+    <string name="more_tools_heading">ተጨማሪ መሳሪያዎች</string>
+    <string name="more_tools_subtitle">ገንዘብዎንና መሳሪያዎችዎን ለማስተዳደር ተጨማሪ አማራጮች።</string>
     <string name="dashboard_title">Gebeta SMS</string>
     <string name="greeting_morning">እንደምን አደሩ</string>
     <string name="greeting_afternoon">እንደምን ዋሉ</string>
@@ -30,6 +33,7 @@
     <string name="show_balances">ቀሪ ሂሳቦችን አሳይ</string>
     <string name="hide_balances">ቀሪ ሂሳቦችን ደብቅ</string>
     <string name="total_net_worth">አጠቃላይ የተጣራ ሀብት</string>
+    <string name="net_worth_accounts_summary">በተገናኙ መለያዎች ላይ</string>
     <string name="today_in">ዛሬ ገቢ</string>
     <string name="today_out">ዛሬ ወጪ</string>
     <string name="net_flow">የተጣራ ፍሰት</string>

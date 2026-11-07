@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Analytics
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -42,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,13 +68,13 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsScreen
 import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsViewModel
+import com.gebetabirr.ethiopia.presentation.screens.more.MoreScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailViewModel
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoBalancesScreen
 import com.gebetabirr.ethiopia.presentation.screens.settings.CryptoExchangeConnectionsScreen
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoExchangeDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmTrackingScreen
-import com.gebetabirr.ethiopia.presentation.screens.home.HomeLaunchMotion
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeViewModel
 import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsScreen
@@ -121,6 +124,7 @@ sealed class Screen(
                 ?: "prop_firm_tracking"
     }
     data object Analytics : Screen("analytics", R.string.analytics, Icons.Filled.Analytics, Icons.Outlined.Analytics)
+    data object More : Screen("more", R.string.tab_more, Icons.Filled.MoreHoriz, Icons.Outlined.MoreHoriz)
     data object TradeJournal : Screen(
         "trade_journal",
         R.string.trade_journal_title,
@@ -137,9 +141,7 @@ sealed class Screen(
 fun AppNavGraph(
     cryptoEnabled: Boolean,
     propFirmTrackingEnabled: Boolean,
-    launchMotion: HomeLaunchMotion,
-    playLaunchMotion: Boolean,
-    animateTotalOnLaunch: Boolean = false
+    playLaunchMotion: Boolean
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -150,7 +152,7 @@ fun AppNavGraph(
         add(Screen.Transactions)
         add(Screen.Analytics)
         if (cryptoEnabled) add(Screen.CryptoBalances)
-        add(Screen.Qibla)
+        add(Screen.More)
         add(Screen.Settings)
     }
 
@@ -325,42 +327,42 @@ fun AppNavGraph(
         ) {
             composable(Screen.Home.route) {
                 val viewModel: HomeViewModel = hiltViewModel()
-                val tradeJournalViewModel: TradeJournalViewModel = hiltViewModel()
                 HomeScreen(
                     viewModel = viewModel,
-                    tradeJournalViewModel = tradeJournalViewModel,
                     cryptoEnabled = cryptoEnabled,
-                    propFirmTrackingEnabled = propFirmTrackingEnabled,
-                    onPropFirmClick = { accountKey ->
-                        if (propFirmTrackingEnabled) {
-                            navController.navigate(Screen.PropFirmTracking.routeFor(accountKey))
-                        }
-                    },
                     onCryptoClick = {
                         if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
                     },
                     onCryptoExchangeClick = { exchange ->
                         if (cryptoEnabled) navController.navigate("crypto_exchange/${exchange.code}")
                     },
-                    launchMotion = launchMotion,
                     playLaunchMotion = playLaunchMotion,
-                    animateTotalOnLaunch = animateTotalOnLaunch,
                     onAccountClick = { _, bankCode ->
                         navController.navigate("detail/$bankCode")
                     },
-                    onReviewSms = { navController.navigate(Screen.ReviewSms.route) },
+                    onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
+                )
+            }
+
+            composable(Screen.More.route) {
+                val homeEntry = remember(navController) {
+                    navController.getBackStackEntry(Screen.Home.route)
+                }
+                val homeViewModel: HomeViewModel = hiltViewModel(homeEntry)
+                val tradeJournalViewModel: TradeJournalViewModel = hiltViewModel()
+                MoreScreen(
+                    viewModel = homeViewModel,
+                    tradeJournalViewModel = tradeJournalViewModel,
+                    propFirmTrackingEnabled = propFirmTrackingEnabled,
+                    onOpenPropFirm = { accountKey ->
+                        if (propFirmTrackingEnabled) {
+                            navController.navigate(Screen.PropFirmTracking.routeFor(accountKey))
+                        }
+                    },
                     onOpenTradingJournal = {
                         navController.navigate(Screen.TradeJournal.route)
                     },
-                    onSeeAllTransactions = {
-                        navController.navigate(Screen.Transactions.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
+                    onOpenQibla = { navController.navigate(Screen.Qibla.route) }
                 )
             }
 
@@ -447,7 +449,7 @@ fun AppNavGraph(
             }
 
             composable(Screen.Qibla.route) {
-                QiblaScreen()
+                QiblaScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Screen.Settings.route) {
