@@ -14,6 +14,39 @@ class QiblaCalculatorTest {
     }
 
     @Test
+    fun calculatesDistanceToKaabaFromEthiopianCities() {
+        assertEquals(
+            1388.2,
+            QiblaCalculator.distanceToKaabaKm(8.9806, 38.7578),
+            1.0
+        )
+        assertEquals(
+            882.1,
+            QiblaCalculator.distanceToKaabaKm(13.4967, 39.4753),
+            1.0
+        )
+        assertEquals(
+            0.0,
+            QiblaCalculator.distanceToKaabaKm(
+                QiblaCalculator.KAABA_LATITUDE,
+                QiblaCalculator.KAABA_LONGITUDE
+            ),
+            0.001
+        )
+    }
+
+    @Test
+    fun shortestTurnIsSignedAndWrapsAroundNorth() {
+        assertEquals(10.0, QiblaCalculator.shortestTurnDegrees(350.0, 0.0), 0.0001)
+        assertEquals(-10.0, QiblaCalculator.shortestTurnDegrees(0.0, 350.0), 0.0001)
+        assertEquals(180.0, QiblaCalculator.shortestTurnDegrees(0.0, 180.0), 0.0001)
+        assertEquals(0.0, QiblaCalculator.shortestTurnDegrees(45.0, 45.0), 0.0001)
+        assertTrue(
+            QiblaCalculator.shortestTurnDegrees(10.0, 190.0) in -180.0..180.0
+        )
+    }
+
+    @Test
     fun kaabaLocationHasZeroBearingAndResultsAreNormalized() {
         assertEquals(
             0.0,

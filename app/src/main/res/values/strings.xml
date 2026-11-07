@@ -461,14 +461,8 @@
     <string name="qibla_permission_denied">Location permission was not granted. Allow it in App settings to find Qibla.</string>
     <string name="qibla_location_fetching">Finding your location…</string>
     <string name="qibla_location_unavailable">Could not get a location. Turn on location services and try again.</string>
-    <string name="qibla_location_accuracy">Location accuracy ±%1$d m</string>
     <string name="qibla_bearing_from_north">%1$d° from true north · %2$s</string>
-    <string name="qibla_compass_heading">Live compass</string>
-    <string name="qibla_arrow_instruction">Keep the phone flat and follow the Qibla arrow.</string>
     <string name="qibla_live_label">LIVE</string>
-    <string name="qibla_bearing_label">QIBLA BEARING</string>
-    <string name="qibla_heading_label">PHONE HEADING</string>
-    <string name="qibla_guidance_label">Turn guidance</string>
     <string name="qibla_turn_right">Turn right %1$d°</string>
     <string name="qibla_turn_left">Turn left %1$d°</string>
     <string name="qibla_facing">You are facing the Qibla</string>
@@ -476,4 +470,31 @@
     <string name="qibla_compass_hint">Hold the phone flat. If the compass seems inaccurate, move it in a figure eight to calibrate.</string>
     <string name="qibla_refresh">Refresh location</string>
     <string name="qibla_open_settings">Open app settings</string>
+
+    <!-- Qibla compass redesign -->
+    <string name="qibla_topbar_subtitle">Al-Kaaba · Makkah</string>
+    <string name="qibla_hero_label">Qibla direction</string>
+    <string name="qibla_hero_place">Al-Kaaba · Makkah</string>
+    <string name="qibla_hero_bearing_label">Bearing</string>
+    <string name="qibla_hero_distance_label">Distance</string>
+    <string name="qibla_distance_value">%1$s km</string>
+    <string name="qibla_on_qibla">On Qibla</string>
+    <string name="qibla_aligning">Aligning…</string>
+    <string name="qibla_sensor_unavailable_title">Compass unavailable</string>
+    <string name="qibla_sensor_unavailable_subtitle">Showing the bearing from true north instead.</string>
+    <string name="qibla_facing_subtitle">Hold steady — the arrow is centred on the Kaaba.</string>
+    <string name="qibla_turn_hint">Keep the phone flat and rotate until the gold needle points up.</string>
+    <string name="qibla_metric_heading">Heading</string>
+    <string name="qibla_metric_compass">Compass</string>
+    <string name="qibla_metric_gps">GPS</string>
+    <string name="qibla_metric_calibrate">Calibrate</string>
+    <string name="qibla_metric_sensor">Sensor</string>
+    <string name="qibla_metric_location">Location</string>
+    <string name="qibla_accuracy_meters">±%1$d m</string>
+    <string name="qibla_accuracy_high">High</string>
+    <string name="qibla_accuracy_medium">Medium</string>
+    <string name="qibla_accuracy_low">Low</string>
+    <string name="qibla_accuracy_uncalibrated">Uncalibrated</string>
+    <string name="qibla_location_accuracy_hint">GPS accuracy is low. Step outside or wait for a better fix.</string>
+    <string name="qibla_privacy_footer">Your location stays on this device. The compass only reads the magnetometer.</string>
 </resources>
