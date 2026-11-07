@@ -7,6 +7,7 @@ import com.gebetabirr.ethiopia.data.local.entity.BankAccountEntity
 import com.gebetabirr.ethiopia.data.local.entity.SmsReviewEntity
 import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
+import com.gebetabirr.ethiopia.data.sms.EthiopianSmsParser
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.ParsedSms
@@ -26,7 +27,8 @@ import javax.inject.Singleton
 class FinanceRepositoryImpl @Inject constructor(
     private val accountDao: BankAccountDao,
     private val transactionDao: TransactionDao,
-    private val smsReviewDao: SmsReviewDao
+    private val smsReviewDao: SmsReviewDao,
+    private val smsParser: EthiopianSmsParser
 ) : FinanceRepository {
 
     /**
@@ -122,6 +124,7 @@ class FinanceRepositoryImpl @Inject constructor(
         val description = pending.body.replace(Regex("\\s+"), " ").trim().take(80)
         val cleanedName = counterpartyName?.trim()?.takeIf { it.isNotEmpty() }
         val cleanedMask = counterpartyMask?.trim()?.takeIf { it.isNotEmpty() }
+        val accountHolderName = smsParser.extractAccountHolderName(pending.body)
 
         transactionInsertMutex.withLock {
             val existing = transactionDao.findBySmsMessage(pending.body, pending.timestamp)
@@ -136,7 +139,8 @@ class FinanceRepositoryImpl @Inject constructor(
                     amount = amount,
                     description = description,
                     counterpartyName = cleanedName,
-                    counterpartyMask = cleanedMask
+                    counterpartyMask = cleanedMask,
+                    accountHolderName = accountHolderName
                 )
             } else {
                 transactionDao.insert(
@@ -150,7 +154,8 @@ class FinanceRepositoryImpl @Inject constructor(
                         smsBody = pending.body,
                         runningBalance = null,
                         counterpartyName = cleanedName,
-                        counterpartyMask = cleanedMask
+                        counterpartyMask = cleanedMask,
+                        accountHolderName = accountHolderName
                     )
                 )
             }
@@ -179,7 +184,8 @@ class FinanceRepositoryImpl @Inject constructor(
             amount = transaction.amount,
             description = transaction.description,
             counterpartyName = transaction.counterpartyName,
-            counterpartyMask = transaction.counterpartyMask
+            counterpartyMask = transaction.counterpartyMask,
+            accountHolderName = transaction.accountHolderName
         )
         smsReviewDao.deleteMatching(transaction.smsBody, transaction.timestamp)
     }
@@ -268,7 +274,8 @@ class FinanceRepositoryImpl @Inject constructor(
                 smsBody = smsBody,
                 runningBalance = parsed.balance,
                 counterpartyName = parsed.counterpartyName,
-                counterpartyMask = parsedCounterpartyMask
+                counterpartyMask = parsedCounterpartyMask,
+                accountHolderName = parsed.accountHolderName
             )
             if (updatedRows == 0) {
                 val txEntity = TransactionEntity(
@@ -281,7 +288,8 @@ class FinanceRepositoryImpl @Inject constructor(
                     smsBody = smsBody,
                     runningBalance = parsed.balance,
                     counterpartyName = parsed.counterpartyName,
-                    counterpartyMask = parsedCounterpartyMask
+                    counterpartyMask = parsedCounterpartyMask,
+                    accountHolderName = parsed.accountHolderName
                 )
                 insertTransactionIfNew(txEntity)
             }
@@ -568,7 +576,8 @@ class FinanceRepositoryImpl @Inject constructor(
             smsBody = smsBody,
             runningBalance = transaction.runningBalance,
             counterpartyName = transaction.counterpartyName,
-            counterpartyMask = transaction.counterpartyMask
+            counterpartyMask = transaction.counterpartyMask,
+            accountHolderName = transaction.accountHolderName
         )
         insertTransactionIfNew(entity)
     }
@@ -633,6 +642,7 @@ class FinanceRepositoryImpl @Inject constructor(
         smsBody = smsBody,
         runningBalance = runningBalance,
         counterpartyName = counterpartyName,
-        counterpartyMask = counterpartyMask
+        counterpartyMask = counterpartyMask,
+        accountHolderName = accountHolderName ?: smsParser.extractAccountHolderName(smsBody.ifBlank { description })
     )
 }

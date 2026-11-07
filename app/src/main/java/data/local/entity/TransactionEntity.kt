@@ -18,5 +18,7 @@ data class TransactionEntity(
     /** Sender/receiver account holder name — belongs to the transaction, never to the account list. */
     val counterpartyName: String? = null,
     /** Sender/receiver masked account number — belongs to the transaction, never to the account list. */
-    val counterpartyMask: String? = null
+    val counterpartyMask: String? = null,
+    /** Account-holder name read from the bank's greeting, when present in the SMS. */
+    val accountHolderName: String? = null
 )

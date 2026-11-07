@@ -52,6 +52,7 @@ class EthiopianSmsParserTest {
         assertEquals(1000.0, parsed.transactionAmount!!, 0.01)
         assertEquals(8425.77, parsed.balance!!, 0.01)
         assertNull(parsed.counterpartyMask)
+        assertEquals("Adem Esmael Mohammed", parsed.accountHolderName)
         assertEquals(debitAlert, parsed.rawBody)
     }
 
@@ -67,6 +68,7 @@ class EthiopianSmsParserTest {
         assertEquals(13449.77, parsed.balance!!, 0.01)
         assertEquals(receiverMask, parsed.counterpartyMask)
         assertEquals("Abdreman Jemal Doyiso", parsed.counterpartyName)
+        assertEquals("Adem Esmael Mohammed", parsed.accountHolderName)
     }
 
     @Test
@@ -80,6 +82,16 @@ class EthiopianSmsParserTest {
         assertEquals(18509.77, parsed.balance!!, 0.01)
         assertEquals(senderMask, parsed.counterpartyMask)
         assertEquals("Musa Esmael Mohammed", parsed.counterpartyName)
+        assertEquals("Adem Esmael Mohammed", parsed.accountHolderName)
+    }
+
+    @Test
+    fun genericGreetingIsNotUsedAsTheAccountHolderName() {
+        assertNull(parser.extractAccountHolderName("Dear Customer, ETB 500.00 was credited."))
+        assertEquals(
+            "Ada Lovelace",
+            parser.extractAccountHolderName("Dear Ada Lovelace You have received ETB 500.00.")
+        )
     }
 
     @Test
