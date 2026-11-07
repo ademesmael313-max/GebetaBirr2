@@ -1,7 +1,7 @@
 package com.gebetabirr.ethiopia.presentation.screens.startup
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,10 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +35,8 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import kotlinx.coroutines.delay
 
-private const val SPLASH_DURATION_MS = 1_050L
+private const val SPLASH_VISIBLE_DURATION_MS = 1_050L
+private const val SPLASH_MARK_REVEAL_DURATION_MS = 520
 private const val SPLASH_EXIT_DURATION_MS = 220
 
 /** A quiet brand reveal for a faster, less distracting app launch. */
@@ -45,27 +44,26 @@ private const val SPLASH_EXIT_DURATION_MS = 220
 fun StartupAnimationScreen(onFinished: () -> Unit) {
     val colorScheme = MaterialTheme.colorScheme
     val onFinishedState by rememberUpdatedState(onFinished)
-    var hasStarted by remember { mutableStateOf(false) }
-    var isExiting by remember { mutableStateOf(false) }
-
-    val revealProgress by animateFloatAsState(
-        targetValue = if (hasStarted) 1f else 0f,
-        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
-        label = "startup-mark-reveal"
-    )
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (isExiting) 0f else 1f,
-        animationSpec = tween(durationMillis = SPLASH_EXIT_DURATION_MS),
-        label = "startup-exit-fade"
-    )
-    val titleReveal = ((revealProgress - 0.18f) / 0.82f).coerceIn(0f, 1f)
-    val taglineReveal = ((revealProgress - 0.48f) / 0.52f).coerceIn(0f, 1f)
+    val revealProgress = remember { Animatable(0f) }
+    val exitAlpha = remember { Animatable(1f) }
+    val progress = revealProgress.value
+    val contentAlpha = exitAlpha.value
+    val titleReveal = ((progress - 0.18f) / 0.82f).coerceIn(0f, 1f)
+    val taglineReveal = ((progress - 0.48f) / 0.52f).coerceIn(0f, 1f)
 
     LaunchedEffect(Unit) {
-        hasStarted = true
-        delay(SPLASH_DURATION_MS)
-        isExiting = true
-        delay(SPLASH_EXIT_DURATION_MS.toLong())
+        revealProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = SPLASH_MARK_REVEAL_DURATION_MS,
+                easing = FastOutSlowInEasing
+            )
+        )
+        delay(SPLASH_VISIBLE_DURATION_MS - SPLASH_MARK_REVEAL_DURATION_MS.toLong())
+        exitAlpha.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = SPLASH_EXIT_DURATION_MS)
+        )
         onFinishedState()
     }
 
@@ -104,11 +102,11 @@ fun StartupAnimationScreen(onFinished: () -> Unit) {
                     size = 88.dp,
                     cornerRadius = 26.dp,
                     modifier = Modifier.graphicsLayer {
-                        val scale = 0.9f + revealProgress * 0.1f
+                        val scale = 0.9f + progress * 0.1f
                         scaleX = scale
                         scaleY = scale
-                        translationY = (1f - revealProgress) * 14.dp.toPx()
-                        alpha = revealProgress
+                        translationY = (1f - progress) * 14.dp.toPx()
+                        alpha = progress
                     }
                 )
             }
