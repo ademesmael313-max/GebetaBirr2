@@ -321,6 +321,15 @@
     <string name="trade_journal_no_strategy">ስትራቴጂ የለም</string>
     <string name="trade_journal_risk_reward">አደጋ / ሽልማት</string>
     <string name="trade_journal_psychology">የስነ-ልቦና መለያዎች</string>
+    <string name="trade_journal_screenshots">የስክሪን ምስሎች</string>
+    <string name="trade_journal_screenshots_privacy_note">እስከ 5 ምስሎችን (እያንዳንዳቸው 20 MB) ያያይዙ። ምስሎቹ በዚህ መሣሪያ ብቻ ይቀመጣሉ፤ ወደ Notion አይላኩም።</string>
+    <string name="trade_journal_screenshots_count">የስክሪን ምስሎች፦ %1$d</string>
+    <string name="trade_journal_add_screenshot">የስክሪን ምስሎች ያክሉ</string>
+    <string name="trade_journal_screenshot_limit">በአንድ ግብይት እስከ 5 የስክሪን ምስሎች ማያያዝ ይችላሉ።</string>
+    <string name="trade_journal_screenshot_import_error">ከተመረጡት ምስሎች አንዱን ማስገባት አልተቻለም።</string>
+    <string name="trade_journal_screenshot_number">የስክሪን ምስል %1$d</string>
+    <string name="trade_journal_remove_screenshot">የስክሪን ምስልን አስወግድ</string>
+    <string name="trade_journal_screenshot_preview">የስክሪን ምስል ቅድመ እይታ</string>
     <string name="trade_journal_notes">ማስታወሻዎች</string>
     <string name="trade_journal_save">ግብይት አስቀምጥ</string>
     <string name="trade_journal_validation">ጥንድ ይምረጡ እና ትክክለኛ የቁጥር እሴቶችን ያስገቡ።</string>

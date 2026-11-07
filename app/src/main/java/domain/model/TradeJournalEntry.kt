@@ -39,6 +39,7 @@ data class TradeJournalEntry(
     val riskRewardRatio: String? = null,
     val psychologyTags: List<String> = emptyList(),
     val notes: String = "",
+    val screenshotPaths: List<String> = emptyList(),
     val notionPageId: String? = null,
     val updatedAtEpochMs: Long = System.currentTimeMillis(),
     val lastSyncedAtEpochMs: Long = 0L

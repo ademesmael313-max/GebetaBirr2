@@ -327,6 +327,15 @@
     <string name="trade_journal_no_strategy">No strategy</string>
     <string name="trade_journal_risk_reward">Risk / reward</string>
     <string name="trade_journal_psychology">Psychology tags</string>
+    <string name="trade_journal_screenshots">Screenshots</string>
+    <string name="trade_journal_screenshots_privacy_note">Attach up to 5 images (20 MB each). Screenshots stay on this device and are not sent to Notion.</string>
+    <string name="trade_journal_screenshots_count">Screenshots: %1$d</string>
+    <string name="trade_journal_add_screenshot">Add screenshots</string>
+    <string name="trade_journal_screenshot_limit">You can attach up to 5 screenshots per trade.</string>
+    <string name="trade_journal_screenshot_import_error">Could not import one of the selected images.</string>
+    <string name="trade_journal_screenshot_number">Screenshot %1$d</string>
+    <string name="trade_journal_remove_screenshot">Remove screenshot</string>
+    <string name="trade_journal_screenshot_preview">Screenshot preview</string>
     <string name="trade_journal_notes">Notes</string>
     <string name="trade_journal_save">Save trade</string>
     <string name="trade_journal_validation">Choose a pair and enter valid numeric values.</string>

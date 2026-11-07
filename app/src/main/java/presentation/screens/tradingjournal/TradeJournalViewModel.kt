@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.screens.tradingjournal
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.notion.TradeJournalOptions
@@ -49,18 +50,26 @@ class TradeJournalViewModel @Inject constructor(
         }
     }
 
-    fun save(entry: TradeJournalEntry) {
+    fun save(entry: TradeJournalEntry, onComplete: (String?) -> Unit = {}) {
         viewModelScope.launch {
             try {
                 repository.save(entry)
                 _uiState.update { it.copy(message = null, connectError = null) }
+                onComplete(null)
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
-                _uiState.update {
-                    it.copy(message = error.message ?: "Could not save this trade on the device.")
-                }
+                val message = error.message ?: "Could not save this trade on the device."
+                _uiState.update { it.copy(message = message) }
+                onComplete(message)
             }
         }
+    }
+
+    suspend fun importScreenshot(uri: Uri): String = repository.importScreenshot(uri)
+
+    fun discardScreenshots(paths: Collection<String>) {
+        if (paths.isEmpty()) return
+        viewModelScope.launch { repository.discardScreenshots(paths) }
     }
 
     fun connect(token: String, databaseId: String, onComplete: (Boolean) -> Unit) {
