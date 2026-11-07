@@ -1,22 +1,10 @@
 package com.gebetabirr.ethiopia.presentation.screens.home
 
-import android.Manifest
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,7 +27,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,7 +36,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,32 +47,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
-import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
-import com.gebetabirr.ethiopia.domain.model.MobileBalanceFeedback
-import com.gebetabirr.ethiopia.domain.model.MobileBalanceSnapshot
-import com.gebetabirr.ethiopia.domain.model.MobileNetwork
-import com.gebetabirr.ethiopia.domain.model.PropFirmAccountSummary
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
-import com.gebetabirr.ethiopia.domain.model.TradeJournalEntry
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
 import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
-import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.presentation.components.LiquidGoalCard
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
-import com.gebetabirr.ethiopia.presentation.components.MobileOperatorBalanceSection
 import com.gebetabirr.ethiopia.presentation.components.PendingSmsBanner
 import com.gebetabirr.ethiopia.presentation.components.QuickDialAction
 import com.gebetabirr.ethiopia.presentation.components.ReceiptCaptureDialog
@@ -95,134 +70,33 @@ import com.gebetabirr.ethiopia.presentation.components.SavingsGoalDialog
 import com.gebetabirr.ethiopia.presentation.components.GebetaLockupCard
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.NetWorthCard
-import com.gebetabirr.ethiopia.presentation.components.MorphingFilterDock
 import com.gebetabirr.ethiopia.presentation.components.NoticeBanner
 import com.gebetabirr.ethiopia.presentation.components.PageIndicator
-import com.gebetabirr.ethiopia.presentation.components.PropFirmWalletCard
 import com.gebetabirr.ethiopia.presentation.components.SectionHeader
 import com.gebetabirr.ethiopia.presentation.components.SoftDivider
-import com.gebetabirr.ethiopia.presentation.components.TransactionItem
-import com.gebetabirr.ethiopia.presentation.screens.tradingjournal.TradeJournalViewModel
 import java.util.Calendar
 
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    tradeJournalViewModel: TradeJournalViewModel,
     onAccountClick: (Long, String) -> Unit,
-    onSeeAllTransactions: () -> Unit = {},
-    onOpenTradingJournal: () -> Unit = {},
-    launchMotion: HomeLaunchMotion = HomeLaunchMotion.MORPHING_FILTER_DOCK,
     playLaunchMotion: Boolean = false,
-    animateTotalOnLaunch: Boolean = false,
     onReviewSms: () -> Unit = {},
     cryptoEnabled: Boolean = true,
     onCryptoClick: () -> Unit = {},
-    onCryptoExchangeClick: (CryptoExchange) -> Unit = {},
-    propFirmTrackingEnabled: Boolean = false,
-    onPropFirmClick: (String?) -> Unit = {}
+    onCryptoExchangeClick: (CryptoExchange) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
-    val tradeJournalState by tradeJournalViewModel.uiState.collectAsState()
     val accountCardCount = state.accounts.size
 
     val pagerState = rememberPagerState(pageCount = { accountCardCount.coerceAtLeast(1) })
     var showAllAccounts by rememberSaveable { mutableStateOf(false) }
-    var selectedRecentFilter by rememberSaveable { mutableStateOf(0) }
-    val recentFilterLabels = listOf(
-        stringResource(R.string.tab_all),
-        stringResource(R.string.income),
-        stringResource(R.string.expense)
-    )
-    val effectiveLaunchMotion = if (
-        state.accounts.isNotEmpty() && state.recentTransactions.isEmpty() &&
-        launchMotion != HomeLaunchMotion.FLUID_BALANCE
-    ) {
-        HomeLaunchMotion.FLUID_BALANCE
-    } else {
-        launchMotion
-    }
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
     var showManualEntry by remember { mutableStateOf(false) }
     var showReceiptCapture by remember { mutableStateOf(false) }
     var manualEntryType by remember { mutableStateOf(TransactionType.DEBIT) }
     var manualEntryDescription by remember { mutableStateOf("") }
     var showGoalEditor by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    var pendingBalanceNetwork by remember { mutableStateOf<MobileNetwork?>(null) }
-    var showUssdPermissionDialog by rememberSaveable { mutableStateOf(false) }
-    val ussdPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        val network = pendingBalanceNetwork
-        pendingBalanceNetwork = null
-        if (network != null && granted) {
-            viewModel.checkMobileBalance(network)
-        } else if (network != null) {
-            viewModel.reportMobileBalanceFeedback(MobileBalanceFeedback.PERMISSION_REQUIRED)
-        }
-    }
-
-    fun checkMobileBalance(network: MobileNetwork) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            viewModel.reportMobileBalanceFeedback(MobileBalanceFeedback.UNSUPPORTED)
-        } else if (
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            viewModel.checkMobileBalance(network)
-        } else {
-            pendingBalanceNetwork = network
-            showUssdPermissionDialog = true
-        }
-    }
-
-    fun dialMobileBalance(network: MobileNetwork) {
-        viewModel.reportMobileBalanceFeedback(MobileBalanceFeedback.MANUAL_DIAL)
-        try {
-            context.startActivity(
-                Intent(
-                    Intent.ACTION_DIAL,
-                    Uri.parse("tel:${Uri.encode(network.ussdCode)}")
-                )
-            )
-        } catch (_: ActivityNotFoundException) {
-            viewModel.reportMobileBalanceFeedback(MobileBalanceFeedback.UNAVAILABLE)
-        }
-    }
-
-    if (showUssdPermissionDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showUssdPermissionDialog = false
-                pendingBalanceNetwork = null
-            },
-            title = { Text(stringResource(R.string.mobile_balance_permission_title)) },
-            text = { Text(stringResource(R.string.mobile_balance_permission_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    val network = pendingBalanceNetwork
-                    showUssdPermissionDialog = false
-                    if (network != null) {
-                        ussdPermissionLauncher.launch(Manifest.permission.CALL_PHONE)
-                    } else {
-                        pendingBalanceNetwork = null
-                    }
-                }) {
-                    Text(stringResource(R.string.crypto_continue))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showUssdPermissionDialog = false
-                    pendingBalanceNetwork = null
-                }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
-    }
-
     LaunchedEffect(state.isDemoData) {
         if (!state.isDemoData) bannerDismissed = false
     }
@@ -298,24 +172,11 @@ fun HomeScreen(
                 },
                 onDismissReview = { review -> viewModel.dismissSmsReview(review.id) },
                 onReviewSms = onReviewSms,
-                onOpenTradingJournal = onOpenTradingJournal,
-                tradeJournalEntries = tradeJournalState.entries,
-                hidden = state.hidden,
                 cryptoEnabled = cryptoEnabled,
                 cryptoBalances = state.cryptoBalances,
-                cryptoTransactions = state.cryptoTransactions,
                 cryptoHidden = state.hidden,
                 onOpenCrypto = onCryptoClick,
-                onCryptoExchangeClick = onCryptoExchangeClick,
-                propFirmTrackingEnabled = propFirmTrackingEnabled,
-                propFirmAccounts = state.propFirmAccounts,
-                propFirmHidden = state.hidden,
-                onPropFirmClick = onPropFirmClick,
-                mobileBalanceSnapshots = state.mobileBalanceSnapshots,
-                checkingMobileBalance = state.checkingMobileBalance,
-                mobileBalanceFeedback = state.mobileBalanceFeedback,
-                onCheckMobileBalance = ::checkMobileBalance,
-                onDialMobileBalance = ::dialMobileBalance
+                onCryptoExchangeClick = onCryptoExchangeClick
             )
         } else {
             LazyColumn(
@@ -351,10 +212,7 @@ fun HomeScreen(
                         netFlow = state.netFlow,
                         hidden = state.hidden,
                         onToggleHidden = { viewModel.toggleHidden() },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        playLaunchWave = playLaunchMotion &&
-                            effectiveLaunchMotion == HomeLaunchMotion.FLUID_BALANCE,
-                        animateTotalOnLaunch = animateTotalOnLaunch
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
@@ -364,14 +222,6 @@ fun HomeScreen(
                         hidden = state.hidden,
                         onEdit = { showGoalEditor = true },
                         modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
-
-                item(key = "home-trading-journal") {
-                    TradingJournalHomeSection(
-                        entries = tradeJournalState.entries,
-                        hidden = state.hidden,
-                        onOpenJournal = onOpenTradingJournal
                     )
                 }
 
@@ -470,28 +320,6 @@ fun HomeScreen(
                     }
                 }
 
-                item(key = "home-mobile-operator-balances") {
-                    MobileOperatorBalanceSection(
-                        snapshots = state.mobileBalanceSnapshots,
-                        hidden = state.hidden,
-                        checkingNetwork = state.checkingMobileBalance,
-                        feedback = state.mobileBalanceFeedback,
-                        onCheck = ::checkMobileBalance,
-                        onDialManually = ::dialMobileBalance
-                    )
-                }
-
-                if (propFirmTrackingEnabled) {
-                    item(key = "home-prop-firm-wallets") {
-                        PropFirmHomeSection(
-                            accounts = state.propFirmAccounts,
-                            hidden = state.hidden,
-                            onOpenTracker = { onPropFirmClick(null) },
-                            onAccountClick = { accountKey -> onPropFirmClick(accountKey) }
-                        )
-                    }
-                }
-
                 if (cryptoEnabled) {
                     item(key = "home-crypto-wallet-header") {
                         SectionHeader(
@@ -511,119 +339,6 @@ fun HomeScreen(
                     }
                 }
 
-                item {
-                    SectionHeader(
-                        title = stringResource(R.string.transactions),
-                        subtitle = stringResource(R.string.recent_activity_subtitle),
-                        actionLabel = stringResource(R.string.view_all),
-                        onActionClick = onSeeAllTransactions
-                    )
-                }
-
-                if (state.recentTransactions.isNotEmpty()) {
-                    item {
-                        MorphingFilterDock(
-                            options = recentFilterLabels,
-                            selectedIndex = selectedRecentFilter,
-                            onSelectedIndexChange = { selectedRecentFilter = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .height(44.dp),
-                            playLaunchSweep = playLaunchMotion &&
-                                effectiveLaunchMotion == HomeLaunchMotion.MORPHING_FILTER_DOCK
-                        )
-                    }
-                    item {
-                        Text(
-                            text = stringResource(R.string.transaction_spotlight_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp)
-                        )
-                    }
-                }
-
-                item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                    ) {
-                        AnimatedContent(
-                            targetState = selectedRecentFilter,
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.TopStart,
-                            transitionSpec = {
-                                val direction = if (targetState >= initialState) 1 else -1
-                                (fadeIn(animationSpec = tween(180)) + slideInVertically(
-                                    animationSpec = tween(220),
-                                    initialOffsetY = { height -> direction * height / 12 }
-                                )) togetherWith (fadeOut(animationSpec = tween(120)) + slideOutVertically(
-                                    animationSpec = tween(180),
-                                    targetOffsetY = { height -> -direction * height / 12 }
-                                ))
-                            },
-                            label = "recent-filter-results"
-                        ) { targetFilter ->
-                            val filteredTransactions = when (targetFilter) {
-                                1 -> state.recentTransactions.filter {
-                                    it.type == TransactionType.CREDIT
-                                }
-                                2 -> state.recentTransactions.filter {
-                                    it.type == TransactionType.DEBIT
-                                }
-                                else -> state.recentTransactions
-                            }.take(5)
-
-                            Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                                if (filteredTransactions.isEmpty()) {
-                                    Text(
-                                        text = stringResource(
-                                            if (state.recentTransactions.isEmpty()) {
-                                                R.string.no_transactions_yet
-                                            } else {
-                                                R.string.no_transactions_for_filter
-                                            }
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(24.dp)
-                                    )
-                                } else {
-                                    filteredTransactions.forEachIndexed { index, transaction ->
-                                        TransactionItem(
-                                            transaction = transaction,
-                                            isInternalTransfer = transaction.id in state.internalTransferIds,
-                                            onEdit = { viewModel.updateTransaction(it) },
-                                            spotlightOnLaunch = playLaunchMotion &&
-                                                effectiveLaunchMotion == HomeLaunchMotion.TRANSACTION_SPOTLIGHT &&
-                                                targetFilter == selectedRecentFilter &&
-                                                index == 0
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (cryptoEnabled) {
-                    item(key = "home-crypto-activity-preview") {
-                        CryptoActivityPreview(
-                            transactions = state.cryptoTransactions,
-                            onOpenCrypto = onCryptoClick
-                        )
-                    }
-                }
             }
         }
     }
@@ -660,158 +375,6 @@ fun HomeScreen(
             },
             onDismiss = { showGoalEditor = false }
         )
-    }
-}
-
-@Composable
-private fun CryptoActivityPreview(
-    transactions: List<CryptoTransaction>,
-    onOpenCrypto: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SectionHeader(
-            title = stringResource(R.string.crypto_home_activity_heading),
-            subtitle = stringResource(R.string.crypto_home_activity_subtitle),
-            countLabel = transactions.size.takeIf { it > 0 }?.toString(),
-            actionLabel = stringResource(R.string.view_all),
-            onActionClick = onOpenCrypto
-        )
-        if (transactions.isEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.crypto_home_activity_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(20.dp)
-                )
-            }
-        } else {
-            transactions.take(3).forEach { transaction ->
-                CryptoTransactionCard(
-                    transaction = transaction,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PropFirmHomeSection(
-    accounts: List<PropFirmAccountSummary>,
-    hidden: Boolean,
-    onOpenTracker: () -> Unit,
-    onAccountClick: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val pagerState = rememberPagerState(pageCount = { accounts.size.coerceAtLeast(1) })
-
-    LaunchedEffect(accounts.size) {
-        if (accounts.isNotEmpty() && pagerState.currentPage >= accounts.size) {
-            pagerState.scrollToPage(accounts.lastIndex)
-        }
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SectionHeader(
-            title = stringResource(R.string.prop_firm_tracking),
-            countLabel = accounts.size.takeIf { it > 0 }?.let {
-                "${pagerState.currentPage + 1}/$it"
-            },
-            actionLabel = stringResource(
-                if (accounts.isEmpty()) R.string.prop_firm_connect_scan else R.string.view_all
-            ),
-            onActionClick = onOpenTracker
-        )
-
-        if (accounts.isEmpty()) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clickable(onClick = onOpenTracker),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.prop_firm_empty_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.prop_firm_home_empty_body),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 3
-                        )
-                    }
-                }
-            }
-        } else {
-            HorizontalPager(
-                state = pagerState,
-                contentPadding = PaddingValues(horizontal = 28.dp),
-                pageSpacing = 10.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) { page ->
-                accounts.getOrNull(page)?.let { account ->
-                    val swipeOffset = (
-                        pagerState.currentPage - page + pagerState.currentPageOffsetFraction
-                    ).coerceIn(-1f, 1f)
-                    PropFirmWalletCard(
-                        account = account,
-                        swipeOffset = swipeOffset,
-                        isSelected = page == pagerState.currentPage,
-                        hidden = hidden,
-                        onClick = { onAccountClick(account.accountKey) }
-                    )
-                }
-            }
-            PageIndicator(
-                pageCount = accounts.size,
-                currentPage = pagerState.currentPage,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
     }
 }
 
@@ -929,24 +492,11 @@ private fun EmptyDashboard(
     onApproveReview: (SmsReviewItem) -> Unit,
     onDismissReview: (SmsReviewItem) -> Unit,
     onReviewSms: () -> Unit,
-    onOpenTradingJournal: () -> Unit,
-    tradeJournalEntries: List<TradeJournalEntry>,
-    hidden: Boolean,
     cryptoEnabled: Boolean,
     cryptoBalances: List<CryptoBalance>,
-    cryptoTransactions: List<CryptoTransaction>,
     cryptoHidden: Boolean,
     onOpenCrypto: () -> Unit,
-    onCryptoExchangeClick: (CryptoExchange) -> Unit,
-    propFirmTrackingEnabled: Boolean,
-    propFirmAccounts: List<PropFirmAccountSummary>,
-    propFirmHidden: Boolean,
-    onPropFirmClick: (String?) -> Unit,
-    mobileBalanceSnapshots: List<MobileBalanceSnapshot>,
-    checkingMobileBalance: MobileNetwork?,
-    mobileBalanceFeedback: MobileBalanceFeedback?,
-    onCheckMobileBalance: (MobileNetwork) -> Unit,
-    onDialMobileBalance: (MobileNetwork) -> Unit
+    onCryptoExchangeClick: (CryptoExchange) -> Unit
 ) {
     Column(
         modifier = modifier
@@ -1000,29 +550,6 @@ private fun EmptyDashboard(
             Text(stringResource(R.string.try_demo_data), fontWeight = FontWeight.SemiBold)
         }
         Spacer(modifier = Modifier.height(10.dp))
-        TradingJournalHomeSection(
-            entries = tradeJournalEntries,
-            hidden = hidden,
-            onOpenJournal = onOpenTradingJournal
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        MobileOperatorBalanceSection(
-            snapshots = mobileBalanceSnapshots,
-            hidden = cryptoHidden,
-            checkingNetwork = checkingMobileBalance,
-            feedback = mobileBalanceFeedback,
-            onCheck = onCheckMobileBalance,
-            onDialManually = onDialMobileBalance
-        )
-        if (propFirmTrackingEnabled) {
-            Spacer(modifier = Modifier.height(20.dp))
-            PropFirmHomeSection(
-                accounts = propFirmAccounts,
-                hidden = propFirmHidden,
-                onOpenTracker = { onPropFirmClick(null) },
-                onAccountClick = { accountKey -> onPropFirmClick(accountKey) }
-            )
-        }
         if (cryptoEnabled) {
             Spacer(modifier = Modifier.height(20.dp))
             SectionHeader(
@@ -1035,11 +562,6 @@ private fun EmptyDashboard(
                 balances = cryptoBalances,
                 hidden = cryptoHidden,
                 onExchangeClick = onCryptoExchangeClick
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            CryptoActivityPreview(
-                transactions = cryptoTransactions,
-                onOpenCrypto = onOpenCrypto
             )
         }
     }

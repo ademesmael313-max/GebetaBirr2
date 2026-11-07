@@ -13,7 +13,6 @@ import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
-import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
 import com.gebetabirr.ethiopia.domain.model.MobileBalanceFeedback
 import com.gebetabirr.ethiopia.domain.model.MobileBalanceSnapshot
 import com.gebetabirr.ethiopia.domain.model.MobileNetwork
@@ -37,13 +36,10 @@ import javax.inject.Inject
 data class HomeUiState(
     val accounts: List<BankAccount> = emptyList(),
     val cryptoBalances: List<CryptoBalance> = emptyList(),
-    val cryptoTransactions: List<CryptoTransaction> = emptyList(),
     val mobileBalanceSnapshots: List<MobileBalanceSnapshot> = emptyList(),
     val checkingMobileBalance: MobileNetwork? = null,
     val mobileBalanceFeedback: MobileBalanceFeedback? = null,
     val propFirmAccounts: List<PropFirmAccountSummary> = emptyList(),
-    val recentTransactions: List<BankTransaction> = emptyList(),
-    val internalTransferIds: Set<Long> = emptySet(),
     val totalBalance: Double = 0.0,
     val bankTotal: Double = 0.0,
     val walletTotal: Double = 0.0,
@@ -114,10 +110,6 @@ class HomeViewModel @Inject constructor(
                 HomeUiState(
                     accounts = accountsByBalance,
                     cryptoBalances = cryptoBalances,
-                    // Keep a wider recent pool so the Home filter can find the latest
-                    // incoming or outgoing rows without rendering every transaction.
-                    recentTransactions = transactions.take(30),
-                    internalTransferIds = internalTransferIds,
                     totalBalance = accounts.sumOf { it.balance },
                     bankTotal = accounts.filter { !walletCodes.contains(it.bankCode) }.sumOf { it.balance },
                     walletTotal = accounts.filter { walletCodes.contains(it.bankCode) }.sumOf { it.balance },
@@ -134,7 +126,6 @@ class HomeViewModel @Inject constructor(
                         isScanning = current.isScanning,
                         pendingSmsReviews = current.pendingSmsReviews,
                         savingsGoal = current.savingsGoal,
-                        cryptoTransactions = current.cryptoTransactions,
                         mobileBalanceSnapshots = current.mobileBalanceSnapshots,
                         checkingMobileBalance = current.checkingMobileBalance,
                         mobileBalanceFeedback = current.mobileBalanceFeedback,
@@ -146,11 +137,6 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             propFirmRepository.accounts.collect { accounts ->
                 _uiState.update { it.copy(propFirmAccounts = accounts) }
-            }
-        }
-        viewModelScope.launch {
-            cryptoBalanceRepository.transactions.collect { transactions ->
-                _uiState.update { it.copy(cryptoTransactions = transactions) }
             }
         }
         viewModelScope.launch {
