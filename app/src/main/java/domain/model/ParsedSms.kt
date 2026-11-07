@@ -12,6 +12,8 @@ data class ParsedSms(
     val counterpartyName: String? = null,
     /** Masked account number of the transfer counterparty. Never a user-owned account. */
     val counterpartyMask: String? = null,
+    /** Name shown in a bank's greeting when it identifies the account holder. */
+    val accountHolderName: String? = null,
     /** Unmodified SMS body, kept for search and debugging. */
     val rawBody: String = "",
     /** Optional parser warning for classifications that should be checked by the user. */

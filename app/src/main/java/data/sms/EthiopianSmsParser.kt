@@ -3,6 +3,7 @@ package com.gebetabirr.ethiopia.data.sms
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.ParsedSms
 import com.gebetabirr.ethiopia.domain.model.TransactionType
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -59,6 +60,24 @@ class EthiopianSmsParser @Inject constructor() {
         Regex("""((?<!\d)(?:\d{1,15}\s*\*{2,}[0-9]{3,4}|\*{2,}[0-9]{3,4})(?!\d))"""),
         Regex("""(?:A/C|Acct|Account|acct|a/c)\s*[:.\-]?\s*\*{0,4}([0-9]{4,})""", RegexOption.IGNORE_CASE),
         Regex("""(?:ending\s+with|ending)\s+([0-9]{4})""", RegexOption.IGNORE_CASE)
+    )
+
+    private val genericGreetingNames = setOf(
+        "customer",
+        "valued customer",
+        "dear customer",
+        "sir",
+        "madam",
+        "sir/madam",
+        "sir or madam",
+        "user",
+        "client",
+        "account holder"
+    )
+    private val accountHolderGreeting = Regex("\\bDear\\s+", RegexOption.IGNORE_CASE)
+    private val accountHolderNameStop = Regex(
+        """\s+(?=(?:you\b|your\b|please\b|kindly\b|account\b|wallet\b|transaction\b|balance\b|current\s+balance\b|available\s+balance\b|a\s+(?:debit|credit|transaction)\b|an\s+(?:debit|credit|transaction)\b|has\b|is\b|was\b|received\b|credited\b|debited\b|transferred\b|paid\b|sent\b|withdrawn\b|deposited\b|ETB\b|Birr\b|ብር))""",
+        RegexOption.IGNORE_CASE
     )
 
     private val ownAccountContext = Regex(
@@ -126,6 +145,7 @@ class EthiopianSmsParser @Inject constructor() {
         if (balance == null && txAmount == null) return null
 
         val accounts = extractAccounts(body, txType)
+        val accountHolderName = extractAccountHolderName(body)
         val description = buildDescription(body, txType)
 
         return ParsedSms(
@@ -138,6 +158,7 @@ class EthiopianSmsParser @Inject constructor() {
             timestamp = timestamp,
             counterpartyName = accounts.counterpartyName,
             counterpartyMask = accounts.counterpartyMask,
+            accountHolderName = accountHolderName,
             rawBody = body,
             reviewReason = if (ambiguousDirection) {
                 "Conflicting credit and debit wording; verify the transaction direction."
@@ -145,6 +166,27 @@ class EthiopianSmsParser @Inject constructor() {
                 null
             }
         )
+    }
+
+    /**
+     * Reads a customer's name from the greeting used by some banks (for example, "Dear Ada Lovelace").
+     * Generic greetings are ignored so they never appear as a transaction party name.
+     */
+    fun extractAccountHolderName(body: String): String? {
+        val greeting = accountHolderGreeting.find(body) ?: return null
+        val rest = body.substring(greeting.range.last + 1)
+        val stopAtPhrase = accountHolderNameStop.find(rest)?.range?.first
+        val stopAtDelimiter = rest.indexOfAny(charArrayOf(',', ':', '\n', '\r'))
+            .takeIf { it >= 0 }
+        val end = listOfNotNull(stopAtPhrase, stopAtDelimiter).minOrNull() ?: rest.length
+        val name = rest.substring(0, end)
+            .trim()
+            .trimEnd('.', ';', '-', ' ')
+            .replace(Regex("\\s+"), " ")
+        if (name.length !in 2..60 || name.count(Char::isLetter) < 2) return null
+        if (name.any { it.isDigit() || it == '*' }) return null
+        if (name.lowercase(Locale.ROOT) in genericGreetingNames) return null
+        return name
     }
 
     /** Used only for messages from known financial senders that the parser could not classify. */

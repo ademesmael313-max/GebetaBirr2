@@ -42,7 +42,8 @@ interface TransactionDao {
             smsBody = COALESCE(NULLIF(:smsBody, ''), smsBody),
             runningBalance = COALESCE(:runningBalance, runningBalance),
             counterpartyName = COALESCE(:counterpartyName, counterpartyName),
-            counterpartyMask = COALESCE(:counterpartyMask, counterpartyMask)
+            counterpartyMask = COALESCE(:counterpartyMask, counterpartyMask),
+            accountHolderName = COALESCE(:accountHolderName, accountHolderName)
         WHERE bankCode = :bankCode
           AND accountMask = :accountMask
           AND type = :type
@@ -59,7 +60,8 @@ interface TransactionDao {
         smsBody: String,
         runningBalance: Double?,
         counterpartyName: String?,
-        counterpartyMask: String?
+        counterpartyMask: String?,
+        accountHolderName: String?
     ): Int
 
     @Query("""
@@ -92,7 +94,8 @@ interface TransactionDao {
             amount = :amount,
             description = :description,
             counterpartyName = :counterpartyName,
-            counterpartyMask = :counterpartyMask
+            counterpartyMask = :counterpartyMask,
+            accountHolderName = COALESCE(:accountHolderName, accountHolderName)
         WHERE id = :id
     """)
     suspend fun updateCorrection(
@@ -103,7 +106,8 @@ interface TransactionDao {
         amount: Double,
         description: String,
         counterpartyName: String?,
-        counterpartyMask: String?
+        counterpartyMask: String?,
+        accountHolderName: String?
     ): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

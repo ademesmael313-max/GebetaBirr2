@@ -77,10 +77,17 @@ fun TransactionItem(
     var isSpotlightExpanded by remember(transaction.id) { mutableStateOf(false) }
     var userInteracted by remember(transaction.id) { mutableStateOf(false) }
     val gestureThresholdPx = with(LocalDensity.current) { 40.dp.toPx() }
-    val ownAccount = transaction.accountMask
+    val ownAccountName = transaction.accountHolderName
+        ?.trim()
+        ?.takeIf(String::isNotBlank)
+    val ownAccountMask = transaction.accountMask
         .takeIf { it.isNotBlank() && it != "****0000" }
-        ?.let { "${bankInfo.name} • $it" }
-        ?: bankInfo.name
+    val ownAccount = when {
+        ownAccountName != null && ownAccountMask != null -> "$ownAccountName • $ownAccountMask"
+        ownAccountName != null -> ownAccountName
+        ownAccountMask != null -> "${bankInfo.name} • $ownAccountMask"
+        else -> bankInfo.name
+    }
     val counterpartyParts = listOfNotNull(
         transaction.counterpartyName?.trim()?.takeIf(String::isNotBlank),
         transaction.counterpartyMask?.trim()?.takeIf { it.isNotBlank() && it != "****0000" }

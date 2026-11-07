@@ -13,5 +13,7 @@ data class BankTransaction(
     /** Name of the transfer counterparty (sender on credits, receiver on debits), if known. */
     val counterpartyName: String? = null,
     /** Masked account number of the transfer counterparty, if known. */
-    val counterpartyMask: String? = null
+    val counterpartyMask: String? = null,
+    /** Account-holder name read from the bank's greeting, when present in the SMS. */
+    val accountHolderName: String? = null
 )

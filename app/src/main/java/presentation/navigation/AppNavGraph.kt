@@ -325,8 +325,10 @@ fun AppNavGraph(
         ) {
             composable(Screen.Home.route) {
                 val viewModel: HomeViewModel = hiltViewModel()
+                val tradeJournalViewModel: TradeJournalViewModel = hiltViewModel()
                 HomeScreen(
                     viewModel = viewModel,
+                    tradeJournalViewModel = tradeJournalViewModel,
                     cryptoEnabled = cryptoEnabled,
                     propFirmTrackingEnabled = propFirmTrackingEnabled,
                     onPropFirmClick = { accountKey ->

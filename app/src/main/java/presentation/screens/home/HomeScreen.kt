@@ -40,7 +40,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -79,6 +78,7 @@ import com.gebetabirr.ethiopia.domain.model.MobileBalanceSnapshot
 import com.gebetabirr.ethiopia.domain.model.MobileNetwork
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountSummary
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
+import com.gebetabirr.ethiopia.domain.model.TradeJournalEntry
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
@@ -102,11 +102,13 @@ import com.gebetabirr.ethiopia.presentation.components.PropFirmWalletCard
 import com.gebetabirr.ethiopia.presentation.components.SectionHeader
 import com.gebetabirr.ethiopia.presentation.components.SoftDivider
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
+import com.gebetabirr.ethiopia.presentation.screens.tradingjournal.TradeJournalViewModel
 import java.util.Calendar
 
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    tradeJournalViewModel: TradeJournalViewModel,
     onAccountClick: (Long, String) -> Unit,
     onSeeAllTransactions: () -> Unit = {},
     onOpenTradingJournal: () -> Unit = {},
@@ -121,6 +123,7 @@ fun HomeScreen(
     onPropFirmClick: (String?) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+    val tradeJournalState by tradeJournalViewModel.uiState.collectAsState()
     val accountCardCount = state.accounts.size
 
     val pagerState = rememberPagerState(pageCount = { accountCardCount.coerceAtLeast(1) })
@@ -296,6 +299,8 @@ fun HomeScreen(
                 onDismissReview = { review -> viewModel.dismissSmsReview(review.id) },
                 onReviewSms = onReviewSms,
                 onOpenTradingJournal = onOpenTradingJournal,
+                tradeJournalEntries = tradeJournalState.entries,
+                hidden = state.hidden,
                 cryptoEnabled = cryptoEnabled,
                 cryptoBalances = state.cryptoBalances,
                 cryptoTransactions = state.cryptoTransactions,
@@ -363,9 +368,10 @@ fun HomeScreen(
                 }
 
                 item(key = "home-trading-journal") {
-                    TradingJournalHomeCard(
-                        onClick = onOpenTradingJournal,
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                    TradingJournalHomeSection(
+                        entries = tradeJournalState.entries,
+                        hidden = state.hidden,
+                        onOpenJournal = onOpenTradingJournal
                     )
                 }
 
@@ -658,53 +664,6 @@ fun HomeScreen(
 }
 
 @Composable
-private fun TradingJournalHomeCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ShowChart,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(23.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.trade_journal_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    stringResource(R.string.trade_journal_home_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun CryptoActivityPreview(
     transactions: List<CryptoTransaction>,
     onOpenCrypto: () -> Unit,
@@ -971,6 +930,8 @@ private fun EmptyDashboard(
     onDismissReview: (SmsReviewItem) -> Unit,
     onReviewSms: () -> Unit,
     onOpenTradingJournal: () -> Unit,
+    tradeJournalEntries: List<TradeJournalEntry>,
+    hidden: Boolean,
     cryptoEnabled: Boolean,
     cryptoBalances: List<CryptoBalance>,
     cryptoTransactions: List<CryptoTransaction>,
@@ -1039,15 +1000,11 @@ private fun EmptyDashboard(
             Text(stringResource(R.string.try_demo_data), fontWeight = FontWeight.SemiBold)
         }
         Spacer(modifier = Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = onOpenTradingJournal,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) {
-            Icon(Icons.Rounded.ShowChart, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.trade_journal_title), fontWeight = FontWeight.SemiBold)
-        }
+        TradingJournalHomeSection(
+            entries = tradeJournalEntries,
+            hidden = hidden,
+            onOpenJournal = onOpenTradingJournal
+        )
         Spacer(modifier = Modifier.height(24.dp))
         MobileOperatorBalanceSection(
             snapshots = mobileBalanceSnapshots,

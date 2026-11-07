@@ -260,7 +260,9 @@
     <string name="recurring_estimate_note">ግምቱ በተደጋጋሚ የግብይት ጊዜና መጠን ላይ የተመሰረተ ነው።</string>
     <string name="internal_transfers_excluded">%1$d የተመሳሰሉ የውስጥ ዝውውሮች ከገቢና ወጪ ጠቅላላ ተቀንሰዋል።</string>
     <string name="trade_journal_title">የግብይት መዝገብ</string>
-    <string name="trade_journal_home_desc">ግብይቶችን ይመዝግቡ እና ውጤትዎን ይመልከቱ።</string>
+    <string name="trade_journal_home_desc">የአጠቃላይ ውጤትዎንና የቅርብ ግብይቶችዎን ይመልከቱ።</string>
+    <string name="trade_journal_home_empty">ግብይት ከጨመሩ በኋላ የአጠቃላይ ውጤትዎና የቅርብ ግብይቶችዎ እዚህ ይታያሉ።</string>
+    <string name="trade_journal_recent_trades">የቅርብ ግብይቶች</string>
     <string name="trade_journal_analytics_desc">የሳምንት/ወር የአሸናፊነት መጠን፣ P&amp;L፣ ተከታታይ ውጤቶች፣ የጥንድ ማጣሪያዎችና ማስታወሻዎችን ይመልከቱ።</string>
     <string name="trade_journal_settings_desc">ግብይቶችን ይመዝግቡ፣ የሳምንትና የወር P&amp;L ይመልከቱ እና Notion ማመሳሰልን ያስተዳድሩ።</string>
     <string name="trade_journal_add">ግብይት ያክሉ</string>
