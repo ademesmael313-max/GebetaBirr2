@@ -36,9 +36,6 @@
     <string name="hide_balances">Hide balances</string>
     <string name="total_net_worth">Total net worth</string>
     <string name="net_worth_accounts_summary">Across your linked accounts</string>
-    <string name="today_in">Today In</string>
-    <string name="today_out">Today Out</string>
-    <string name="net_flow">Net Flow</string>
     <string name="currency_etb_code">ETB</string>
     <string name="accounts_and_wallets">Bank &amp; Mobile Wallets</string>
     <string name="verified_account">Verified Account</string>

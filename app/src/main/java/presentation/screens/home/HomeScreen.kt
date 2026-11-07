@@ -207,9 +207,6 @@ fun HomeScreen(
                 item {
                     NetWorthCard(
                         total = state.totalBalance,
-                        todayIn = state.todayIn,
-                        todayOut = state.todayOut,
-                        netFlow = state.netFlow,
                         hidden = state.hidden,
                         onToggleHidden = { viewModel.toggleHidden() },
                         modifier = Modifier.padding(horizontal = 16.dp)

@@ -34,9 +34,6 @@
     <string name="hide_balances">ቀሪ ሂሳቦችን ደብቅ</string>
     <string name="total_net_worth">አጠቃላይ የተጣራ ሀብት</string>
     <string name="net_worth_accounts_summary">በተገናኙ መለያዎች ላይ</string>
-    <string name="today_in">ዛሬ ገቢ</string>
-    <string name="today_out">ዛሬ ወጪ</string>
-    <string name="net_flow">የተጣራ ፍሰት</string>
     <string name="currency_etb_code">ብር</string>
     <string name="accounts_and_wallets">ባንክ እና የሞባይል ቦርሳዎች</string>
     <string name="verified_account">የተረጋገጠ ሂሳብ</string>

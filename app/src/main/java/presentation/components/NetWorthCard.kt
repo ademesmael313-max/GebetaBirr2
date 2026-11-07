@@ -13,13 +13,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.TrendingDown
-import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,21 +38,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.util.CurrencyUtils
-import kotlin.math.abs
 
-/** A compact balance card with count-up amounts and a small daily cash-flow breakdown. */
+/** A compact balance card with an animated total and privacy controls. */
 @Composable
 fun NetWorthCard(
     total: Double,
-    todayIn: Double,
-    todayOut: Double,
-    netFlow: Double,
     hidden: Boolean,
     onToggleHidden: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val positive = MaterialTheme.colorScheme.primary
-    val negative = MaterialTheme.colorScheme.error
     val neutral = MaterialTheme.colorScheme.onSurfaceVariant
 
     Card(
@@ -148,90 +139,6 @@ fun NetWorthCard(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FlowMetric(
-                    label = stringResource(R.string.today_in),
-                    amount = todayIn,
-                    isCredit = true,
-                    hidden = hidden,
-                    tint = positive,
-                    icon = Icons.Rounded.TrendingUp,
-                    modifier = Modifier.weight(1f)
-                )
-                FlowMetric(
-                    label = stringResource(R.string.today_out),
-                    amount = todayOut,
-                    isCredit = false,
-                    hidden = hidden,
-                    tint = negative,
-                    icon = Icons.Rounded.TrendingDown,
-                    modifier = Modifier.weight(1f)
-                )
-                FlowMetric(
-                    label = stringResource(R.string.net_flow),
-                    amount = abs(netFlow),
-                    isCredit = netFlow >= 0.0,
-                    hidden = hidden,
-                    tint = if (netFlow >= 0.0) positive else negative,
-                    icon = if (netFlow >= 0.0) Icons.Rounded.TrendingUp else Icons.Rounded.TrendingDown,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FlowMetric(
-    label: String,
-    amount: Double,
-    isCredit: Boolean,
-    hidden: Boolean,
-    tint: Color,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(15.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            RunningAmountText(
-                value = amount,
-                hidden = hidden,
-                format = { value ->
-                    CurrencyUtils.formatSignedAmount(
-                        value,
-                        isCredit = isCredit,
-                        hidden = false
-                    )
-                },
-                color = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else tint,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
         }
     }
 }

@@ -21,7 +21,6 @@ import com.gebetabirr.ethiopia.domain.model.SavingsGoal
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
-import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Calendar
 import javax.inject.Inject
 
 data class HomeUiState(
@@ -43,9 +41,6 @@ data class HomeUiState(
     val totalBalance: Double = 0.0,
     val bankTotal: Double = 0.0,
     val walletTotal: Double = 0.0,
-    val todayIn: Double = 0.0,
-    val todayOut: Double = 0.0,
-    val netFlow: Double = 0.0,
     val hidden: Boolean = false,
     val isScanning: Boolean = false,
     val isEmpty: Boolean = true,
@@ -85,24 +80,11 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 repository.getAllAccounts(),
-                repository.getAllTransactions(),
                 prefs.areBalancesHidden,
                 prefs.demoDataLoaded,
                 cryptoBalanceRepository.balances
-            ) { accounts, transactions, hidden, demoLoaded, cryptoBalances ->
+            ) { accounts, hidden, demoLoaded, cryptoBalances ->
                 val walletCodes = BankRegistry.walletCodes
-                val startOfToday = startOfToday()
-                val internalTransferIds = FinancialInsights.internalTransferIds(transactions)
-
-                val todayTransactions = transactions.filter {
-                    it.timestamp >= startOfToday && it.id !in internalTransferIds
-                }
-                val todayIn = todayTransactions
-                    .filter { it.type == TransactionType.CREDIT }
-                    .sumOf { it.amount }
-                val todayOut = todayTransactions
-                    .filter { it.type == TransactionType.DEBIT }
-                    .sumOf { it.amount }
 
                 // Keep the dashboard carousel and expanded list sorted by the largest balance first.
                 val accountsByBalance = accounts.sortedByDescending { it.balance }
@@ -113,9 +95,6 @@ class HomeViewModel @Inject constructor(
                     totalBalance = accounts.sumOf { it.balance },
                     bankTotal = accounts.filter { !walletCodes.contains(it.bankCode) }.sumOf { it.balance },
                     walletTotal = accounts.filter { walletCodes.contains(it.bankCode) }.sumOf { it.balance },
-                    todayIn = todayIn,
-                    todayOut = todayOut,
-                    netFlow = todayIn - todayOut,
                     hidden = hidden,
                     isEmpty = accounts.isEmpty(),
                     isDemoData = demoLoaded
@@ -162,13 +141,6 @@ class HomeViewModel @Inject constructor(
             }
         }
     }
-
-    private fun startOfToday(): Long = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
 
     fun toggleHidden() {
         viewModelScope.launch {
