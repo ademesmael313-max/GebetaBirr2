@@ -466,6 +466,12 @@
     <string name="qibla_location_unavailable">Could not get a location. Turn on location services and try again.</string>
     <string name="qibla_location_accuracy">Location accuracy ±%1$d m</string>
     <string name="qibla_bearing_from_north">%1$d° from true north · %2$s</string>
+    <string name="qibla_compass_heading">Live compass</string>
+    <string name="qibla_arrow_instruction">Keep the phone flat and follow the Qibla arrow.</string>
+    <string name="qibla_live_label">LIVE</string>
+    <string name="qibla_bearing_label">QIBLA BEARING</string>
+    <string name="qibla_heading_label">PHONE HEADING</string>
+    <string name="qibla_guidance_label">Turn guidance</string>
     <string name="qibla_turn_right">Turn right %1$d°</string>
     <string name="qibla_turn_left">Turn left %1$d°</string>
     <string name="qibla_facing">You are facing the Qibla</string>

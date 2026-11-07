@@ -456,6 +456,12 @@
     <string name="qibla_location_unavailable">አካባቢ ማግኘት አልተቻለም። የአካባቢ አገልግሎትን ያብሩና እንደገና ይሞክሩ።</string>
     <string name="qibla_location_accuracy">የአካባቢ ትክክለኛነት ±%1$d ሜ</string>
     <string name="qibla_bearing_from_north">ከእውነተኛ ሰሜን %1$d° · %2$s</string>
+    <string name="qibla_compass_heading">የቀጥታ ኮምፓስ</string>
+    <string name="qibla_arrow_instruction">ስልኩን ጠፍጣፋ ይያዙና የቂብላ ቀስቱን ይከተሉ።</string>
+    <string name="qibla_live_label">ቀጥታ</string>
+    <string name="qibla_bearing_label">የቂብላ አቅጣጫ</string>
+    <string name="qibla_heading_label">የስልኩ አቅጣጫ</string>
+    <string name="qibla_guidance_label">የመዞሪያ መመሪያ</string>
     <string name="qibla_turn_right">%1$d° ወደ ቀኝ ይዙሩ</string>
     <string name="qibla_turn_left">%1$d° ወደ ግራ ይዙሩ</string>
     <string name="qibla_facing">ወደ ቂብላ እየተመለከቱ ነው</string>
