@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -30,7 +31,8 @@ data class TradeJournalEntity(
     val notes: String,
     val notionPageId: String?,
     val updatedAtEpochMs: Long,
-    val lastSyncedAtEpochMs: Long
+    val lastSyncedAtEpochMs: Long,
+    @ColumnInfo(defaultValue = "''") val screenshotPaths: String = ""
 ) {
     fun toDomain(): TradeJournalEntry = TradeJournalEntry(
         id = id,
@@ -46,6 +48,7 @@ data class TradeJournalEntity(
         riskRewardRatio = riskRewardRatio,
         psychologyTags = psychologyTags.split(TAG_SEPARATOR).filter(String::isNotBlank),
         notes = notes,
+        screenshotPaths = screenshotPaths.split(TAG_SEPARATOR).filter(String::isNotBlank),
         notionPageId = notionPageId,
         updatedAtEpochMs = updatedAtEpochMs,
         lastSyncedAtEpochMs = lastSyncedAtEpochMs
@@ -70,7 +73,8 @@ data class TradeJournalEntity(
             notes = entry.notes,
             notionPageId = entry.notionPageId,
             updatedAtEpochMs = entry.updatedAtEpochMs,
-            lastSyncedAtEpochMs = entry.lastSyncedAtEpochMs
+            lastSyncedAtEpochMs = entry.lastSyncedAtEpochMs,
+            screenshotPaths = entry.screenshotPaths.joinToString(TAG_SEPARATOR)
         )
     }
 }

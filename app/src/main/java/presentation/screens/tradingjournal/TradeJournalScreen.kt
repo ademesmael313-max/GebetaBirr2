@@ -1,10 +1,17 @@
 package com.gebetabirr.ethiopia.presentation.screens.tradingjournal
 
 import android.app.DatePickerDialog
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShowChart
@@ -52,30 +62,40 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.data.notion.MAX_TRADE_SCREENSHOTS
 import com.gebetabirr.ethiopia.data.notion.TradeJournalOptions
 import com.gebetabirr.ethiopia.domain.model.TradeJournalEntry
 import com.gebetabirr.ethiopia.domain.model.TradeOutcome
 import com.gebetabirr.ethiopia.domain.model.TradeSide
 import com.gebetabirr.ethiopia.domain.util.TradeJournalAnalytics
 import com.gebetabirr.ethiopia.domain.util.TradeJournalStats
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -96,6 +116,8 @@ fun TradeJournalScreen(
     var selectedPair by rememberSaveable { mutableStateOf(ALL_PAIRS_FILTER) }
     var editingEntry by remember { mutableStateOf<TradeJournalEntry?>(null) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
+    var isSavingTrade by rememberSaveable { mutableStateOf(false) }
+    var editorSaveError by remember { mutableStateOf<String?>(null) }
     var showConnectDialog by rememberSaveable { mutableStateOf(false) }
     var showConnectionDetails by rememberSaveable { mutableStateOf(false) }
     var showDisconnectConfirm by rememberSaveable { mutableStateOf(false) }
@@ -163,6 +185,7 @@ fun TradeJournalScreen(
             ExtendedFloatingActionButton(
                 onClick = {
                     editingEntry = null
+                    editorSaveError = null
                     showEditor = true
                 },
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
@@ -456,6 +479,7 @@ fun TradeJournalScreen(
                         entry = trade,
                         onClick = {
                             editingEntry = trade
+                            editorSaveError = null
                             showEditor = true
                         }
                     )
@@ -468,10 +492,19 @@ fun TradeJournalScreen(
         TradeEditorDialog(
             initial = editingEntry,
             options = state.options,
-            onDismiss = { showEditor = false },
+            isSaving = isSavingTrade,
+            saveError = editorSaveError,
+            onImportScreenshot = viewModel::importScreenshot,
+            onDiscardScreenshots = viewModel::discardScreenshots,
+            onDismiss = { if (!isSavingTrade) showEditor = false },
             onSave = { entry ->
-                viewModel.save(entry)
-                showEditor = false
+                isSavingTrade = true
+                editorSaveError = null
+                viewModel.save(entry) { errorMessage ->
+                    isSavingTrade = false
+                    editorSaveError = errorMessage
+                    if (errorMessage == null) showEditor = false
+                }
             }
         )
     }
@@ -693,6 +726,13 @@ private fun TradeEntryCard(entry: TradeJournalEntry, onClick: () -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                if (entry.screenshotPaths.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.trade_journal_screenshots_count, entry.screenshotPaths.size),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
@@ -714,10 +754,63 @@ private fun TradeEntryCard(entry: TradeJournalEntry, onClick: () -> Unit) {
 private fun TradeEditorDialog(
     initial: TradeJournalEntry?,
     options: TradeJournalOptions,
+    isSaving: Boolean,
+    saveError: String?,
+    onImportScreenshot: suspend (Uri) -> String,
+    onDiscardScreenshots: (Collection<String>) -> Unit,
     onDismiss: () -> Unit,
     onSave: (TradeJournalEntry) -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val screenshotPaths = remember(initial?.id) {
+        mutableStateListOf<String>().apply { addAll(initial?.screenshotPaths.orEmpty()) }
+    }
+    val newlyImportedPaths = remember(initial?.id) { mutableStateListOf<String>() }
+    var isImportingScreenshots by remember(initial?.id) { mutableStateOf(false) }
+    var screenshotError by remember(initial?.id) { mutableStateOf<String?>(null) }
+    val screenshotPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            coroutineScope.launch {
+                val availableSlots = (MAX_TRADE_SCREENSHOTS - screenshotPaths.size).coerceAtLeast(0)
+                if (availableSlots == 0) {
+                    screenshotError = context.getString(R.string.trade_journal_screenshot_limit)
+                } else {
+                    isImportingScreenshots = true
+                    screenshotError = null
+                    var firstError: String? = null
+                    try {
+                        for (uri in uris.take(availableSlots)) {
+                            try {
+                                val path = onImportScreenshot(uri)
+                                screenshotPaths.add(path)
+                                newlyImportedPaths.add(path)
+                            } catch (error: Exception) {
+                                if (error is kotlinx.coroutines.CancellationException) throw error
+                                if (firstError == null) {
+                                    firstError = error.message
+                                        ?: context.getString(R.string.trade_journal_screenshot_import_error)
+                                }
+                            }
+                        }
+                        if (uris.size > availableSlots) {
+                            firstError = context.getString(R.string.trade_journal_screenshot_limit)
+                        }
+                    } finally {
+                        isImportingScreenshots = false
+                        screenshotError = firstError
+                    }
+                }
+            }
+        }
+    }
+    fun dismissEditor() {
+        if (isSaving || isImportingScreenshots) return
+        onDiscardScreenshots(newlyImportedPaths.toList())
+        onDismiss()
+    }
     val pairs = (options.pairs + listOfNotNull(initial?.symbol)).distinct().ifEmpty {
         listOf("USDCAD", "EURUSD", "US30", "GBPUSD", "XAUUSD")
     }
@@ -745,7 +838,7 @@ private fun TradeEditorDialog(
     val numbersValid = listOf(entryPrice, exitPrice, lotSize, pnl).all { it.isBlank() || it.toDoubleOrNull() != null }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = ::dismissEditor,
         title = {
             Text(
                 stringResource(if (initial == null) R.string.trade_journal_add else R.string.trade_journal_edit),
@@ -931,6 +1024,95 @@ private fun TradeEditorDialog(
                     }
                 }
 
+                Text(
+                    stringResource(R.string.trade_journal_screenshots),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Text(
+                    stringResource(R.string.trade_journal_screenshots_privacy_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (screenshotPaths.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        screenshotPaths.toList().forEachIndexed { index, path ->
+                            Column(
+                                modifier = Modifier.width(112.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(112.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    ScreenshotThumbnail(path, Modifier.fillMaxSize())
+                                    Surface(
+                                        modifier = Modifier.align(Alignment.TopEnd).padding(3.dp),
+                                        shape = CircleShape,
+                                        color = Color.Black.copy(alpha = 0.62f)
+                                    ) {
+                                        IconButton(
+                                            onClick = {
+                                                screenshotPaths.remove(path)
+                                                if (newlyImportedPaths.remove(path)) {
+                                                    onDiscardScreenshots(listOf(path))
+                                                }
+                                            },
+                                            enabled = !isSaving,
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.Close,
+                                                contentDescription = stringResource(R.string.trade_journal_remove_screenshot),
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    stringResource(R.string.trade_journal_screenshot_number, index + 1),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+                OutlinedButton(
+                    onClick = { screenshotPicker.launch(arrayOf("image/*")) },
+                    enabled = screenshotPaths.size < MAX_TRADE_SCREENSHOTS && !isImportingScreenshots && !isSaving,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (isImportingScreenshots) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.AttachFile, contentDescription = null)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.trade_journal_add_screenshot))
+                }
+                if (screenshotError != null) {
+                    Text(
+                        screenshotError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                saveError?.let { error ->
+                    Text(
+                        error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -950,7 +1132,7 @@ private fun TradeEditorDialog(
         },
         confirmButton = {
             Button(
-                enabled = symbol.isNotBlank(),
+                enabled = symbol.isNotBlank() && !isSaving && !isImportingScreenshots,
                 onClick = {
                     if (symbol.isBlank() || !numbersValid) {
                         validationError = true
@@ -970,6 +1152,7 @@ private fun TradeEditorDialog(
                                 riskRewardRatio = riskReward.takeIf(String::isNotBlank),
                                 psychologyTags = selectedPsychology.toList(),
                                 notes = notes.trim(),
+                                screenshotPaths = screenshotPaths.toList(),
                                 notionPageId = initial?.notionPageId,
                                 updatedAtEpochMs = System.currentTimeMillis(),
                                 lastSyncedAtEpochMs = initial?.lastSyncedAtEpochMs ?: 0L
@@ -977,13 +1160,65 @@ private fun TradeEditorDialog(
                         )
                     }
                 }
-            ) { Text(stringResource(R.string.trade_journal_save)) }
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.trade_journal_save))
+                }
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(
+                onClick = ::dismissEditor,
+                enabled = !isSaving && !isImportingScreenshots
+            ) { Text(stringResource(R.string.cancel)) }
         }
     )
 }
+
+@Composable
+private fun ScreenshotThumbnail(path: String, modifier: Modifier = Modifier) {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = path) {
+        value = withContext(Dispatchers.IO) { decodeScreenshotThumbnail(path) }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!,
+            contentDescription = stringResource(R.string.trade_journal_screenshot_preview),
+            modifier = modifier,
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Rounded.AttachFile,
+                contentDescription = stringResource(R.string.trade_journal_screenshot_preview),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun decodeScreenshotThumbnail(path: String): ImageBitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+        null
+    } else {
+        var sampleSize = 1
+        while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > 720) {
+            sampleSize *= 2
+        }
+        BitmapFactory.decodeFile(
+            path,
+            BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+            }
+        )?.asImageBitmap()
+    }
+}.getOrNull()
 
 @Composable
 private fun NumberField(value: String, onValueChange: (String) -> Unit, label: String) {

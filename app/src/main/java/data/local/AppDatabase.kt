@@ -27,7 +27,7 @@ import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
         CryptoTransactionEntity::class,
         TradeJournalEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

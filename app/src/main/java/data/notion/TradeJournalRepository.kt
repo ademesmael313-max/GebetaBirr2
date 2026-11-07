@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.data.notion
 
+import android.net.Uri
 import com.gebetabirr.ethiopia.data.local.dao.TradeJournalDao
 import com.gebetabirr.ethiopia.data.local.entity.TradeJournalEntity
 import com.gebetabirr.ethiopia.domain.model.TradeJournalEntry
@@ -27,7 +28,8 @@ data class TradeJournalSyncSummary(
 class TradeJournalRepository @Inject constructor(
     private val dao: TradeJournalDao,
     private val notionApiClient: NotionApiClient,
-    private val connectionStore: NotionConnectionStore
+    private val connectionStore: NotionConnectionStore,
+    private val screenshotStore: TradeJournalScreenshotStore
 ) {
     val entries: Flow<List<TradeJournalEntry>> = dao.observeAll().map { rows ->
         rows.map(TradeJournalEntity::toDomain)
@@ -47,6 +49,17 @@ class TradeJournalRepository @Inject constructor(
                 )
             )
         )
+        val removedScreenshotPaths = existing?.toDomain()?.screenshotPaths.orEmpty().toSet() -
+            entry.screenshotPaths.toSet()
+        withContext(Dispatchers.IO) { screenshotStore.delete(removedScreenshotPaths) }
+    }
+
+    suspend fun importScreenshot(uri: Uri): String = withContext(Dispatchers.IO) {
+        screenshotStore.copyFromUri(uri)
+    }
+
+    suspend fun discardScreenshots(paths: Collection<String>) = withContext(Dispatchers.IO) {
+        screenshotStore.delete(paths)
     }
 
     suspend fun isConnected(): Boolean = withContext(Dispatchers.IO) {
@@ -84,7 +97,10 @@ class TradeJournalRepository @Inject constructor(
         connectionStore.remove()
     }
 
-    suspend fun clearLocalEntries() = dao.clearAll()
+    suspend fun clearLocalEntries() {
+        dao.clearAll()
+        withContext(Dispatchers.IO) { screenshotStore.clearAll() }
+    }
 
     suspend fun syncNow(): TradeJournalSyncSummary {
         val connection = withContext(Dispatchers.IO) { connectionStore.get() }
@@ -134,6 +150,7 @@ class TradeJournalRepository @Inject constructor(
                         remote.entry.copy(
                             id = local.id,
                             notionPageId = remote.pageId,
+                            screenshotPaths = local.screenshotPaths,
                             updatedAtEpochMs = remote.lastEditedAtEpochMs,
                             lastSyncedAtEpochMs = remote.lastEditedAtEpochMs
                         )
