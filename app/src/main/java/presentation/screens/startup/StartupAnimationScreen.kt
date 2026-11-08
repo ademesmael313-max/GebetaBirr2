@@ -105,9 +105,9 @@ fun StartupAnimationScreen(onFinished: () -> Unit) {
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        colorScheme.primary.copy(alpha = 0.12f),
+                        colorScheme.primaryContainer,
                         colorScheme.background,
-                        colorScheme.secondary.copy(alpha = 0.055f)
+                        colorScheme.secondaryContainer
                     )
                 )
             ),

@@ -86,61 +86,61 @@ class MainActivity : FragmentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Box(Modifier.fillMaxSize()) {
-                        when {
-                            // Do not render the app behind the lock until DataStore has emitted the
-                            // persisted setting. This avoids a brief unlocked frame on cold launch.
-                            lockSettings == null -> {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator()
+                    if (showStartupAnimation) {
+                        StartupAnimationScreen(onFinished = {
+                            showStartupAnimation = false
+                        })
+                    } else {
+                        Box(Modifier.fillMaxSize()) {
+                            when {
+                                // Do not render the app behind the lock until DataStore has emitted the
+                                // persisted setting. This avoids a brief unlocked frame on cold launch.
+                                lockSettings == null -> {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator()
+                                    }
                                 }
-                            }
 
-                            lockedSettings != null -> {
-                                if (!lockedSettings.hasValidPin()) {
-                                    PinSetupDialog(
-                                        dismissible = false,
-                                        recovery = true,
-                                        onDismissRequest = {},
-                                        onPinSaved = ::saveRecoveryPin
-                                    )
-                                } else {
-                                    PinLockScreen(
-                                        savedPin = lockedSettings.pinCode,
-                                        onUnlocked = { isUnlocked = true },
-                                        onBiometricClick = {
-                                            authenticateWithBiometrics { isUnlocked = true }
+                                lockedSettings != null -> {
+                                    if (!lockedSettings.hasValidPin()) {
+                                        PinSetupDialog(
+                                            dismissible = false,
+                                            recovery = true,
+                                            onDismissRequest = {},
+                                            onPinSaved = ::saveRecoveryPin
+                                        )
+                                    } else {
+                                        PinLockScreen(
+                                            savedPin = lockedSettings.pinCode,
+                                            onUnlocked = { isUnlocked = true },
+                                            onBiometricClick = {
+                                                authenticateWithBiometrics { isUnlocked = true }
+                                            }
+                                        )
+                                    }
+                                }
+
+                                !onboardingDone -> {
+                                    OnboardingScreen(
+                                        onPermissionGranted = { saveOnboardingCompletion() },
+                                        onPermissionDenied = { saveOnboardingCompletion() },
+                                        onLoadDemo = {
+                                            // Demo loading is handled by HomeViewModel
                                         }
                                     )
                                 }
-                            }
 
-                            !onboardingDone -> {
-                                OnboardingScreen(
-                                    onPermissionGranted = { saveOnboardingCompletion() },
-                                    onPermissionDenied = { saveOnboardingCompletion() },
-                                    onLoadDemo = {
-                                        // Demo loading is handled by HomeViewModel
-                                    }
-                                )
+                                else -> {
+                                    AppNavGraph(
+                                        cryptoEnabled = cryptoEnabled,
+                                        propFirmTrackingEnabled = propFirmTrackingEnabled,
+                                        playLaunchMotion = false
+                                    )
+                                }
                             }
-
-                            else -> {
-                                AppNavGraph(
-                                    cryptoEnabled = cryptoEnabled,
-                                    propFirmTrackingEnabled = propFirmTrackingEnabled,
-                                    playLaunchMotion = false
-                                )
-                            }
-                        }
-
-                        if (showStartupAnimation) {
-                            StartupAnimationScreen(onFinished = {
-                                showStartupAnimation = false
-                            })
                         }
                     }
                 }
