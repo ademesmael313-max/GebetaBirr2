@@ -209,20 +209,34 @@ internal fun QiblaCompassDial(
             center = center
         )
         drawCircle(
-            color = palette.dialRing.copy(alpha = 0.75f),
+            color = palette.goldBright.copy(alpha = 0.55f),
             radius = radius,
             center = center,
-            style = Stroke(width = 1.dp.toPx())
+            style = Stroke(width = 1.5.dp.toPx())
         )
         drawCircle(
-            color = palette.dialRing.copy(alpha = 0.30f),
+            color = palette.dialRing.copy(alpha = 0.40f),
             radius = radius - 6.dp.toPx(),
             center = center,
             style = Stroke(width = 1.dp.toPx())
         )
 
+        // Khatam: two interlaced squares forming an eight-pointed star, the classic
+        // geometric motif of Islamic art. It stays fixed to the face while the bezel turns.
+        drawKhatamStar(
+            center = center,
+            radius = radius * 0.58f,
+            color = palette.goldBright.copy(alpha = 0.16f + 0.12f * alignProgress),
+            strokeColor = palette.goldBright.copy(alpha = 0.40f + 0.25f * alignProgress)
+        )
+
         // --- Rotating bezel: ticks, cardinals, compass degrees --------------------------
         rotate(bezelRotation, pivot = center) {
+            drawBeadRing(
+                center = center,
+                radius = radius - 3.dp.toPx(),
+                color = palette.goldBright.copy(alpha = 0.6f)
+            )
             drawCardinalRing(
                 center = center,
                 radius = radius,
@@ -348,6 +362,48 @@ internal fun QiblaCompassDial(
                 style = Stroke(width = 2.dp.toPx())
             )
         }
+    }
+}
+
+private fun DrawScope.drawKhatamStar(
+    center: Offset,
+    radius: Float,
+    color: Color,
+    strokeColor: Color,
+) {
+    val fill = Path()
+    // Two squares, one rotated 45°, whose union outlines an eight-pointed star.
+    for (offset in listOf(0f, 45f)) {
+        val corners = List(4) { polarOffset(center, offset + it * 90f, radius) }
+        val square = Path().apply {
+            moveTo(corners[0].x, corners[0].y)
+            lineTo(corners[1].x, corners[1].y)
+            lineTo(corners[2].x, corners[2].y)
+            lineTo(corners[3].x, corners[3].y)
+            close()
+        }
+        fill.addPath(square)
+        drawPath(path = square, color = strokeColor, style = Stroke(width = 1.dp.toPx()))
+    }
+    drawPath(path = fill, color = color)
+    // A thin inner ring marks the star's core.
+    val core = radius * 0.42f
+    drawCircle(color = strokeColor, radius = core, center = center, style = Stroke(width = 1.dp.toPx()))
+}
+
+/** Evenly spaced gold beads, the kind of repeating ornament found on mosque domes and screens. */
+private fun DrawScope.drawBeadRing(
+    center: Offset,
+    radius: Float,
+    color: Color,
+) {
+    val beadRadius = 1.1.dp.toPx()
+    for (index in 0 until 72) {
+        drawCircle(
+            color = color,
+            radius = beadRadius,
+            center = polarOffset(center, index * 5f, radius)
+        )
     }
 }
 
