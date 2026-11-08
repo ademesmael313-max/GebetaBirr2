@@ -142,9 +142,11 @@ fun PropFirmTrackingScreen(
 
     fun beginGmailAuthorization(onResolution: (IntentSenderRequest) -> Unit) {
         try {
+            Log.i(GMAIL_AUTH_LOG_TAG, "Prop-firm Gmail authorization requested")
             authorizationClient.authorize(request)
                 .addOnSuccessListener { result ->
                     try {
+                        Log.i(GMAIL_AUTH_LOG_TAG, "Prop-firm Gmail authorization returned (resolution=${result.hasResolution()})")
                         if (result.hasResolution()) {
                             val pendingIntent = result.pendingIntent
                             if (pendingIntent == null) {
@@ -171,6 +173,11 @@ fun PropFirmTrackingScreen(
                     }
                 }
                 .addOnFailureListener { error -> reportAuthorizationFailure(error) }
+                // A cancelled task fires neither success nor failure; without this the button
+                // would stay in its loading state with no message.
+                .addOnCanceledListener {
+                    reportAuthorizationFailure(IllegalStateException("Gmail authorization task cancelled"))
+                }
         } catch (error: Exception) {
             reportAuthorizationFailure(error)
         }
