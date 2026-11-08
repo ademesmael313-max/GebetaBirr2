@@ -2,7 +2,9 @@ package com.gebetabirr.ethiopia.data.crypto
 
 import java.net.URL
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GmailApiClientUrlTest {
@@ -51,5 +53,24 @@ class GmailApiClientUrlTest {
         assertEquals("text/html", safeResponseContentType("text/html"))
         assertEquals("unknown", safeResponseContentType(null))
         assertEquals("unknown", safeResponseContentType("application/json\r\nAuthorization: secret"))
+    }
+
+    @Test
+    fun rateLimitResponsesAreRetriedButPermissionErrorsAreNot() {
+        assertTrue(isRetryableGmailApiFailure(403, "rateLimitExceeded"))
+        assertTrue(isRetryableGmailApiFailure(403, "userRateLimitExceeded"))
+        assertTrue(isRetryableGmailApiFailure(429, null))
+        assertTrue(isRetryableGmailApiFailure(503, null))
+        assertFalse(isRetryableGmailApiFailure(403, "insufficientPermissions"))
+        assertFalse(isRetryableGmailApiFailure(401, null))
+    }
+
+    @Test
+    fun retryDelayUsesBoundedExponentialBackoffAndRetryAfter() {
+        assertEquals(1_000L, gmailRetryDelayMillis(0))
+        assertEquals(2_000L, gmailRetryDelayMillis(1))
+        assertEquals(4_000L, gmailRetryDelayMillis(2))
+        assertEquals(3_000L, gmailRetryDelayMillis(0, retryAfterMillis = 3_000L))
+        assertEquals(30_000L, gmailRetryDelayMillis(0, retryAfterMillis = 60_000L))
     }
 }
