@@ -13,13 +13,32 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private const val GMAIL_API_ROOT = "https://gmail.googleapis.com/gmail/v1"
 private const val GMAIL_MESSAGES_PATH = "users/me/messages"
 private const val GMAIL_MESSAGES_URL_PATH = "/gmail/v1/users/me/messages"
+private const val MAX_TRANSIENT_RETRIES = 3
+private const val INITIAL_RETRY_DELAY_MS = 1_000L
+private const val MAX_RETRY_DELAY_MS = 30_000L
+private val RATE_LIMIT_REASONS = setOf("ratelimitexceeded", "userratelimitexceeded", "resource_exhausted")
 private val SAFE_GMAIL_HOST = Regex("[a-z0-9.-]{1,253}")
 private val SAFE_CONTENT_TYPE = Regex("[A-Za-z0-9.+_-]+/[A-Za-z0-9.+_-]+")
+
+internal fun isRetryableGmailApiFailure(httpStatus: Int?, apiReason: String?): Boolean {
+    if (httpStatus == 429 || (httpStatus != null && httpStatus in 500..599)) return true
+    val normalizedReason = apiReason?.lowercase(Locale.ROOT)
+    return httpStatus == 403 && normalizedReason != null && normalizedReason in RATE_LIMIT_REASONS
+}
+
+internal fun gmailRetryDelayMillis(retryAttempt: Int, retryAfterMillis: Long? = null): Long {
+    val exponent = retryAttempt.coerceIn(0, 5)
+    val exponentialDelay = INITIAL_RETRY_DELAY_MS * (1L shl exponent)
+    return (retryAfterMillis ?: exponentialDelay)
+        .coerceAtLeast(0)
+        .coerceAtMost(MAX_RETRY_DELAY_MS)
+}
 
 internal fun buildGmailApiUrl(path: String): String {
     require(!path.startsWith("http://", ignoreCase = true) && !path.startsWith("https://", ignoreCase = true)) {
@@ -59,30 +78,6 @@ internal fun safeResponseContentType(header: String?): String =
         ?.takeIf { it.length <= 128 && SAFE_CONTENT_TYPE.matches(it) }
         ?: "unknown"
 
-/** Reasons Google uses when the caller is throttled; these can arrive with HTTP 403 as well as 429. */
-private val RATE_LIMIT_REASONS = setOf(
-    "rateLimitExceeded",
-    "userRateLimitExceeded",
-    "dailyLimitExceeded"
-)
-
-/** Maps an HTTP failure from the Gmail API to a user-facing message, without diagnostics. */
-internal fun gmailFailureMessage(status: Int, apiReason: String?, reasonNote: String): String {
-    fun reasonIs(vararg reasons: String) = apiReason != null && reasons.any { it.equals(apiReason, ignoreCase = true) }
-    return when {
-        status == 401 -> "Gmail access expired. Connect Gmail and try again."
-        status == 429 || (status == 403 && reasonIs(*RATE_LIMIT_REASONS.toTypedArray())) ->
-            "Gmail is temporarily limiting requests. Please try again later."
-        status == 403 && reasonIs("accessNotConfigured") ->
-            "The Gmail API is disabled in the Google Cloud project used by this app. Enable it there, then retry."
-        status == 403 && reasonIs("insufficientPermissions", "insufficient_scope") ->
-            "Google did not grant gmail.readonly. Reconnect Gmail and approve the requested read-only access."
-        status == 403 -> "Google denied Gmail API access (HTTP 403$reasonNote). Check Gmail API enablement, OAuth consent, test-user access, and any Workspace admin policy."
-        status == 404 -> "Gmail returned HTTP 404$reasonNote."
-        else -> "Gmail could not return messages (HTTP $status$reasonNote)."
-    }
-}
-
 /**
  * Small, on-device Gmail REST client. It queries only selected prop-firm messages,
  * never sends message content to a GebetaBirr server, and never persists the OAuth token or full
@@ -94,21 +89,23 @@ class GmailApiClient @Inject constructor() {
     suspend fun fetchPropFirmEmails(accessToken: String): List<ExchangeEmail> =
         withContext(Dispatchers.IO) {
             require(accessToken.isNotBlank())
-            PropFirm.entries.flatMap { firm ->
+            val emails = mutableListOf<ExchangeEmail>()
+            for (firm in PropFirm.entries) {
                 val ids = listMessageIds(accessToken, firm.gmailQuery(), MAX_EMAILS_PER_PROP_FIRM)
-                ids.mapNotNull { messageId ->
+                for (messageId in ids) {
                     try {
-                        getMessage(accessToken, messageId)
+                        getMessage(accessToken, messageId)?.let(emails::add)
                     } catch (error: GmailApiException) {
-                        if (error.httpStatus == 404) null else throw error
+                        if (error.httpStatus != 404) throw error
                     }
                 }
-            }.distinctBy { email ->
+            }
+            emails.distinctBy { email ->
                 "${email.sender}\u0000${email.subject}\u0000${email.receivedAtEpochMs}"
             }
         }
 
-    private fun listMessageIds(token: String, query: String, limit: Int): List<String> {
+    private suspend fun listMessageIds(token: String, query: String, limit: Int): List<String> {
         val ids = mutableListOf<String>()
         var pageToken: String? = null
         while (ids.size < limit) {
@@ -132,7 +129,7 @@ class GmailApiClient @Inject constructor() {
         return ids
     }
 
-    private fun getMessage(token: String, messageId: String): ExchangeEmail? {
+    private suspend fun getMessage(token: String, messageId: String): ExchangeEmail? {
         val message = requestJson(token, "$GMAIL_MESSAGES_PATH/$messageId?format=full")
         val payload = message.optJSONObject("payload") ?: return null
         val headers = payload.optJSONArray("headers")
@@ -195,15 +192,41 @@ class GmailApiClient @Inject constructor() {
         if (body.isBlank()) return null
 
         val error = runCatching { JSONObject(body).optJSONObject("error") }.getOrNull() ?: return null
-        val reason = error.optJSONArray("errors")
-            ?.optJSONObject(0)
-            ?.optString("reason")
-            ?.takeIf(String::isNotBlank)
+        val reasons = error.optJSONArray("errors")
+        val reason = (0 until (reasons?.length() ?: 0))
+            .asSequence()
+            .mapNotNull { reasons?.optJSONObject(it)?.optString("reason") }
+            .firstOrNull { it.isNotBlank() }
             ?: error.optString("status").takeIf(String::isNotBlank)
         return reason?.takeIf { API_ERROR_REASON.matches(it) }
     }
 
-    private fun requestJson(token: String, path: String): JSONObject {
+    private fun readRetryAfterMillis(connection: HttpURLConnection): Long? =
+        connection.getHeaderField("Retry-After")
+            ?.trim()
+            ?.toLongOrNull()
+            ?.takeIf { it >= 0L }
+            ?.coerceAtMost(MAX_RETRY_DELAY_MS / 1_000L)
+            ?.times(1_000L)
+
+    private suspend fun requestJson(token: String, path: String): JSONObject {
+        var retryAttempt = 0
+        while (true) {
+            try {
+                return requestJsonOnce(token, path)
+            } catch (error: GmailApiException) {
+                if (!isRetryableGmailApiFailure(error.httpStatus, error.apiReason) ||
+                    retryAttempt >= MAX_TRANSIENT_RETRIES
+                ) {
+                    throw error
+                }
+                delay(gmailRetryDelayMillis(retryAttempt, error.retryAfterMillis))
+                retryAttempt++
+            }
+        }
+    }
+
+    private fun requestJsonOnce(token: String, path: String): JSONObject {
         val connection = (URL(buildGmailApiUrl(path)).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = CONNECT_TIMEOUT_MS
@@ -218,13 +241,34 @@ class GmailApiClient @Inject constructor() {
                 val responseContentType = safeResponseContentType(connection.getHeaderField("Content-Type"))
                 val apiReason = readApiErrorReason(connection)
                 val reasonNote = apiReason?.let { " (Google reason: $it)" }.orEmpty()
-                val message = gmailFailureMessage(status, apiReason, reasonNote)
+                val message = when {
+                    status == 401 -> "Gmail access expired. Connect Gmail and try again."
+                    status == 403 && apiReason?.equals("accessNotConfigured", ignoreCase = true) == true ->
+                        "The Gmail API is disabled in the Google Cloud project used by this app. Enable it there, then retry."
+                    status == 403 && apiReason?.lowercase(Locale.ROOT)?.let { it in RATE_LIMIT_REASONS } == true ->
+                        "Gmail is rate-limiting this scan (HTTP $status$reasonNote). " +
+                            "The app retried automatically; wait a minute and try again. If it persists, check the Gmail API quota."
+                    status == 403 && apiReason?.let {
+                        it.equals("insufficientPermissions", ignoreCase = true) ||
+                            it.equals("insufficient_scope", ignoreCase = true)
+                    } == true ->
+                        "Google did not grant gmail.readonly. Reconnect Gmail and approve the requested read-only access."
+                    status == 403 ->
+                        "Google denied Gmail API access (HTTP 403$reasonNote). Check Gmail API enablement, OAuth consent, test-user access, and any Workspace admin policy."
+                    status == 404 -> "Gmail returned HTTP 404$reasonNote."
+                    status == 429 ->
+                        "Gmail is rate-limiting this scan (HTTP $status$reasonNote). " +
+                            "The app retried automatically; wait a minute and try again. If it persists, check the Gmail API quota."
+                    else -> "Gmail could not return messages (HTTP $status$reasonNote)."
+                }
                 val diagnostic = "\nDiagnostic: GET $requestTarget; response Content-Type: $responseContentType."
                 throw GmailApiException(
                     userMessage = message + diagnostic,
                     httpStatus = status,
                     requestTarget = requestTarget,
-                    responseContentType = responseContentType
+                    responseContentType = responseContentType,
+                    apiReason = apiReason,
+                    retryAfterMillis = readRetryAfterMillis(connection)
                 )
             }
             val response = connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
@@ -248,7 +292,9 @@ class GmailApiClient @Inject constructor() {
         val httpStatus: Int?,
         cause: Throwable? = null,
         val requestTarget: String? = null,
-        val responseContentType: String? = null
+        val responseContentType: String? = null,
+        val apiReason: String? = null,
+        val retryAfterMillis: Long? = null
     ) : IOException(userMessage, cause)
 
     private companion object {
