@@ -451,14 +451,8 @@
     <string name="qibla_permission_denied">የአካባቢ ፈቃድ አልተሰጠም። ቂብላን ለማግኘት በመተግበሪያ ቅንብሮች ውስጥ ይፍቀዱ።</string>
     <string name="qibla_location_fetching">አካባቢዎን በመፈለግ ላይ…</string>
     <string name="qibla_location_unavailable">አካባቢ ማግኘት አልተቻለም። የአካባቢ አገልግሎትን ያብሩና እንደገና ይሞክሩ።</string>
-    <string name="qibla_location_accuracy">የአካባቢ ትክክለኛነት ±%1$d ሜ</string>
     <string name="qibla_bearing_from_north">ከእውነተኛ ሰሜን %1$d° · %2$s</string>
-    <string name="qibla_compass_heading">የቀጥታ ኮምፓስ</string>
-    <string name="qibla_arrow_instruction">ስልኩን ጠፍጣፋ ይያዙና የቂብላ ቀስቱን ይከተሉ።</string>
     <string name="qibla_live_label">ቀጥታ</string>
-    <string name="qibla_bearing_label">የቂብላ አቅጣጫ</string>
-    <string name="qibla_heading_label">የስልኩ አቅጣጫ</string>
-    <string name="qibla_guidance_label">የመዞሪያ መመሪያ</string>
     <string name="qibla_turn_right">%1$d° ወደ ቀኝ ይዙሩ</string>
     <string name="qibla_turn_left">%1$d° ወደ ግራ ይዙሩ</string>
     <string name="qibla_facing">ወደ ቂብላ እየተመለከቱ ነው</string>
@@ -466,4 +460,31 @@
     <string name="qibla_compass_hint">ስልኩን ጠፍጣፋ ይያዙ። ኮምፓሱ ትክክል ካልሆነ ለማስተካከል በስምንት ቁጥር ቅርጽ ያንቀሳቅሱት።</string>
     <string name="qibla_refresh">አካባቢን ያድሱ</string>
     <string name="qibla_open_settings">የመተግበሪያ ቅንብሮችን ይክፈቱ</string>
+
+    <!-- Qibla compass redesign -->
+    <string name="qibla_topbar_subtitle">አል-ካዕባ · መካ</string>
+    <string name="qibla_hero_label">የቂብላ አቅጣጫ</string>
+    <string name="qibla_hero_place">አል-ካዕባ · መካ</string>
+    <string name="qibla_hero_bearing_label">አቅጣጫ</string>
+    <string name="qibla_hero_distance_label">ርቀት</string>
+    <string name="qibla_distance_value">%1$s ኪሜ</string>
+    <string name="qibla_on_qibla">ወደ ቂብላ</string>
+    <string name="qibla_aligning">በማስተካከል ላይ…</string>
+    <string name="qibla_sensor_unavailable_title">ኮምፓስ አይገኝም</string>
+    <string name="qibla_sensor_unavailable_subtitle">በምትኩ ከእውነተኛ ሰሜን ያለው አቅጣጫ ይታያል።</string>
+    <string name="qibla_facing_subtitle">በተረጋጋ ሁኔታ ይያዙ — ቀስቱ በካዕባ ላይ ተስተካክሏል።</string>
+    <string name="qibla_turn_hint">ስልኩን ጠፍጣፋ ይያዙና የወርቁ ቀስት ወደ ላይ እስኪመራ ይዙሩ።</string>
+    <string name="qibla_metric_heading">አቅጣጫ</string>
+    <string name="qibla_metric_compass">ኮምፓስ</string>
+    <string name="qibla_metric_gps">ጂፒኤስ</string>
+    <string name="qibla_metric_calibrate">አስተካክል</string>
+    <string name="qibla_metric_sensor">ሴንሰር</string>
+    <string name="qibla_metric_location">አካባቢ</string>
+    <string name="qibla_accuracy_meters">±%1$d ሜ</string>
+    <string name="qibla_accuracy_high">ከፍተኛ</string>
+    <string name="qibla_accuracy_medium">መካከለኛ</string>
+    <string name="qibla_accuracy_low">ዝቅተኛ</string>
+    <string name="qibla_accuracy_uncalibrated">ያልተስተካከለ</string>
+    <string name="qibla_location_accuracy_hint">የጂፒኤስ ትክክለኛነት ዝቅተኛ ነው። ወደ ውጭ ይውጡ ወይም ለተሻለ ውጤት ትንሽ ይጠብቁ።</string>
+    <string name="qibla_privacy_footer">አካባቢዎ በዚህ ስልክ ላይ ብቻ ይቆያል። ኮምፓሱ የሚጠቀመው መግነጢሳዊ ሴንሰሩን ብቻ ነው።</string>
 </resources>

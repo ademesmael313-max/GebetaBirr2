@@ -4,8 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -21,27 +19,11 @@ import android.provider.Settings
 import android.view.Surface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,8 +39,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -73,6 +55,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -83,22 +66,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -107,9 +82,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.util.QiblaCalculator
 import kotlinx.coroutines.delay
-import kotlin.math.cos
+import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.math.sin
+
+/** Angular window (degrees) within which the phone counts as "facing the Qibla". */
+private const val ALIGNMENT_TOLERANCE_DEGREES = 3f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -177,6 +154,9 @@ fun QiblaScreen(onBack: () -> Unit = {}) {
     val qiblaBearing = remember(location?.latitude, location?.longitude) {
         location?.let { QiblaCalculator.bearingDegrees(it.latitude, it.longitude).toFloat() }
     }
+    val distanceKm = remember(location?.latitude, location?.longitude) {
+        location?.let { QiblaCalculator.distanceToKaabaKm(it.latitude, it.longitude) }
+    }
     val declination = remember(location?.latitude, location?.longitude, location?.altitude) {
         location?.let {
             GeomagneticField(
@@ -188,10 +168,22 @@ fun QiblaScreen(onBack: () -> Unit = {}) {
         } ?: 0f
     }
     val trueHeading = magneticHeading?.let { normalizeDegrees(it + declination) }
-    val relativeBearing = if (qiblaBearing != null && trueHeading != null) {
-        normalizeDegrees(qiblaBearing - trueHeading)
+    val signedTurn = if (qiblaBearing != null && trueHeading != null) {
+        QiblaCalculator.shortestTurnDegrees(
+            from = trueHeading.toDouble(),
+            to = qiblaBearing.toDouble()
+        ).toFloat()
     } else {
         null
+    }
+    val isAligned = signedTurn != null && abs(signedTurn) <= ALIGNMENT_TOLERANCE_DEGREES
+
+    // A single confirmation tick each time the phone lands on the Qibla.
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(isAligned) {
+        if (isAligned) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
     }
 
     LaunchedEffect(locationLoading, locationRequestId) {
@@ -300,7 +292,20 @@ fun QiblaScreen(onBack: () -> Unit = {}) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.qibla_title), fontWeight = FontWeight.Bold) },
+                title = {
+                    Column {
+                        Text(
+                            stringResource(R.string.qibla_title),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Text(
+                            text = stringResource(R.string.qibla_topbar_subtitle),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -308,7 +313,10 @@ fun QiblaScreen(onBack: () -> Unit = {}) {
                             contentDescription = stringResource(R.string.back)
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
         }
     ) { padding ->
@@ -317,18 +325,12 @@ fun QiblaScreen(onBack: () -> Unit = {}) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = stringResource(R.string.qibla_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            if (location == null) {
+            val currentLocation = location
+            if (currentLocation == null) {
                 LocationPermissionCard(
                     hasLocationPermission = locationPermissionGranted,
                     permissionDenied = permissionDenied,
@@ -345,47 +347,115 @@ fun QiblaScreen(onBack: () -> Unit = {}) {
                 )
             } else {
                 val bearing = normalizeDegrees(qiblaBearing ?: 0f)
-                val displayBearing = bearing.roundToInt() % 360
-                val direction = cardinalDirection(bearing)
-                val dialDescription = if (relativeBearing != null) {
+                val roundedBearing = bearing.roundToInt() % 360
+                val dialDescription = if (trueHeading != null) {
                     context.getString(
                         R.string.qibla_bearing_from_north,
-                        displayBearing,
-                        direction
+                        roundedBearing,
+                        cardinalDirection(bearing)
                     )
                 } else {
                     context.getString(R.string.qibla_sensor_unavailable)
                 }
 
-                QiblaCompassCard(
-                    trueHeading = trueHeading,
-                    qiblaBearingDegrees = displayBearing,
-                    qiblaDirection = direction,
-                    compassAngle = relativeBearing ?: bearing,
-                    contentDescription = dialDescription
+                QiblaCompassHero(
+                    headingDegrees = trueHeading,
+                    qiblaBearingDegrees = bearing,
+                    distanceKm = distanceKm,
+                    isAligned = isAligned,
+                    dialContentDescription = dialDescription
                 )
-                QiblaGuidanceCard(relativeBearing)
 
-                if (location.accuracy > 0f) {
-                    LocationAccuracyCard(location.accuracy.roundToInt())
+                QiblaGuidanceBanner(
+                    turnDegrees = signedTurn,
+                    isAligned = isAligned,
+                    sensorAvailable = trueHeading != null
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QiblaMetricTile(
+                        label = stringResource(R.string.qibla_metric_heading).uppercase(),
+                        value = trueHeading?.let { "${normalizeDegrees(it).roundToInt() % 360}°" } ?: "—",
+                        caption = trueHeading?.let { cardinalDirection(it) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QiblaMetricTile(
+                        label = stringResource(R.string.qibla_metric_compass).uppercase(),
+                        value = compassAccuracyLabel(compassAccuracy),
+                        caption = stringResource(
+                            if (compassAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) {
+                                R.string.qibla_metric_calibrate
+                            } else {
+                                R.string.qibla_metric_sensor
+                            }
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    QiblaMetricTile(
+                        label = stringResource(R.string.qibla_metric_gps).uppercase(),
+                        value = stringResource(
+                            R.string.qibla_accuracy_meters,
+                            currentLocation.accuracy.roundToInt()
+                        ),
+                        caption = stringResource(R.string.qibla_metric_location),
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-                if (magneticHeading != null && compassAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) {
-                    CompassCalibrationCard()
+
+                if (compassAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) {
+                    QiblaHintRow(
+                        text = stringResource(R.string.qibla_compass_hint),
+                        icon = Icons.Rounded.Info,
+                        container = MaterialTheme.colorScheme.tertiaryContainer,
+                        content = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                } else if (currentLocation.accuracy > 60f) {
+                    QiblaHintRow(
+                        text = stringResource(R.string.qibla_location_accuracy_hint),
+                        icon = Icons.Rounded.LocationOn
+                    )
                 }
 
                 OutlinedButton(
                     onClick = { requestLocation() },
                     shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
                 ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        Icons.Rounded.MyLocation,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.qibla_refresh))
                 }
+
+                Text(
+                    text = stringResource(R.string.qibla_privacy_footer),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
             }
         }
     }
 }
+
+@Composable
+private fun compassAccuracyLabel(accuracy: Int): String = stringResource(
+    when (accuracy) {
+        SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> R.string.qibla_accuracy_high
+        SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> R.string.qibla_accuracy_medium
+        SensorManager.SENSOR_STATUS_ACCURACY_LOW -> R.string.qibla_accuracy_low
+        else -> R.string.qibla_accuracy_uncalibrated
+    }
+)
 
 @Composable
 private fun LocationPermissionCard(
@@ -398,9 +468,10 @@ private fun LocationPermissionCard(
 ) {
     val iconScale by animateFloatAsState(
         targetValue = if (isLoading) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 220f),
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
         label = "qibla-location-icon"
     )
+    val palette = qiblaCompassPalette()
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -410,23 +481,29 @@ private fun LocationPermissionCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(22.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Surface(
-                modifier = Modifier.size(72.dp).graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
+                modifier = Modifier
+                    .size(76.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.LocationOn,
+                    imageVector = Icons.Rounded.Explore,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(18.dp).size(36.dp)
+                    modifier = Modifier
+                        .padding(20.dp)
+                        .size(36.dp)
                 )
             }
             Text(
@@ -449,7 +526,7 @@ private fun LocationPermissionCard(
                 Text(
                     stringResource(R.string.qibla_location_fetching),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = palette.gold
                 )
             } else if (permissionDenied) {
                 Text(
@@ -469,10 +546,16 @@ private fun LocationPermissionCard(
             Button(
                 onClick = onRequestLocation,
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
             ) {
-                Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
+                Icon(
+                    Icons.Rounded.LocationOn,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.size(8.dp))
                 Text(
                     stringResource(
                         if (hasLocationPermission) R.string.qibla_refresh
@@ -491,426 +574,6 @@ private fun LocationPermissionCard(
             }
         }
     }
-}
-
-@Composable
-private fun QiblaCompassCard(
-    trueHeading: Float?,
-    qiblaBearingDegrees: Int,
-    qiblaDirection: String,
-    compassAngle: Float,
-    contentDescription: String
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(30.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.qibla_compass_heading),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        stringResource(
-                            if (trueHeading != null) R.string.qibla_arrow_instruction
-                            else R.string.qibla_sensor_unavailable
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (trueHeading != null) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Spacer(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
-                            )
-                            Text(
-                                stringResource(R.string.qibla_live_label),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-                }
-            }
-
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                val dialSize = maxWidth.coerceAtMost(304.dp)
-                Surface(
-                    modifier = Modifier.size(dialSize),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
-                ) {}
-                QiblaCompass(
-                    trueHeading = trueHeading,
-                    relativeBearing = compassAngle,
-                    contentDescription = contentDescription,
-                    modifier = Modifier.size(dialSize - 12.dp)
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                CompassMetric(
-                    label = stringResource(R.string.qibla_bearing_label),
-                    value = "$qiblaBearingDegrees° · $qiblaDirection",
-                    modifier = Modifier.weight(1f)
-                )
-                CompassMetric(
-                    label = stringResource(R.string.qibla_heading_label),
-                    value = trueHeading?.let { "${normalizeDegrees(it).roundToInt() % 360}°" } ?: "—",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompassMetric(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            AnimatedContent(
-                targetState = value,
-                transitionSpec = {
-                    (fadeIn(animationSpec = tween(180)) + slideInVertically(
-                        animationSpec = tween(220),
-                        initialOffsetY = { height -> height / 5 }
-                    )) togetherWith (fadeOut(animationSpec = tween(120)) + slideOutVertically(
-                        animationSpec = tween(180),
-                        targetOffsetY = { height -> -height / 5 }
-                    ))
-                },
-                label = "qibla-metric-value"
-            ) { animatedValue ->
-                Text(
-                    animatedValue,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun QiblaGuidanceCard(relativeBearing: Float?) {
-    val normalizedBearing = relativeBearing?.let(::normalizeDegrees)
-    val roundedTurn = normalizedBearing?.roundToInt()?.rem(360)
-    val isFacingQibla = normalizedBearing?.let { it <= 4f || it >= 356f } == true
-    val message = when {
-        normalizedBearing == null -> stringResource(R.string.qibla_sensor_unavailable)
-        isFacingQibla -> stringResource(R.string.qibla_facing)
-        normalizedBearing != null && normalizedBearing <= 180f ->
-            stringResource(R.string.qibla_turn_right, roundedTurn ?: 0)
-        else -> stringResource(R.string.qibla_turn_left, 360 - (roundedTurn ?: 0))
-    }
-    val containerColor = when {
-        isFacingQibla -> MaterialTheme.colorScheme.primaryContainer
-        normalizedBearing == null -> MaterialTheme.colorScheme.surfaceVariant
-        else -> MaterialTheme.colorScheme.secondaryContainer
-    }
-    val foregroundColor = when {
-        isFacingQibla -> MaterialTheme.colorScheme.onPrimaryContainer
-        normalizedBearing == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.onSecondaryContainer
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = foregroundColor.copy(alpha = 0.10f)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Explore,
-                    contentDescription = null,
-                    tint = foregroundColor,
-                    modifier = Modifier.padding(10.dp).size(22.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.qibla_guidance_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = foregroundColor.copy(alpha = 0.75f)
-                )
-                AnimatedContent(
-                    targetState = message,
-                    transitionSpec = {
-                        (fadeIn(animationSpec = tween(220)) + slideInVertically(
-                            animationSpec = tween(260),
-                            initialOffsetY = { height -> height / 6 }
-                        )) togetherWith (fadeOut(animationSpec = tween(150)) + slideOutVertically(
-                            animationSpec = tween(180),
-                            targetOffsetY = { height -> -height / 6 }
-                        ))
-                    },
-                    label = "qibla-guidance"
-                ) { animatedMessage ->
-                    Text(
-                        animatedMessage,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = foregroundColor
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LocationAccuracyCard(accuracyMeters: Int) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                Icons.Rounded.LocationOn,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                stringResource(R.string.qibla_location_accuracy, accuracyMeters),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun CompassCalibrationCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.tertiaryContainer
-    ) {
-        Text(
-            stringResource(R.string.qibla_compass_hint),
-            modifier = Modifier.padding(14.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onTertiaryContainer,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-@Composable
-private fun QiblaCompass(
-    trueHeading: Float?,
-    relativeBearing: Float?,
-    contentDescription: String,
-    modifier: Modifier = Modifier
-) {
-    val animatedHeading = rememberCompassAngle(trueHeading)
-    val animatedBearing = rememberCompassAngle(relativeBearing)
-    val backgroundColor = MaterialTheme.colorScheme.surfaceVariant
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
-    val ringColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.58f)
-    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val textColor = MaterialTheme.colorScheme.onSurface
-    val qiblaColor = MaterialTheme.colorScheme.secondary
-    val centerColor = MaterialTheme.colorScheme.primary
-    val pulseTransition = rememberInfiniteTransition(label = "qibla-needle-pulse")
-    val pulseProgress by pulseTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_550, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "qibla-pulse"
-    )
-
-    Canvas(
-        modifier = modifier.semantics { this.contentDescription = contentDescription }
-    ) {
-        val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
-        val radius = size.minDimension * 0.445f
-        val pixelPulse = 10.dp.toPx() * pulseProgress
-        drawCircle(
-            color = centerColor.copy(alpha = (1f - pulseProgress) * 0.18f),
-            radius = radius + pixelPulse,
-            center = center,
-            style = Stroke(width = 2.dp.toPx())
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    surfaceColor,
-                    primaryContainerColor.copy(alpha = 0.82f),
-                    backgroundColor
-                ),
-                center = center,
-                radius = radius
-            ),
-            radius = radius,
-            center = center
-        )
-        drawCircle(ringColor, radius = radius, center = center, style = Stroke(width = 1.5.dp.toPx()))
-
-        rotate(-animatedHeading, pivot = center) {
-            for (tick in 0 until 72) {
-                val degrees = tick * 5f
-                val radians = Math.toRadians((degrees - 90f).toDouble())
-                val outer = radius - 8.dp.toPx()
-                val length = when {
-                    tick % 6 == 0 -> 20.dp.toPx()
-                    tick % 2 == 0 -> 13.dp.toPx()
-                    else -> 7.dp.toPx()
-                }
-                val startRadius = outer - length
-                val start = androidx.compose.ui.geometry.Offset(
-                    center.x + (cos(radians) * startRadius).toFloat(),
-                    center.y + (sin(radians) * startRadius).toFloat()
-                )
-                val end = androidx.compose.ui.geometry.Offset(
-                    center.x + (cos(radians) * outer).toFloat(),
-                    center.y + (sin(radians) * outer).toFloat()
-                )
-                drawLine(
-                    color = if (tick % 6 == 0) textColor else tickColor,
-                    start = start,
-                    end = end,
-                    strokeWidth = if (tick % 6 == 0) 2.dp.toPx() else 1.dp.toPx()
-                )
-            }
-
-            val labelRadius = radius - 39.dp.toPx()
-            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = textColor.toArgb()
-                textAlign = Paint.Align.CENTER
-                textSize = 15.dp.toPx()
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            val nativeCanvas = drawContext.canvas.nativeCanvas
-            listOf("N" to 0f, "E" to 90f, "S" to 180f, "W" to 270f).forEach { (label, degrees) ->
-                val radians = Math.toRadians((degrees - 90f).toDouble())
-                val x = center.x + (cos(radians) * labelRadius).toFloat()
-                val y = center.y + (sin(radians) * labelRadius).toFloat() + labelPaint.textSize / 3f
-                nativeCanvas.drawText(label, x, y, labelPaint)
-            }
-        }
-
-        if (relativeBearing != null) {
-            rotate(animatedBearing, pivot = center) {
-                val tipY = center.y - radius + 27.dp.toPx()
-                val shaftEndY = tipY + 26.dp.toPx()
-                val arrowTip = androidx.compose.ui.geometry.Offset(center.x, tipY)
-                drawCircle(
-                    color = qiblaColor.copy(alpha = (1f - pulseProgress) * 0.32f),
-                    radius = (8.dp + 10.dp * pulseProgress).toPx(),
-                    center = arrowTip,
-                    style = Stroke(width = 2.dp.toPx())
-                )
-                drawLine(
-                    color = qiblaColor,
-                    start = center,
-                    end = androidx.compose.ui.geometry.Offset(center.x, shaftEndY),
-                    strokeWidth = 5.dp.toPx()
-                )
-                val arrowHead = Path().apply {
-                    moveTo(center.x, tipY)
-                    lineTo(center.x - 14.dp.toPx(), shaftEndY + 12.dp.toPx())
-                    lineTo(center.x + 14.dp.toPx(), shaftEndY + 12.dp.toPx())
-                    close()
-                }
-                drawPath(arrowHead, qiblaColor)
-            }
-        }
-        drawCircle(centerColor, radius = 8.dp.toPx(), center = center)
-        drawCircle(backgroundColor, radius = 3.dp.toPx(), center = center)
-    }
-}
-
-@Composable
-private fun rememberCompassAngle(targetAngle: Float?): Float {
-    val angle = remember { Animatable(targetAngle ?: 0f) }
-    LaunchedEffect(targetAngle) {
-        if (targetAngle != null) {
-            val delta = shortestAngleDelta(angle.value, targetAngle)
-            angle.animateTo(
-                targetValue = angle.value + delta,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = 220f
-                )
-            )
-        }
-    }
-    return angle.value
-}
-
-private fun shortestAngleDelta(from: Float, to: Float): Float {
-    val normalizedFrom = normalizeDegrees(from)
-    val normalizedTo = normalizeDegrees(to)
-    return ((normalizedTo - normalizedFrom + 540f) % 360f) - 180f
 }
 
 @Composable
@@ -1006,11 +669,3 @@ private fun hasLocationPermission(context: Context): Boolean =
 private fun hasFineLocationPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
-
-private fun normalizeDegrees(degrees: Float): Float = ((degrees % 360f) + 360f) % 360f
-
-private fun cardinalDirection(degrees: Float): String {
-    val directions = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-    val index = ((degrees + 22.5f) / 45f).toInt() % directions.size
-    return directions[index]
-}
