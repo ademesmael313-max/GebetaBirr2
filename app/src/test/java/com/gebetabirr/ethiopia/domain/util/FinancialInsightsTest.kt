@@ -44,22 +44,6 @@ class FinancialInsightsTest {
     }
 
     @Test
-    fun detectsStableMonthlyDebitsAsPossibleRecurringPayments() {
-        val transactions = listOf(
-            transaction(1, "CBE", TransactionType.DEBIT, "****1234", null, 120.0, DAY, "Netflix", "Netflix"),
-            transaction(2, "CBE", TransactionType.DEBIT, "****1234", null, 120.0, DAY + 30 * DAY, "Netflix", "Netflix"),
-            transaction(3, "CBE", TransactionType.DEBIT, "****1234", null, 120.0, DAY + 60 * DAY, "Netflix", "Netflix")
-        )
-
-        val recurring = FinancialInsights.recurringPayments(transactions)
-
-        assertEquals(1, recurring.size)
-        assertEquals(30, recurring.single().intervalDays)
-        assertEquals(DAY + 90 * DAY, recurring.single().nextExpectedAt)
-        assertEquals(120.0, recurring.single().averageAmount, 0.0)
-    }
-
-    @Test
     fun amountAndTimeAloneDoNotMatchAnInternalTransfer() {
         val transactions = listOf(
             transaction(1, "CBE", TransactionType.DEBIT, "****1111", null, 250.0, DAY),
@@ -76,20 +60,17 @@ class FinancialInsightsTest {
         accountMask: String,
         counterpartyMask: String?,
         amount: Double,
-        timestamp: Long,
-        description: String = "Transfer",
-        counterpartyName: String? = null
+        timestamp: Long
     ) = BankTransaction(
         id = id,
         bankCode = bank,
         accountMask = accountMask,
         type = type,
         amount = amount,
-        description = description,
+        description = "Transfer",
         timestamp = timestamp,
-        smsBody = description,
-        counterpartyMask = counterpartyMask,
-        counterpartyName = counterpartyName
+        smsBody = "Transfer",
+        counterpartyMask = counterpartyMask
     )
 
     private companion object {

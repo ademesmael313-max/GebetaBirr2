@@ -76,7 +76,6 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.biometric)
-    implementation(libs.google.play.services.auth)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)

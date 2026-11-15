@@ -2,16 +2,15 @@ package com.gebetabirr.ethiopia.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gebetabirr.ethiopia.data.local.AppDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoBalanceDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoTransactionDao
-import com.gebetabirr.ethiopia.data.local.dao.PropFirmMetricDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
-import com.gebetabirr.ethiopia.data.local.dao.TradeJournalDao
 import com.gebetabirr.ethiopia.data.repository.FinanceRepositoryImpl
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import dagger.Binds
@@ -20,6 +19,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.File
+import java.security.KeyStore
 import javax.inject.Singleton
 
 @Module
@@ -62,7 +63,7 @@ object DatabaseModule {
         }
     }
 
-    /** v3 → v4: latest parsed crypto balance snapshots from exchange email. */
+    /** v3 → v4: add local storage for exchange balance snapshots. */
     private val MIGRATION_3_4 = object : Migration(3, 4) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL(
@@ -102,24 +103,9 @@ object DatabaseModule {
         }
     }
 
-    /** v5 → v6: store only explicitly parsed prop-firm metrics, never email bodies. */
+    /** Kept as a no-op so existing installations can follow the historical v5 → v6 path. */
     private val MIGRATION_5_6 = object : Migration(5, 6) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS prop_firm_metrics (
-                    firmCode TEXT NOT NULL,
-                    firmName TEXT NOT NULL,
-                    accountKey TEXT NOT NULL,
-                    accountLabel TEXT NOT NULL,
-                    metricType TEXT NOT NULL,
-                    value TEXT NOT NULL,
-                    asOfEpochMs INTEGER NOT NULL,
-                    PRIMARY KEY(firmCode, accountKey, metricType, asOfEpochMs)
-                )
-                """.trimIndent()
-            )
-        }
+        override fun migrate(db: SupportSQLiteDatabase) = Unit
     }
 
     /** v6 → v7: store normalized, read-only exchange activity locally without raw API payloads. */
@@ -150,56 +136,28 @@ object DatabaseModule {
         }
     }
 
-    /** v7 → v8: local-first trading journal entries linked to optional Notion pages. */
+    /** No-op kept to preserve the v7 → v8 migration path for existing installations. */
     private val MIGRATION_7_8 = object : Migration(7, 8) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS trading_journal_entries (
-                    id TEXT NOT NULL PRIMARY KEY,
-                    symbol TEXT NOT NULL,
-                    side TEXT NOT NULL,
-                    tradeTimeEpochMs INTEGER NOT NULL,
-                    entryPrice REAL,
-                    exitPrice REAL,
-                    lotSize REAL,
-                    pnl REAL,
-                    outcome TEXT NOT NULL,
-                    strategy TEXT,
-                    riskRewardRatio TEXT,
-                    psychologyTags TEXT NOT NULL,
-                    notes TEXT NOT NULL,
-                    notionPageId TEXT,
-                    updatedAtEpochMs INTEGER NOT NULL,
-                    lastSyncedAtEpochMs INTEGER NOT NULL
-                )
-                """.trimIndent()
-            )
-            db.execSQL(
-                "CREATE UNIQUE INDEX IF NOT EXISTS index_trading_journal_entries_notionPageId " +
-                    "ON trading_journal_entries(notionPageId)"
-            )
-            db.execSQL(
-                "CREATE INDEX IF NOT EXISTS index_trading_journal_entries_tradeTimeEpochMs " +
-                    "ON trading_journal_entries(tradeTimeEpochMs)"
-            )
-        }
+        override fun migrate(db: SupportSQLiteDatabase) = Unit
     }
 
-    /** v8 → v9: persist app-private paths for locally attached trade screenshots. */
+    /** No-op kept to preserve the v8 → v9 migration path for existing installations. */
     private val MIGRATION_8_9 = object : Migration(8, 9) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL(
-                "ALTER TABLE trading_journal_entries " +
-                    "ADD COLUMN screenshotPaths TEXT NOT NULL DEFAULT ''"
-            )
-        }
+        override fun migrate(db: SupportSQLiteDatabase) = Unit
     }
 
     /** v9 → v10: retain the account-holder name from transaction SMS greetings. */
     private val MIGRATION_9_10 = object : Migration(9, 10) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE transactions ADD COLUMN accountHolderName TEXT")
+        }
+    }
+
+    /** Drop local tables for feature areas removed from the app. */
+    private val MIGRATION_10_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DROP TABLE IF EXISTS prop_firm_metrics")
+            db.execSQL("DROP TABLE IF EXISTS trading_journal_entries")
         }
     }
 
@@ -219,8 +177,14 @@ object DatabaseModule {
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
-            MIGRATION_9_10
-        ).build()
+            MIGRATION_9_10,
+            MIGRATION_10_11
+        ).addCallback(object : RoomDatabase.Callback() {
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                super.onOpen(db)
+                removeRetiredTradeJournalData(context)
+            }
+        }).build()
     }
 
     @Provides
@@ -238,11 +202,37 @@ object DatabaseModule {
     @Provides
     fun provideCryptoTransactionDao(db: AppDatabase): CryptoTransactionDao = db.cryptoTransactionDao()
 
-    @Provides
-    fun providePropFirmMetricDao(db: AppDatabase): PropFirmMetricDao = db.propFirmMetricDao()
+}
 
-    @Provides
-    fun provideTradeJournalDao(db: AppDatabase): TradeJournalDao = db.tradeJournalDao()
+/** One-time removal of private local artifacts from the retired journal integration. */
+private fun removeRetiredTradeJournalData(context: Context) {
+    val cleanupPreferences = context.getSharedPreferences(
+        "gebeta_retired_feature_cleanup",
+        Context.MODE_PRIVATE
+    )
+    if (cleanupPreferences.getBoolean("journal_data_removed_v11", false)) return
+
+    val notionPreferencesCleared = runCatching {
+        context.getSharedPreferences("notion_trade_journal_connection", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+    }.getOrDefault(false)
+    val screenshotsRemoved = runCatching {
+        val directory = File(context.filesDir, "trade_journal_screenshots")
+        !directory.exists() || directory.deleteRecursively()
+    }.getOrDefault(false)
+    val encryptionKeyRemoved = runCatching {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (keyStore.containsAlias("notion_trade_journal_aes_gcm_v1")) {
+            keyStore.deleteEntry("notion_trade_journal_aes_gcm_v1")
+        }
+        true
+    }.getOrDefault(false)
+
+    if (notionPreferencesCleared && screenshotsRemoved && encryptionKeyRemoved) {
+        cleanupPreferences.edit().putBoolean("journal_data_removed_v11", true).commit()
+    }
 }
 
 @Module

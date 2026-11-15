@@ -1,15 +1,12 @@
 package com.gebetabirr.ethiopia.domain.util
 
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
-import com.gebetabirr.ethiopia.domain.model.RecurringPayment
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-/** Conservative, on-device matching for internal transfers and likely recurring debits. */
+/** Conservative, on-device matching for bank and mobile-wallet transfers. */
 object FinancialInsights {
-    private const val DAY_MS = 24L * 60L * 60L * 1000L
     private const val MAX_TRANSFER_GAP_MS = 36L * 60L * 60L * 1000L
 
     private data class TransferCandidate(
@@ -68,80 +65,10 @@ object FinancialInsights {
         return matchedIds
     }
 
-    /**
-     * Finds likely weekly, fortnightly, monthly, or quarterly debit patterns. These are estimates,
-     * not guaranteed bills; only stable amounts and repeated timing are included.
-     */
-    fun recurringPayments(transactions: List<BankTransaction>): List<RecurringPayment> {
-        val transferIds = internalTransferIds(transactions)
-        val candidates = transactions
-            .filter { it.type == TransactionType.DEBIT && it.id !in transferIds && it.amount > 0.0 }
-            .mapNotNull { transaction ->
-                val label = transaction.counterpartyName?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: transaction.counterpartyMask?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: transaction.description.trim()
-                val normalized = normalizeLabel(label)
-                if (normalized.length < 4 || isGenericLabel(normalized)) null
-                else (transaction.bankCode.uppercase() to normalized) to (transaction to label)
-            }
-            .groupBy({ it.first }, { it.second })
-
-        return candidates.mapNotNull { (key, rows) ->
-            val orderedRows = rows.sortedBy { it.first.timestamp }
-            val payments = orderedRows.map { it.first }
-            if (payments.size < 2) return@mapNotNull null
-
-            val amounts = payments.map { it.amount }.sorted()
-            val medianAmount = amounts[amounts.size / 2]
-            if (medianAmount <= 0.0 || amounts.any { abs(it - medianAmount) > medianAmount * 0.20 }) {
-                return@mapNotNull null
-            }
-
-            val intervals = payments.zipWithNext { first, second ->
-                ((second.timestamp - first.timestamp).toDouble() / DAY_MS).roundToInt()
-            }
-            if (intervals.any { it <= 0 }) return@mapNotNull null
-            val averageInterval = intervals.average().roundToInt()
-            val expectedInterval = listOf(7, 14, 30, 90).minByOrNull { abs(it - averageInterval) } ?: return@mapNotNull null
-            val tolerance = when (expectedInterval) {
-                7 -> 2
-                14 -> 3
-                30 -> 5
-                else -> 10
-            }
-            if (intervals.any { abs(it - expectedInterval) > tolerance }) return@mapNotNull null
-
-            val last = payments.last()
-            val label = orderedRows.last().second
-            RecurringPayment(
-                bankCode = key.first,
-                label = label,
-                averageAmount = amounts.average(),
-                lastPaidAt = last.timestamp,
-                nextExpectedAt = last.timestamp + expectedInterval * DAY_MS,
-                intervalDays = expectedInterval
-            )
-        }.sortedBy { it.nextExpectedAt }
-    }
-
     private fun lastFour(mask: String?): String? = mask
         ?.filter(Char::isDigit)
         ?.takeLast(4)
         ?.takeIf { it.length == 4 && it != "0000" }
 
-    private fun normalizeLabel(label: String): String = label
-        .lowercase()
-        .replace(Regex("\\d+"), " ")
-        .replace(Regex("[^\\p{L} ]"), " ")
-        .replace(Regex("\\s+"), " ")
-        .trim()
 
-    private fun isGenericLabel(label: String): Boolean {
-        val genericWords = setOf(
-            "account", "amount", "balance", "bank", "been", "cash", "credit", "debited",
-            "debit", "from", "have", "payment", "purchase", "received", "sent", "successfully",
-            "to", "transaction", "transfer", "withdrawal", "your"
-        )
-        return label.split(' ').all { it in genericWords }
-    }
 }

@@ -39,6 +39,7 @@ import com.gebetabirr.ethiopia.presentation.screens.startup.StartupAnimationScre
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -51,12 +52,14 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { userPreferences.clearRetiredFeaturePreferences() }
+        }
 
         setContent {
             val themeMode by userPreferences.themeMode.collectAsState(initial = "system")
             val onboardingDone by userPreferences.isOnboardingComplete.collectAsState(initial = false)
             val cryptoEnabled by userPreferences.isCryptoEnabled.collectAsState(initial = true)
-            val propFirmTrackingEnabled by userPreferences.isPropFirmTrackingEnabled.collectAsState(initial = false)
             val lockSettingsState = produceState<AppLockSettings?>(initialValue = null) {
                 userPreferences.appLockSettings.collect { value = it }
             }
@@ -136,7 +139,6 @@ class MainActivity : FragmentActivity() {
                                 else -> {
                                     AppNavGraph(
                                         cryptoEnabled = cryptoEnabled,
-                                        propFirmTrackingEnabled = propFirmTrackingEnabled,
                                         playLaunchMotion = false
                                     )
                                 }

@@ -4,25 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
-import com.gebetabirr.ethiopia.data.propfirm.PropFirmRepository
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
-import com.gebetabirr.ethiopia.data.sms.MobileBalanceParser
-import com.gebetabirr.ethiopia.data.sms.MobileBalanceUssdClient
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
-import com.gebetabirr.ethiopia.domain.model.MobileBalanceFeedback
-import com.gebetabirr.ethiopia.domain.model.MobileBalanceSnapshot
-import com.gebetabirr.ethiopia.domain.model.MobileNetwork
-import com.gebetabirr.ethiopia.domain.model.PropFirmAccountSummary
-import com.gebetabirr.ethiopia.domain.model.SavingsGoal
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,30 +25,16 @@ import javax.inject.Inject
 data class HomeUiState(
     val accounts: List<BankAccount> = emptyList(),
     val cryptoBalances: List<CryptoBalance> = emptyList(),
-    val mobileBalanceSnapshots: List<MobileBalanceSnapshot> = emptyList(),
-    val checkingMobileBalance: MobileNetwork? = null,
-    val mobileBalanceFeedback: MobileBalanceFeedback? = null,
-    val propFirmAccounts: List<PropFirmAccountSummary> = emptyList(),
-    val totalBalance: Double = 0.0,
-    val bankTotal: Double = 0.0,
-    val walletTotal: Double = 0.0,
     val hidden: Boolean = false,
     val isScanning: Boolean = false,
-    val isEmpty: Boolean = true,
-    val isDemoData: Boolean = false,
-    val pendingSmsReviews: List<SmsReviewItem> = emptyList(),
-    val savingsGoal: SavingsGoal = SavingsGoal()
+    val pendingSmsReviews: List<SmsReviewItem> = emptyList()
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: FinanceRepository,
     private val cryptoBalanceRepository: CryptoBalanceRepository,
-    private val propFirmRepository: PropFirmRepository,
     private val scanner: SmsInboxScanner,
-    private val seeder: DemoSmsSeeder,
-    private val mobileBalanceParser: MobileBalanceParser,
-    private val mobileBalanceUssdClient: MobileBalanceUssdClient,
     private val prefs: UserPreferences
 ) : ViewModel() {
 
@@ -65,10 +42,11 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     init {
-        // Cleans up duplicate/placeholder accounts left behind by earlier imports.
+        // Clean up duplicate/placeholder accounts left behind by earlier imports.
         viewModelScope.launch { repository.repairAccounts() }
 
-        // Older builds seeded the samples without recording it; flag such a database as demo.
+        // Older builds seeded sample accounts without recording it; flag them so a real SMS scan
+        // replaces the samples instead of mixing them with the user's bank data.
         viewModelScope.launch {
             if (!prefs.isDemoDataLoaded() &&
                 DemoSmsSeeder.isDemoOnly(repository.getAccountSnapshot())
@@ -81,63 +59,26 @@ class HomeViewModel @Inject constructor(
             combine(
                 repository.getAllAccounts(),
                 prefs.areBalancesHidden,
-                prefs.demoDataLoaded,
                 cryptoBalanceRepository.balances
-            ) { accounts, hidden, demoLoaded, cryptoBalances ->
-                val walletCodes = BankRegistry.walletCodes
-
-                // Keep the dashboard carousel and expanded list sorted by the largest balance first.
-                val accountsByBalance = accounts.sortedByDescending { it.balance }
-
+            ) { accounts, hidden, cryptoBalances ->
                 HomeUiState(
-                    accounts = accountsByBalance,
+                    accounts = accounts.sortedByDescending { it.balance },
                     cryptoBalances = cryptoBalances,
-                    totalBalance = accounts.sumOf { it.balance },
-                    bankTotal = accounts.filter { !walletCodes.contains(it.bankCode) }.sumOf { it.balance },
-                    walletTotal = accounts.filter { walletCodes.contains(it.bankCode) }.sumOf { it.balance },
-                    hidden = hidden,
-                    isEmpty = accounts.isEmpty(),
-                    isDemoData = demoLoaded
+                    hidden = hidden
                 )
             }.collect { state ->
                 _uiState.update { current ->
                     state.copy(
                         isScanning = current.isScanning,
-                        pendingSmsReviews = current.pendingSmsReviews,
-                        savingsGoal = current.savingsGoal,
-                        mobileBalanceSnapshots = current.mobileBalanceSnapshots,
-                        checkingMobileBalance = current.checkingMobileBalance,
-                        mobileBalanceFeedback = current.mobileBalanceFeedback,
-                        propFirmAccounts = current.propFirmAccounts
+                        pendingSmsReviews = current.pendingSmsReviews
                     )
                 }
             }
         }
-        viewModelScope.launch {
-            propFirmRepository.accounts.collect { accounts ->
-                _uiState.update { it.copy(propFirmAccounts = accounts) }
-            }
-        }
+
         viewModelScope.launch {
             repository.getSmsReviewQueue().collect { items ->
-                _uiState.value = _uiState.value.copy(pendingSmsReviews = items)
-            }
-        }
-        viewModelScope.launch {
-            prefs.savingsGoal.collect { goal ->
-                _uiState.update { it.copy(savingsGoal = goal) }
-            }
-        }
-        viewModelScope.launch {
-            prefs.mobileBalanceSnapshots.collect { snapshots ->
-                _uiState.update { current ->
-                    current.copy(
-                        mobileBalanceSnapshots = snapshots,
-                        mobileBalanceFeedback = if (
-                            snapshots.isNotEmpty() && snapshots != current.mobileBalanceSnapshots
-                        ) null else current.mobileBalanceFeedback
-                    )
-                }
+                _uiState.update { it.copy(pendingSmsReviews = items) }
             }
         }
     }
@@ -150,81 +91,13 @@ class HomeViewModel @Inject constructor(
 
     fun scanInbox() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isScanning = true)
+            _uiState.update { it.copy(isScanning = true) }
             try {
                 scanner.scanInbox()
             } finally {
-                _uiState.value = _uiState.value.copy(isScanning = false)
+                _uiState.update { it.copy(isScanning = false) }
             }
         }
-    }
-
-    fun checkMobileBalance(network: MobileNetwork) {
-        if (_uiState.value.checkingMobileBalance != null) return
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(checkingMobileBalance = network, mobileBalanceFeedback = null)
-            }
-            try {
-                val response = mobileBalanceUssdClient.request(network)
-                val snapshot = mobileBalanceParser.parseUssd(
-                    network = network,
-                    response = response,
-                    timestamp = System.currentTimeMillis()
-                )
-                if (snapshot == null) {
-                    _uiState.update {
-                        it.copy(
-                            checkingMobileBalance = null,
-                            mobileBalanceFeedback = MobileBalanceFeedback.UNRECOGNIZED_RESPONSE
-                        )
-                    }
-                } else {
-                    prefs.saveMobileBalanceSnapshot(snapshot)
-                    _uiState.update {
-                        it.copy(checkingMobileBalance = null, mobileBalanceFeedback = null)
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: MobileBalanceUssdClient.MobileBalanceUssdException) {
-                val feedback = when (error.failure) {
-                    MobileBalanceUssdClient.Failure.PERMISSION_REQUIRED ->
-                        MobileBalanceFeedback.PERMISSION_REQUIRED
-                    MobileBalanceUssdClient.Failure.UNSUPPORTED -> MobileBalanceFeedback.UNSUPPORTED
-                    MobileBalanceUssdClient.Failure.UNAVAILABLE -> MobileBalanceFeedback.UNAVAILABLE
-                    MobileBalanceUssdClient.Failure.REQUEST_FAILED -> MobileBalanceFeedback.REQUEST_FAILED
-                }
-                _uiState.update {
-                    it.copy(checkingMobileBalance = null, mobileBalanceFeedback = feedback)
-                }
-            } catch (_: Exception) {
-                _uiState.update {
-                    it.copy(
-                        checkingMobileBalance = null,
-                        mobileBalanceFeedback = MobileBalanceFeedback.REQUEST_FAILED
-                    )
-                }
-            }
-        }
-    }
-
-    fun reportMobileBalanceFeedback(feedback: MobileBalanceFeedback) {
-        _uiState.update {
-            it.copy(checkingMobileBalance = null, mobileBalanceFeedback = feedback)
-        }
-    }
-
-    fun loadDemoData() {
-        viewModelScope.launch { seeder.seedDemoData() }
-    }
-
-    fun clearData() {
-        viewModelScope.launch { repository.deleteAllData() }
-    }
-
-    fun updateTransaction(transaction: BankTransaction) {
-        viewModelScope.launch { repository.updateTransaction(transaction) }
     }
 
     fun addManualTransaction(
@@ -273,10 +146,6 @@ class HomeViewModel @Inject constructor(
                 repository.upsertAccount(account.copy(balance = nextBalance, lastUpdated = timestamp))
             }
         }
-    }
-
-    fun updateSavingsGoal(goal: SavingsGoal) {
-        viewModelScope.launch { prefs.setSavingsGoal(goal) }
     }
 
     fun dismissSmsReview(reviewId: Long) {

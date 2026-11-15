@@ -4,8 +4,6 @@ import android.content.Context
 import android.provider.Telephony
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
-import com.gebetabirr.ethiopia.domain.model.MobileBalanceSnapshot
-import com.gebetabirr.ethiopia.domain.model.MobileNetwork
 import com.gebetabirr.ethiopia.domain.model.ParsedSms
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
@@ -28,14 +26,12 @@ private data class PendingSmsReview(
 class SmsInboxScanner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val parser: EthiopianSmsParser,
-    private val mobileBalanceParser: MobileBalanceParser,
     private val repository: FinanceRepository,
     private val prefs: UserPreferences
 ) {
     suspend fun scanInbox(): Int = withContext(Dispatchers.IO) {
         val parsedMessages = mutableListOf<ParsedSms>()
         val reviewMessages = mutableListOf<PendingSmsReview>()
-        val mobileBalanceSnapshots = mutableMapOf<MobileNetwork, MobileBalanceSnapshot>()
         val knownSenders = BankRegistry.allBanks.flatMap { it.senderIds }
             .map { it.lowercase() }
             .toSet()
@@ -67,15 +63,7 @@ class SmsInboxScanner @Inject constructor(
                 val sender = it.getString(addressIdx) ?: continue
                 val body = it.getString(bodyIdx) ?: continue
                 val date = it.getLong(dateIdx)
-                val mobileBalance = mobileBalanceParser.parseSms(sender, body, date)
-                if (mobileBalance != null) {
-                    val existing = mobileBalanceSnapshots[mobileBalance.network]
-                    if (existing == null || mobileBalance.updatedAtEpochMs > existing.updatedAtEpochMs) {
-                        mobileBalanceSnapshots[mobileBalance.network] = mobileBalance
-                    }
-                    continue
-                }
-                if (mobileBalanceParser.isMobileServiceBalanceMessage(sender, body)) continue
+                if (CarrierBalanceSmsFilter.isServiceBalanceNotice(sender, body)) continue
                 if (BankRegistry.shouldIgnoreSmsSender(sender)) continue
 
                 // Use the same sender-ID resolver as the parser (including numeric short codes
@@ -117,10 +105,6 @@ class SmsInboxScanner @Inject constructor(
                     )
                 }
             }
-        }
-
-        for (snapshot in mobileBalanceSnapshots.values) {
-            prefs.saveMobileBalanceSnapshot(snapshot)
         }
 
         if (parsedMessages.isEmpty()) {
