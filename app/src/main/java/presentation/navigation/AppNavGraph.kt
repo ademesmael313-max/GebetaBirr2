@@ -1,6 +1,5 @@
 package com.gebetabirr.ethiopia.presentation.navigation
 
-import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -20,20 +19,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Analytics
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -44,7 +37,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,15 +58,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
-import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsScreen
-import com.gebetabirr.ethiopia.presentation.screens.analytics.AnalyticsViewModel
-import com.gebetabirr.ethiopia.presentation.screens.more.MoreScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailViewModel
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoBalancesScreen
 import com.gebetabirr.ethiopia.presentation.screens.settings.CryptoExchangeConnectionsScreen
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoExchangeDetailScreen
-import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmTrackingScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeViewModel
 import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsScreen
@@ -83,9 +71,6 @@ import com.gebetabirr.ethiopia.presentation.screens.review.ReviewSmsScreen
 import com.gebetabirr.ethiopia.presentation.screens.review.ReviewSmsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsScreen
 import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsViewModel
-import com.gebetabirr.ethiopia.presentation.screens.qibla.QiblaScreen
-import com.gebetabirr.ethiopia.presentation.screens.tradingjournal.TradeJournalScreen
-import com.gebetabirr.ethiopia.presentation.screens.tradingjournal.TradeJournalViewModel
 
 sealed class Screen(
     val route: String,
@@ -113,25 +98,6 @@ sealed class Screen(
         Icons.Filled.AccountBalanceWallet,
         Icons.Outlined.AccountBalanceWallet
     )
-    data object PropFirmTracking : Screen(
-        "prop_firm_tracking?accountKey={accountKey}",
-        R.string.prop_firm_tracking,
-        Icons.Filled.AccountBalanceWallet,
-        Icons.Outlined.AccountBalanceWallet
-    ) {
-        fun routeFor(accountKey: String? = null): String =
-            accountKey?.let { "prop_firm_tracking?accountKey=${Uri.encode(it)}" }
-                ?: "prop_firm_tracking"
-    }
-    data object Analytics : Screen("analytics", R.string.analytics, Icons.Filled.Analytics, Icons.Outlined.Analytics)
-    data object More : Screen("more", R.string.tab_more, Icons.Filled.MoreHoriz, Icons.Outlined.MoreHoriz)
-    data object TradeJournal : Screen(
-        "trade_journal",
-        R.string.trade_journal_title,
-        Icons.Filled.Analytics,
-        Icons.Outlined.Analytics
-    )
-    data object Qibla : Screen("qibla", R.string.qibla, Icons.Filled.Explore, Icons.Outlined.Explore)
     data object Settings : Screen("settings", R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
     data object Detail : Screen("detail/{bankCode}", R.string.tab_banks, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance)
     data object ReviewSms : Screen("review_sms", R.string.review_sms, Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong)
@@ -140,7 +106,6 @@ sealed class Screen(
 @Composable
 fun AppNavGraph(
     cryptoEnabled: Boolean,
-    propFirmTrackingEnabled: Boolean,
     playLaunchMotion: Boolean
 ) {
     val navController = rememberNavController()
@@ -150,20 +115,18 @@ fun AppNavGraph(
     val bottomNavItems = buildList<Screen> {
         add(Screen.Home)
         add(Screen.Transactions)
-        add(Screen.Analytics)
         if (cryptoEnabled) add(Screen.CryptoBalances)
-        add(Screen.More)
         add(Screen.Settings)
     }
 
     val showBottomBar = currentDestination?.route in bottomNavItems.map { it.route }
 
-    LaunchedEffect(cryptoEnabled, propFirmTrackingEnabled, currentDestination?.route) {
-        val disabledFeatureRoute =
-            (!cryptoEnabled && currentDestination?.route == Screen.CryptoBalances.route) ||
-                (!cryptoEnabled && currentDestination?.route == Screen.CryptoExchangeDetail.route) ||
-                (!propFirmTrackingEnabled && currentDestination?.route == Screen.PropFirmTracking.route)
-        if (disabledFeatureRoute && !navController.popBackStack()) {
+    LaunchedEffect(cryptoEnabled, currentDestination?.route) {
+        val disabledCryptoRoute = !cryptoEnabled && (
+            currentDestination?.route == Screen.CryptoBalances.route ||
+                currentDestination?.route == Screen.CryptoExchangeDetail.route
+            )
+        if (disabledCryptoRoute && !navController.popBackStack()) {
             navController.navigate(Screen.Home.route) {
                 popUpTo(navController.graph.findStartDestination().id) {
                     inclusive = false
@@ -344,28 +307,6 @@ fun AppNavGraph(
                 )
             }
 
-            composable(Screen.More.route) {
-                val homeEntry = remember(navController) {
-                    navController.getBackStackEntry(Screen.Home.route)
-                }
-                val homeViewModel: HomeViewModel = hiltViewModel(homeEntry)
-                val tradeJournalViewModel: TradeJournalViewModel = hiltViewModel()
-                MoreScreen(
-                    viewModel = homeViewModel,
-                    tradeJournalViewModel = tradeJournalViewModel,
-                    propFirmTrackingEnabled = propFirmTrackingEnabled,
-                    onOpenPropFirm = { accountKey ->
-                        if (propFirmTrackingEnabled) {
-                            navController.navigate(Screen.PropFirmTracking.routeFor(accountKey))
-                        }
-                    },
-                    onOpenTradingJournal = {
-                        navController.navigate(Screen.TradeJournal.route)
-                    },
-                    onOpenQibla = { navController.navigate(Screen.Qibla.route) }
-                )
-            }
-
             composable(Screen.Transactions.route) {
                 val viewModel: TransactionsViewModel = hiltViewModel()
                 TransactionsScreen(
@@ -415,43 +356,6 @@ fun AppNavGraph(
                 CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
             }
 
-            composable(
-                route = Screen.PropFirmTracking.route,
-                arguments = listOf(
-                    navArgument("accountKey") {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    }
-                )
-            ) { entry ->
-                if (propFirmTrackingEnabled) {
-                    PropFirmTrackingScreen(
-                        onBack = { navController.popBackStack() },
-                        initialAccountKey = entry.arguments?.getString("accountKey")
-                    )
-                }
-            }
-
-            composable(Screen.TradeJournal.route) {
-                val viewModel: TradeJournalViewModel = hiltViewModel()
-                TradeJournalScreen(
-                    viewModel = viewModel,
-                    onBack = { navController.popBackStack() }
-                )
-            }
-
-            composable(Screen.Analytics.route) {
-                val viewModel: AnalyticsViewModel = hiltViewModel()
-                AnalyticsScreen(
-                    viewModel = viewModel,
-                    onOpenTradingJournal = { navController.navigate(Screen.TradeJournal.route) }
-                )
-            }
-
-            composable(Screen.Qibla.route) {
-                QiblaScreen(onBack = { navController.popBackStack() })
-            }
-
             composable(Screen.Settings.route) {
                 val viewModel: SettingsViewModel = hiltViewModel()
                 SettingsScreen(
@@ -462,14 +366,6 @@ fun AppNavGraph(
                     },
                     onManageCryptoConnections = {
                         navController.navigate(Screen.CryptoApiConnections.route)
-                    },
-                    onOpenPropFirmTracker = {
-                        if (propFirmTrackingEnabled) {
-                            navController.navigate(Screen.PropFirmTracking.routeFor())
-                        }
-                    },
-                    onOpenTradingJournal = {
-                        navController.navigate(Screen.TradeJournal.route)
                     }
                 )
             }

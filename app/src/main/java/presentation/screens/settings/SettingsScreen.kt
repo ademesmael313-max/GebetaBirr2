@@ -113,9 +113,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onOpenCrypto: () -> Unit,
-    onManageCryptoConnections: () -> Unit,
-    onOpenPropFirmTracker: () -> Unit,
-    onOpenTradingJournal: () -> Unit
+    onManageCryptoConnections: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -281,38 +279,6 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp))
-                        SettingsToggleRow(
-                            icon = Icons.Default.AccountBalanceWallet,
-                            title = stringResource(R.string.prop_firm_feature_title),
-                            subtitle = stringResource(
-                                if (state.propFirmTrackingEnabled) R.string.prop_firm_feature_enabled_desc
-                                else R.string.prop_firm_feature_disabled_desc
-                            ),
-                            checked = state.propFirmTrackingEnabled,
-                            onCheckedChange = viewModel::setPropFirmTrackingEnabled
-                        )
-                        AnimatedVisibility(
-                            visible = state.propFirmTrackingEnabled,
-                            enter = expandVertically(
-                                expandFrom = Alignment.Top,
-                                animationSpec = tween(240)
-                            ) + fadeIn(animationSpec = tween(180)),
-                            exit = shrinkVertically(
-                                shrinkTowards = Alignment.Top,
-                                animationSpec = tween(200)
-                            ) + fadeOut(animationSpec = tween(140))
-                        ) {
-                            Column {
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
-                                SettingsRow(
-                                    icon = Icons.Default.AccountBalanceWallet,
-                                    title = stringResource(R.string.prop_firm_tracking),
-                                    subtitle = stringResource(R.string.prop_firm_open_desc),
-                                    onClick = onOpenPropFirmTracker
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -325,13 +291,6 @@ fun SettingsScreen(
                             title = stringResource(R.string.crypto_api_connections),
                             subtitle = stringResource(R.string.crypto_api_connections_desc),
                             onClick = onManageCryptoConnections
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
-                        SettingsRow(
-                            icon = Icons.Default.Refresh,
-                            title = stringResource(R.string.trade_journal_title),
-                            subtitle = stringResource(R.string.trade_journal_settings_desc),
-                            onClick = onOpenTradingJournal
                         )
                     }
                 }
@@ -656,7 +615,7 @@ private fun SettingsHeroCard(
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = stringResource(R.string.greeting_subtitle),
+                    text = stringResource(R.string.dashboard_title),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onPrimary.copy(alpha = 0.82f)
                 )

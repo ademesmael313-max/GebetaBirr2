@@ -9,68 +9,35 @@
     <string name="onboarding_title_2">Automatic SMS Sync</string>
     <string name="onboarding_subtitle_2">We read bank SMS messages on your device to extract balances and transactions automatically.</string>
     <string name="onboarding_title_3">Local-first &amp; Private</string>
-    <string name="onboarding_subtitle_3">Your finance data stays on this phone. Optional Gmail syncing uses the internet to read exchange emails; GebetaBirr does not send your email content or balances to its own server.</string>
+    <string name="onboarding_subtitle_3">Bank and crypto balances stay on this phone. Exchange API connections use read-only keys, stored securely on this device.</string>
     <string name="grant_permissions">Grant SMS Permissions</string>
     <string name="try_demo_data">Try with Sample Data</string>
     <string name="next">Next</string>
 
     <!-- Home dashboard -->
-    <string name="total_balance">Total Balance</string>
     <string name="no_accounts_title">No Accounts Yet</string>
-    <string name="no_accounts_subtitle">Grant SMS permission to auto-detect your bank balances, or try sample data.</string>
+    <string name="no_accounts_subtitle">Scan your bank SMS to find account balances. Crypto balances stay in their own tracker.</string>
     <string name="scan_sms">Scan SMS Inbox</string>
     <string name="tab_all">All</string>
     <string name="tab_banks">Banks</string>
-    <string name="tab_wallets">Wallets</string>
+
     <string name="tab_home">Home</string>
-    <string name="tab_more">More</string>
-    <string name="more_tools_heading">More tools</string>
-    <string name="more_tools_subtitle">Additional ways to manage your money and tools.</string>
-    <string name="dashboard_title">Gebeta SMS</string>
-    <string name="greeting_morning">Good morning</string>
-    <string name="greeting_afternoon">Good afternoon</string>
-    <string name="greeting_evening">Good evening</string>
-    <string name="greeting_subtitle">Your money, one place</string>
-    <string name="accounts_count">%1$d accounts</string>
+
+    <string name="dashboard_title">Bank &amp; Crypto Balances</string>
+
     <string name="show_balances">Show balances</string>
     <string name="hide_balances">Hide balances</string>
-    <string name="total_net_worth">Total net worth</string>
-    <string name="net_worth_accounts_summary">Across your linked accounts</string>
+
     <string name="currency_etb_code">ETB</string>
     <string name="accounts_and_wallets">Bank &amp; Mobile Wallets</string>
-    <string name="verified_account">Verified Account</string>
+
     <string name="verified_account_for_bank">%1$s • Verified Account</string>
     <string name="available_balance">AVAILABLE BALANCE</string>
     <string name="view_detail">View Detail</string>
     <string name="view_all">View All</string>
     <string name="show_less">Show less</string>
     <string name="via_sms">via SMS</string>
-    <string name="mobile_balances_title">Mobile balances</string>
-    <string name="mobile_balances_subtitle">Airtime and bundle balances from Ethio Telecom and Safaricom</string>
-    <string name="mobile_balances_privacy_note">Check by USSD or read matching flash/SMS replies. Only parsed balance values and update times stay on this phone.</string>
-    <string name="mobile_network_ethio_telecom">Ethio Telecom</string>
-    <string name="mobile_network_safaricom">Safaricom</string>
-    <string name="mobile_balance_airtime_label">Airtime</string>
-    <string name="mobile_balance_data_label">Data</string>
-    <string name="mobile_balance_voice_label">Voice</string>
-    <string name="mobile_balance_sms_label">SMS</string>
-    <string name="mobile_balance_bonus_label">Bonus</string>
-    <string name="mobile_balance_not_checked">Not checked</string>
-    <string name="mobile_balance_updated">Updated %1$s</string>
-    <string name="mobile_balance_check">Check balance</string>
-    <string name="mobile_balance_dial_manually">Dial %1$s manually</string>
-    <string name="mobile_balance_permission_title">Allow a USSD balance check?</string>
-    <string name="mobile_balance_permission_body">Android requires phone permission to send a USSD request. GebetaBirr only sends the selected carrier’s balance code when you tap Check; it does not place a voice call. The request uses your default calling SIM, so make sure it is on the selected carrier. Carrier charges or terms may apply.</string>
-    <string name="mobile_balance_permission_denied">USSD permission was not granted. You can still dial manually; matching flash/SMS replies may update the cards.</string>
-    <string name="mobile_balance_ussd_unsupported">This Android version cannot return USSD replies to the app. Use Dial manually; matching flash/SMS replies may still update the cards.</string>
-    <string name="mobile_balance_ussd_unavailable">USSD is unavailable on this device or SIM. Check that a working SIM is active.</string>
-    <string name="mobile_balance_ussd_failed">The carrier did not return a response. Check the default calling SIM and network, then try again or dial manually.</string>
-    <string name="mobile_balance_unrecognized">The carrier replied, but no airtime or bundle value was recognized. The reply text was not saved.</string>
-    <string name="mobile_balance_manual_dial_hint">Dial the code in your phone app. If the carrier sends a matching flash/SMS reply, the balance cards update automatically.</string>
-    <string name="recent_activity_subtitle">Recent activity at a glance</string>
-    <string name="no_transactions_yet">No transactions yet. Scan your SMS to import them.</string>
-    <string name="no_transactions_for_filter">No recent transactions match this filter.</string>
-    <string name="transaction_spotlight_hint">Swipe a transaction right to spotlight it; swipe left to collapse. Tap to read the full message.</string>
+
     <string name="tx_spotlight_tap_message">Tap the transaction to open the full original message.</string>
 
     <!-- Transactions -->
@@ -139,48 +106,13 @@
     <string name="crypto_balances">Crypto</string>
     <string name="crypto_home_wallet_heading">Crypto Wallet</string>
     <string name="crypto_home_wallet_subtitle">Each exchange has its own card, separate from bank and mobile-wallet accounts.</string>
-    <string name="crypto_home_activity_heading">Crypto Transactions</string>
-    <string name="crypto_home_activity_subtitle">Exchange history is shown separately from bank transactions.</string>
-    <string name="crypto_home_activity_empty">No crypto transactions synced yet. Connect Binance in Settings &gt; Exchange API connections, then sync history from Crypto.</string>
+
     <string name="crypto_home_exchange_connect_hint">No saved balance for %1$s yet. Connect it in Settings &gt; Exchange API connections, then refresh balances from Crypto.</string>
     <string name="crypto_home_exchange_assets_summary">%1$d assets</string>
     <string name="crypto_home_portfolio_label">Exchange portfolio</string>
-    <string name="crypto_home_connect_hint">No crypto balances yet. Connect an exchange in Settings &gt; Exchange API connections.</string>
+
     <string name="crypto_home_more_assets">+%1$d more assets</string>
-    <string name="crypto_home_assets_summary">%1$d assets across %2$d exchanges</string>
-    <string name="prop_firm_tracking">Prop Firm Accounts</string>
-    <string name="prop_firm_feature_title">Prop firm account tracking</string>
-    <string name="prop_firm_feature_enabled_desc">Enabled; Prop Firm cards appear on Home, and you can open the tracker below. Gmail scans only run when you tap Scan.</string>
-    <string name="prop_firm_feature_disabled_desc">Disabled; Prop Firm cards and the tracker are hidden. Previously granted Gmail access is not revoked.</string>
-    <string name="prop_firm_open_desc">Review account metrics, challenge progress and objectives, risk limits, and payouts from emails.</string>
-    <string name="prop_firm_gmail_heading">Email-based account tracking</string>
-    <string name="prop_firm_gmail_disclosure">Google’s read-only Gmail permission can access every message in the selected mailbox. This app searches only messages mentioning FTMO, FundedNext, Topstep, The5ers, Funding Pips, Maven, or Equity Edge with account and trading terms, up to 50 matching messages per firm per scan. Messages are processed on this phone; only explicitly parsed metrics and masked account IDs are saved, not full email bodies. Email reports are not live trading data.</string>
-    <string name="prop_firm_gmail_consent_title">Allow read-only Gmail access for prop-firm tracking?</string>
-    <string name="prop_firm_gmail_consent_body">Google’s gmail.readonly permission can read every message in the selected mailbox. GebetaBirr will search only messages mentioning FTMO, FundedNext, Topstep, The5ers, Funding Pips, Maven, or Equity Edge together with account/trading terms. It processes matching messages on this phone and saves only clearly labelled metrics and masked account IDs; it does not save full email bodies, send email, or delete email. The extracted values are based on the email date and are not a live link to your trading accounts.</string>
-    <string name="prop_firm_connect_scan">Connect Gmail and scan</string>
-    <string name="prop_firm_scan_again">Scan Gmail again</string>
-    <string name="prop_firm_sync_complete">%1$d account summaries updated · %2$d metrics found in %3$d matching emails.</string>
-    <string name="prop_firm_empty_title">No prop-firm metrics yet</string>
-    <string name="prop_firm_empty_body">Enable the tracker and scan Gmail. Only clearly labelled values from the supported firms are saved; unclear values are ignored.</string>
-    <string name="prop_firm_home_empty_body">Open the tracker to connect Gmail and scan; cards appear when supported account metrics are found.</string>
-    <string name="prop_firm_data_note">Email reports can be delayed and are not live account data. Each value shows its source email date.</string>
-    <string name="prop_firm_unknown_account">Account not identified</string>
-    <string name="prop_firm_metric_as_of">Email date: %1$s</string>
-    <string name="prop_firm_metric_balance">Balance</string>
-    <string name="prop_firm_metric_equity">Equity</string>
-    <string name="prop_firm_metric_profit_loss">Profit / loss</string>
-    <string name="prop_firm_metric_payout">Latest payout</string>
-    <string name="prop_firm_metric_stage">Challenge stage</string>
-    <string name="prop_firm_metric_challenge_progress">Challenge progress</string>
-    <string name="prop_firm_metric_profit_target">Profit target</string>
-    <string name="prop_firm_metric_trading_days">Trading days completed</string>
-    <string name="prop_firm_metric_minimum_trading_days">Minimum trading days</string>
-    <string name="prop_firm_metric_daily_loss_limit">Daily loss limit</string>
-    <string name="prop_firm_metric_overall_loss_limit">Overall loss limit</string>
-    <string name="prop_firm_metric_current_drawdown">Current drawdown</string>
-    <string name="prop_firm_metric_remaining_loss_room">Remaining loss room</string>
-    <string name="prop_firm_clear_local">Clear saved prop-firm metrics</string>
-    <string name="prop_firm_clear_local_confirm">Delete all prop-firm metrics saved on this phone? This does not delete Gmail messages or revoke Google access.</string>
+
     <string name="crypto_direct_heading">Direct exchange balances</string>
     <string name="crypto_direct_description">Connect Binance, Coinbase, Kraken, Bybit, or OKX with a dedicated read-only API key. Balances are saved on this phone; Binance activity can be synced separately.</string>
     <string name="crypto_direct_security">Security: use read-only access only; never enable trading, transfers, or withdrawals. Credentials are encrypted with Android Keystore. Requests go directly from this phone to the exchange, never to a GebetaBirr server.</string>
@@ -193,7 +125,7 @@
     <string name="crypto_activity_description">Read-only history includes crypto deposits and withdrawals, fiat deposits and withdrawals, fiat buys and sells, and Binance Pay transfers, C2C payments, and Crypto Box activity. Spot order/trade fills and other exchanges’ history are not included yet.</string>
     <string name="crypto_activity_policy">Sync is manual. Wallet and Fiat history is queried for about 90 days; Pay supports up to 18 months (maximum 100 records per 90-day window). Fiat order history can use substantial Binance API request weight.</string>
     <string name="crypto_activity_sync">Sync Binance history</string>
-    <string name="crypto_activity_connect">Open exchange API settings</string>
+
     <string name="crypto_activity_syncing">Syncing activity…</string>
     <string name="crypto_activity_empty">No saved activity yet. Sync Binance to fetch history.</string>
     <string name="crypto_activity_not_connected">Open Settings &gt; Exchange API connections to connect Binance and import history. Other connected exchanges currently provide balances only.</string>
@@ -233,8 +165,7 @@
     <string name="crypto_connecting">Connecting…</string>
     <string name="crypto_exchange_connected">Connected to %1$s. Found %2$d non-zero asset balances.</string>
     <string name="crypto_refresh_complete">Updated %1$d exchange(s); found %2$d non-zero asset balances.</string>
-    <string name="crypto_empty_title">No exchange balances yet</string>
-    <string name="crypto_empty_body">Connect an exchange using a read-only API key, then refresh to fetch current balances. No Gmail connection is used.</string>
+
     <string name="crypto_last_updated_note">Saved amounts are snapshots, not a live ticker. Refresh connected exchanges for current balances and check the timestamp shown; zero-balance assets are hidden.</string>
     <string name="crypto_no_nonzero_balances">No non-zero asset balances were returned. Refresh later or verify the selected exchange account.</string>
     <string name="crypto_exchange_not_connected">Not connected. Add a read-only API key in Settings &gt; Exchange API connections.</string>
@@ -246,102 +177,9 @@
     <string name="crypto_disconnect_confirm">The encrypted API credentials will be removed from this phone. Saved balance snapshots and transaction history remain until you clear local crypto data.</string>
     <string name="crypto_clear_local">Clear saved crypto data</string>
     <string name="crypto_clear_local_confirm">Delete saved crypto balances and transaction history from this phone? This does not disconnect exchange API keys; use Settings &gt; Exchange API connections to remove a saved key.</string>
-    <string name="crypto_gmail_auth_cancelled">Google closed the authorization flow (status/result code %1$d). If you selected an account, retry and verify that it is listed as an OAuth test user.</string>
-    <string name="crypto_gmail_auth_failed">Google did not return a Gmail authorization result. Retry; if this persists after approval, verify the Android OAuth package and SHA-1 settings.</string>
-    <string name="crypto_gmail_network_error">Google sign-in could not reach the network. Check your connection and try again.</string>
-    <string name="crypto_gmail_internal_error">Google authorization hit an internal error (status 8). Update Google Play services, restart your phone, and retry. If it persists, revoke GebetaBirr’s Google access and reconnect; this code alone does not identify a missing Gmail scope.</string>
-    <string name="crypto_gmail_missing_result">Google returned no authorization data (Android activity result code %1$d). If you selected an account, check the Android OAuth package/SHA-1 and test-user settings.</string>
-    <string name="crypto_gmail_setup_required">Google reports an Android OAuth configuration error (status %1$d). Verify package com.gebetabirr.ethiopia and the SHA-1 for the exact APK you installed.</string>
-    <string name="crypto_gmail_auth_error_code">Google authorization failed with status %1$d. Check the Gmail API, gmail.readonly consent-screen scope, Android OAuth client, and test-user settings; share this status code if it continues.</string>
-    <string name="crypto_gmail_no_token">Google completed authorization but returned no Gmail access token. Check that gmail.readonly is enabled in the OAuth consent screen, then retry.</string>
-    <string name="crypto_continue">Continue</string>
-    <string name="crypto_manage_google_access">Manage or revoke Gmail access</string>
+
     <string name="crypto_clear">Clear</string>
     <string name="cancel">Cancel</string>
-
-    <!-- Analytics -->
-    <string name="analytics">Analytics</string>
-    <string name="balance_distribution">Balance Distribution</string>
-    <string name="possible_recurring_payments">Possible recurring payments</string>
-    <string name="next_expected">Next expected %1$s</string>
-    <string name="recurring_estimate_note">Estimates are based on repeated transaction timing and amount.</string>
-    <string name="internal_transfers_excluded">%1$d matched internal transfers excluded from income and expense totals.</string>
-    <string name="trade_journal_title">Trading Journal</string>
-    <string name="trade_journal_home_desc">All-time performance and your latest trades.</string>
-    <string name="trade_journal_home_empty">Your all-time performance and recent trades will appear here once you log a trade.</string>
-    <string name="trade_journal_recent_trades">Recent trades</string>
-    <string name="trade_journal_analytics_desc">Open weekly/monthly win rate, P&amp;L, streaks, pair filters, and your trade notes.</string>
-    <string name="trade_journal_settings_desc">Record trades, review weekly and monthly P&amp;L, and manage Notion sync.</string>
-    <string name="trade_journal_add">Add trade</string>
-    <string name="trade_journal_edit">Edit trade</string>
-    <string name="trade_journal_week">This week</string>
-    <string name="trade_journal_week_of">Week of %1$s</string>
-    <string name="trade_journal_previous_period">Previous period</string>
-    <string name="trade_journal_next_period">Next period</string>
-    <string name="trade_journal_month">This month</string>
-    <string name="trade_journal_all">All time</string>
-    <string name="trade_journal_pnl">P&amp;L</string>
-    <string name="trade_journal_win_rate">Win rate</string>
-    <string name="trade_journal_closed_trades">Closed trades</string>
-    <string name="trade_journal_profit_factor">Profit factor</string>
-    <string name="trade_journal_avg_win">Average win</string>
-    <string name="trade_journal_avg_loss">Average loss</string>
-    <string name="trade_journal_current_streak">Current streak</string>
-    <string name="trade_journal_win_loss_be">Wins / losses / BE</string>
-    <string name="trade_journal_best_pair">Best pair: %1$s (%2$s)</string>
-    <string name="trade_journal_win_rate_note">Win rate uses closed wins and losses only; breakeven and open trades are excluded. P&amp;L totals use recorded closed-trade results.</string>
-    <string name="trade_journal_filter_pair">Filter by pair</string>
-    <string name="trade_journal_filter_all">All pairs</string>
-    <string name="trade_journal_trades">Trades</string>
-    <string name="trade_journal_empty">No trades in this period yet. Add a trade or sync your Notion journal.</string>
-    <string name="trade_journal_not_connected">Notion is not connected</string>
-    <string name="trade_journal_connect_hint">Connect your existing Trade Journal database to import entries and sync new trades.</string>
-    <string name="trade_journal_connected">Notion connected</string>
-    <string name="trade_journal_local_first">Saved on this device first</string>
-    <string name="trade_journal_sync">Sync with Notion</string>
-    <string name="trade_journal_settings">Notion connection settings</string>
-    <string name="trade_journal_sync_success">Created %1$d, imported %2$d, updated %3$d trades.</string>
-    <string name="trade_journal_connect_title">Connect Notion</string>
-    <string name="trade_journal_connect_instructions">Create an internal integration at notion.so/my-integrations with read, insert, and update content access. Share your Trade Journal database with that integration, then paste its secret and the database ID or URL below.</string>
-    <string name="trade_journal_token">Integration secret</string>
-    <string name="trade_journal_database_id">Database ID or URL</string>
-    <string name="trade_journal_token_placeholder">ntn_… or secret_…</string>
-    <string name="trade_journal_database_placeholder">Paste ID or Notion URL</string>
-    <string name="trade_journal_privacy_note">The token is encrypted with Android Keystore on this device. Trades stay local unless you tap Sync; sync sends trade fields directly to Notion.</string>
-    <string name="trade_journal_connect">Connect and verify</string>
-    <string name="trade_journal_connection_details">Your Notion secret is encrypted on this device. Disconnecting removes the saved secret but keeps local trades and does not delete pages from Notion.</string>
-    <string name="trade_journal_change_connection">Change connection</string>
-    <string name="trade_journal_disconnect">Disconnect Notion</string>
-    <string name="trade_journal_disconnect_confirm">Remove the encrypted Notion secret from this device? Local trades remain here, and pages already in Notion are not deleted.</string>
-    <string name="trade_journal_result_open">Open</string>
-    <string name="trade_journal_result_win">Win</string>
-    <string name="trade_journal_result_loss">Loss</string>
-    <string name="trade_journal_result_breakeven">Breakeven</string>
-    <string name="trade_journal_pair">Pair / instrument</string>
-    <string name="trade_journal_side">Side</string>
-    <string name="trade_journal_long">Long</string>
-    <string name="trade_journal_short">Short</string>
-    <string name="trade_journal_date">Trade date</string>
-    <string name="trade_journal_entry_price">Entry price</string>
-    <string name="trade_journal_exit_price">Exit price</string>
-    <string name="trade_journal_lot_size">Lot size</string>
-    <string name="trade_journal_result">Result</string>
-    <string name="trade_journal_strategy">Strategy</string>
-    <string name="trade_journal_no_strategy">No strategy</string>
-    <string name="trade_journal_risk_reward">Risk / reward</string>
-    <string name="trade_journal_psychology">Psychology tags</string>
-    <string name="trade_journal_screenshots">Screenshots</string>
-    <string name="trade_journal_screenshots_privacy_note">Attach up to 5 images (20 MB each). Screenshots stay on this device and are not sent to Notion.</string>
-    <string name="trade_journal_screenshots_count">Screenshots: %1$d</string>
-    <string name="trade_journal_add_screenshot">Add screenshots</string>
-    <string name="trade_journal_screenshot_limit">You can attach up to 5 screenshots per trade.</string>
-    <string name="trade_journal_screenshot_import_error">Could not import one of the selected images.</string>
-    <string name="trade_journal_screenshot_number">Screenshot %1$d</string>
-    <string name="trade_journal_remove_screenshot">Remove screenshot</string>
-    <string name="trade_journal_screenshot_preview">Screenshot preview</string>
-    <string name="trade_journal_notes">Notes</string>
-    <string name="trade_journal_save">Save trade</string>
-    <string name="trade_journal_validation">Choose a pair and enter valid numeric values.</string>
 
     <!-- Settings -->
     <string name="settings">Settings</string>
@@ -365,10 +203,8 @@
     <string name="load_demo">Load Demo Data</string>
     <string name="load_demo_desc">Add sample Ethiopian bank data</string>
     <string name="clear_data">Clear All Data</string>
-    <string name="clear_data_desc">Delete accounts, transactions, reviews, crypto data, prop-firm metrics, and local trading-journal entries</string>
-    <string name="clear_data_confirm">This permanently deletes your accounts, transactions, pending SMS reviews, crypto balances and activity history, prop-firm metrics, and local trading-journal entries. It does not delete Notion pages, revoke Gmail access, or remove the saved Notion connection. Continue?</string>
-    <string name="demo_banner_title">Sample data</string>
-    <string name="demo_banner_desc">These accounts and balances are examples, not your real money. Scan your SMS to replace them.</string>
+    <string name="clear_data_desc">Delete locally saved bank, transaction, and crypto balance data</string>
+    <string name="clear_data_confirm">This permanently deletes locally stored bank and mobile-wallet accounts, transactions, pending SMS reviews, crypto balances, and crypto activity from this device. Saved exchange API keys and information in your bank or exchange accounts are not changed. Continue?</string>
 
     <!-- Contact the builder -->
     <string name="contact">Contact</string>
@@ -397,37 +233,16 @@
     <string name="biometric_prompt_subtitle">Authenticate to continue</string>
     <string name="use_pin">Use app PIN</string>
     <string name="biometric_unavailable">Biometric authentication is not available. Enter your PIN instead.</string>
-    <!-- Quick actions, voice entry, goals, and budget planning -->
+    <!-- Quick bank-transaction actions and voice entry -->
     <string name="add_manual_entry">Add manual entry</string>
     <string name="quick_transfer">Quick transfer</string>
     <string name="scan_receipt">Scan receipt</string>
-    <string name="what_if_projection">What-if projection</string>
-    <string name="projection_horizon">Projection horizon: %1$d months</string>
-    <string name="one_month">1 month</string>
-    <string name="three_months">3 months</string>
-    <string name="six_months">6 months</string>
-    <string name="now_label">Now</string>
-    <string name="planned_large_purchase">Planned large purchase</string>
-    <string name="purchase_impact_hint">Model this as a one-time expense next month.</string>
-    <string name="purchase_amount">Purchase amount</string>
-    <string name="projected_balance">Projected balance</string>
-    <string name="projection_estimate_note">Estimate uses recent monthly income and spending plus expected recurring payments. Actual results will vary.</string>
-    <string name="savings_goal">Savings goal</string>
-    <string name="edit_goal">Edit savings goal</string>
-    <string name="goal_name">Goal name</string>
-    <string name="goal_saved_amount">Amount saved so far</string>
-    <string name="goal_target_amount">Target amount</string>
+
     <string name="uncategorized_item_detected">Transaction needs review</string>
     <string name="sms_banner_swipe_hint">Swipe right to approve • swipe left to dismiss</string>
     <string name="sms_local_processing">Message parsing stays on this device.</string>
     <string name="tap_to_review">Tap to review the full message and details</string>
-    <string name="set_category_limit">Set category limit</string>
-    <string name="monthly_limit_amount">Monthly limit amount</string>
-    <string name="category_limit_local_estimate">Spending is categorized on this device using transaction descriptions.</string>
-    <string name="category_limit_title">%1$s limit this month</string>
-    <string name="category_limit_classification_note">Category totals are estimates from locally stored transaction descriptions.</string>
-    <string name="compare_months">Compare months</string>
-    <string name="month_comparison">Recent month comparison</string>
+
     <string name="voice_entry_title">Press and hold to speak</string>
     <string name="voice_entry_privacy">On-device voice recognition only; review the draft before saving.</string>
     <string name="voice_listening">Listening…</string>
@@ -452,49 +267,4 @@
     <string name="retake_receipt">Retake photo</string>
     <string name="continue_manual_entry">Continue to entry</string>
     <string name="transaction_date">Transaction date</string>
-    <string name="qibla">Qibla</string>
-    <string name="qibla_title">Qibla locator</string>
-    <string name="qibla_subtitle">Find the direction of the Kaaba from your current location.</string>
-    <string name="qibla_location_needed_title">Set up your location</string>
-    <string name="qibla_location_privacy">Your location is used on this device only to calculate the direction. GebetaBirr does not send it to a server.</string>
-    <string name="qibla_enable_location">Use my current location</string>
-    <string name="qibla_permission_denied">Location permission was not granted. Allow it in App settings to find Qibla.</string>
-    <string name="qibla_location_fetching">Finding your location…</string>
-    <string name="qibla_location_unavailable">Could not get a location. Turn on location services and try again.</string>
-    <string name="qibla_bearing_from_north">%1$d° from true north · %2$s</string>
-    <string name="qibla_live_label">LIVE</string>
-    <string name="qibla_turn_right">Turn right %1$d°</string>
-    <string name="qibla_turn_left">Turn left %1$d°</string>
-    <string name="qibla_facing">You are facing the Qibla</string>
-    <string name="qibla_sensor_unavailable">A live compass heading is unavailable. The bearing from north is shown instead.</string>
-    <string name="qibla_compass_hint">Hold the phone flat. If the compass seems inaccurate, move it in a figure eight to calibrate.</string>
-    <string name="qibla_refresh">Refresh location</string>
-    <string name="qibla_open_settings">Open app settings</string>
-
-    <!-- Qibla compass redesign -->
-    <string name="qibla_topbar_subtitle">Al-Kaaba · Makkah</string>
-    <string name="qibla_hero_label">Qibla direction</string>
-    <string name="qibla_hero_place">Al-Kaaba · Makkah</string>
-    <string name="qibla_hero_bearing_label">Bearing</string>
-    <string name="qibla_hero_distance_label">Distance</string>
-    <string name="qibla_distance_value">%1$s km</string>
-    <string name="qibla_on_qibla">On Qibla</string>
-    <string name="qibla_aligning">Aligning…</string>
-    <string name="qibla_sensor_unavailable_title">Compass unavailable</string>
-    <string name="qibla_sensor_unavailable_subtitle">Showing the bearing from true north instead.</string>
-    <string name="qibla_facing_subtitle">Hold steady — the arrow is centred on the Kaaba.</string>
-    <string name="qibla_turn_hint">Keep the phone flat and rotate until the gold needle points up.</string>
-    <string name="qibla_metric_heading">Heading</string>
-    <string name="qibla_metric_compass">Compass</string>
-    <string name="qibla_metric_gps">GPS</string>
-    <string name="qibla_metric_calibrate">Calibrate</string>
-    <string name="qibla_metric_sensor">Sensor</string>
-    <string name="qibla_metric_location">Location</string>
-    <string name="qibla_accuracy_meters">±%1$d m</string>
-    <string name="qibla_accuracy_high">High</string>
-    <string name="qibla_accuracy_medium">Medium</string>
-    <string name="qibla_accuracy_low">Low</string>
-    <string name="qibla_accuracy_uncalibrated">Uncalibrated</string>
-    <string name="qibla_location_accuracy_hint">GPS accuracy is low. Step outside or wait for a better fix.</string>
-    <string name="qibla_privacy_footer">Your location stays on this device. The compass only reads the magnetometer.</string>
 </resources>

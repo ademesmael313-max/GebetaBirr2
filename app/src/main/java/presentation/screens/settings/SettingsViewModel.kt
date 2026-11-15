@@ -6,8 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
-import com.gebetabirr.ethiopia.data.propfirm.PropFirmRepository
-import com.gebetabirr.ethiopia.data.notion.TradeJournalRepository
 import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
@@ -15,11 +13,9 @@ import com.gebetabirr.ethiopia.util.CsvExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -31,7 +27,6 @@ data class SettingsUiState(
     val accountCount: Int = 0,
     val transactionCount: Int = 0,
     val cryptoEnabled: Boolean = true,
-    val propFirmTrackingEnabled: Boolean = false,
     val notificationCaptureEnabled: Boolean = false
 )
 
@@ -41,8 +36,6 @@ class SettingsViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val repository: FinanceRepository,
     private val cryptoBalanceRepository: CryptoBalanceRepository,
-    private val propFirmRepository: PropFirmRepository,
-    private val tradeJournalRepository: TradeJournalRepository,
     private val scanner: SmsInboxScanner,
     private val seeder: DemoSmsSeeder
 ) : ViewModel() {
@@ -71,13 +64,9 @@ class SettingsViewModel @Inject constructor(
             }
             combine(
                 baseSettings,
-                prefs.isPropFirmTrackingEnabled,
                 prefs.isNotificationCaptureEnabled
-            ) { settings, propFirmEnabled, notificationCaptureEnabled ->
-                settings.copy(
-                    propFirmTrackingEnabled = propFirmEnabled,
-                    notificationCaptureEnabled = notificationCaptureEnabled
-                )
+            ) { settings, notificationCaptureEnabled ->
+                settings.copy(notificationCaptureEnabled = notificationCaptureEnabled)
             }.collect { _uiState.value = it }
         }
     }
@@ -96,10 +85,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setCryptoEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.setCryptoEnabled(enabled) }
-    }
-
-    fun setPropFirmTrackingEnabled(enabled: Boolean) {
-        viewModelScope.launch { prefs.setPropFirmTrackingEnabled(enabled) }
     }
 
     fun setNotificationCaptureEnabled(enabled: Boolean) {
@@ -126,8 +111,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.deleteAllData()
             cryptoBalanceRepository.clearLocalCryptoData()
-            propFirmRepository.clearLocalMetrics()
-            tradeJournalRepository.clearLocalEntries()
         }
     }
 

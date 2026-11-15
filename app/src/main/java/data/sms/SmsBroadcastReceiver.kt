@@ -30,7 +30,6 @@ private data class BroadcastSmsReview(
 class SmsBroadcastReceiver : BroadcastReceiver() {
 
     @Inject lateinit var parser: EthiopianSmsParser
-    @Inject lateinit var mobileBalanceParser: MobileBalanceParser
     @Inject lateinit var repository: FinanceRepository
     @Inject lateinit var prefs: UserPreferences
 
@@ -54,13 +53,7 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
                     if (sender.isBlank()) continue
                     val fullBody = parts.joinToString("") { it.messageBody ?: "" }
                     val timestamp = parts.first().timestampMillis
-                    val mobileBalance = mobileBalanceParser.parseSms(sender, fullBody, timestamp)
-                    if (mobileBalance != null) {
-                        prefs.saveMobileBalanceSnapshot(mobileBalance)
-                        Log.d("SmsReceiver", "Captured ${mobileBalance.network.name} balance")
-                        continue
-                    }
-                    if (mobileBalanceParser.isMobileServiceBalanceMessage(sender, fullBody)) continue
+                    if (CarrierBalanceSmsFilter.isServiceBalanceNotice(sender, fullBody)) continue
                     if (BankRegistry.shouldIgnoreSmsSender(sender)) continue
 
                     val parsed = parser.parse(sender, fullBody, timestamp)
