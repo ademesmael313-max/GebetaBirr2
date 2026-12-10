@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Kotlin incremental-build state. Compiler error logs here previously got
+# committed by accident; they are machine-local and never belong in the repo.
+.kotlin/
+*.hprof

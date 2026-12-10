@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -72,7 +73,7 @@ fun PropFirmImportScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Import Gmail data", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.prop_firm_import_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -121,7 +122,7 @@ fun PropFirmImportScreen(
                 }
 
                 PropFirmImportPhase.CANCELLED -> item(key = "cancelled") {
-                    ErrorCard("Import cancelled. Nothing new was saved for this attempt.") {
+                    ErrorCard(stringResource(R.string.prop_firm_cancelled)) {
                         viewModel.dismissResult()
                     }
                 }
@@ -141,7 +142,12 @@ fun PropFirmImportScreen(
                     ) {
                         Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (state.hasData) "Choose another export" else "Choose export file")
+                        Text(
+                            stringResource(
+                                if (state.hasData) R.string.prop_firm_choose_another
+                                else R.string.prop_firm_choose_file
+                            )
+                        )
                     }
                 }
             }
@@ -149,7 +155,7 @@ fun PropFirmImportScreen(
             if (state.hasData) {
                 item(key = "view") {
                     Button(onClick = onViewDashboard, modifier = Modifier.fillMaxWidth()) {
-                        Text("View prop-firm dashboard")
+                        Text(stringResource(R.string.prop_firm_open_dashboard))
                     }
                 }
             }
@@ -159,12 +165,10 @@ fun PropFirmImportScreen(
     if (showWithdrawDialog) {
         AlertDialog(
             onDismissRequest = { showWithdrawDialog = false },
-            title = { Text("Withdraw consent?") },
+            title = { Text(stringResource(R.string.prop_firm_withdraw_consent_title)) },
             text = {
                 Text(
-                    "Turning this off stops future imports and deletes the prop-firm accounts, " +
-                        "payments, and events already stored on this phone. Your export file and " +
-                        "your Gmail account are untouched."
+                    stringResource(R.string.prop_firm_withdraw_body)
                 )
             },
             confirmButton = {
@@ -172,10 +176,10 @@ fun PropFirmImportScreen(
                     viewModel.setConsent(false)
                     consentChecked = false
                     showWithdrawDialog = false
-                }) { Text("Withdraw", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.prop_firm_withdraw), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showWithdrawDialog = false }) { Text("Keep on") }
+                TextButton(onClick = { showWithdrawDialog = false }) { Text(stringResource(R.string.prop_firm_keep_on)) }
             }
         )
     }
@@ -189,19 +193,16 @@ private fun StepOneCard() {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
     ) {
         Column(Modifier.padding(16.dp)) {
-            Label("Step 1 · Export your Gmail")
+            Label(stringResource(R.string.prop_firm_step1))
             Spacer(Modifier.height(6.dp))
             Text(
-                "You said you already exported your Gmail data, so you can use that file. If you " +
-                    "need a fresh copy, request one from Google Takeout with only Mail selected, " +
-                    "then download the .zip it emails a link to.",
+                stringResource(R.string.prop_firm_step1_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "GebetaBirr reads `Takeout/Mail/All mail Including Spam and Trash.mbox` inside the " +
-                    "archive. You do not need to unzip it first.",
+                stringResource(R.string.prop_firm_step1_body2),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -217,18 +218,16 @@ private fun StepTwoCard() {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
     ) {
         Column(Modifier.padding(16.dp)) {
-            Label("Step 2 · What gets read")
+            Label(stringResource(R.string.prop_firm_step2))
             Spacer(Modifier.height(6.dp))
             Text(
-                "Only transactional prop-firm mail: purchase receipts, account credentials, " +
-                    "phase results, rule breaches, and payout notices.",
+                stringResource(R.string.prop_firm_step2_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "Marketing mail from the same firms is skipped, along with every non-prop-firm " +
-                    "message in the archive. Attachments are not opened.",
+                stringResource(R.string.prop_firm_step2_body2),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -262,23 +261,21 @@ private fun OptInCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Label("Step 3 · Your consent")
+                Label(stringResource(R.string.prop_firm_step3))
             }
             Spacer(Modifier.height(10.dp))
 
             if (granted) {
                 Text(
-                    "Consent is on. You can pick an export file at any time; importing again only " +
-                        "adds mail that is not already stored.",
+                    stringResource(R.string.prop_firm_consent_on),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
-                OutlinedButton(onClick = onWithdraw) { Text("Withdraw consent") }
+                OutlinedButton(onClick = onWithdraw) { Text(stringResource(R.string.prop_firm_withdraw_consent)) }
             } else {
                 Text(
-                    "I agree that GebetaBirr may read the prop-firm emails inside the export file " +
-                        "I choose, on this device only, to build my prop-firm account tracker.",
+                    stringResource(R.string.prop_firm_consent_agree),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(6.dp))
@@ -289,7 +286,7 @@ private fun OptInCard(
                     Checkbox(checked = consentChecked, onCheckedChange = onCheckedChange)
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        "I understand this data stays on this phone.",
+                        stringResource(R.string.prop_firm_consent_stays),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -301,7 +298,7 @@ private fun OptInCard(
                 ) {
                     Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Agree and choose file")
+                    Text(stringResource(R.string.prop_firm_agree_choose))
                 }
             }
         }
@@ -319,12 +316,16 @@ private fun ImportProgressCard(state: PropFirmUiState, onCancel: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
-                Text("Reading your export…", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.prop_firm_reading_export), fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(12.dp))
             val scanned = state.progress.messagesScanned
             Text(
-                "$scanned messages scanned · ${state.progress.firmMessagesFound} prop-firm messages",
+                stringResource(
+                    R.string.prop_firm_progress_counts,
+                    scanned,
+                    state.progress.firmMessagesFound
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -337,12 +338,12 @@ private fun ImportProgressCard(state: PropFirmUiState, onCancel: () -> Unit) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Large exports take a few minutes. Keep the screen open.",
+                stringResource(R.string.prop_firm_keep_screen_open),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onCancel) { Text("Cancel import") }
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.prop_firm_cancel_import)) }
         }
     }
 }
@@ -367,7 +368,7 @@ private fun ImportResultCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Import finished",
+                    stringResource(R.string.prop_firm_import_finished),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -381,15 +382,18 @@ private fun ImportResultCard(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Matched ${result?.firmMessagesFound ?: 0} prop-firm messages out of " +
-                    "${result?.messagesScanned ?: 0} read.",
+                stringResource(
+                    R.string.prop_firm_result_matched,
+                    result?.firmMessagesFound ?: 0,
+                    result?.messagesScanned ?: 0
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
             )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onViewDashboard) { Text("View dashboard") }
-                TextButton(onClick = onDismiss) { Text("Done") }
+                Button(onClick = onViewDashboard) { Text(stringResource(R.string.prop_firm_view_dashboard)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.prop_firm_done)) }
             }
         }
     }
@@ -412,7 +416,7 @@ private fun ErrorCard(message: String, onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Import problem",
+                    stringResource(R.string.prop_firm_import_problem),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
@@ -424,7 +428,7 @@ private fun ErrorCard(message: String, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onErrorContainer
             )
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onDismiss) { Text("Dismiss") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.prop_firm_dismiss)) }
         }
     }
 }

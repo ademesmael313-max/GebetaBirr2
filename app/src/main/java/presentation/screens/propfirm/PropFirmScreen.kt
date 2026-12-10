@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,7 +75,7 @@ fun PropFirmScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text("Prop firm", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.prop_firm_title), fontWeight = FontWeight.Bold)
                 }
             )
         }
@@ -101,7 +102,7 @@ fun PropFirmScreen(
 
                 if (state.purchases.isNotEmpty()) {
                     item(key = "purchases-header") {
-                        SectionTitle("Bought accounts", Icons.Default.ShoppingCart)
+                        SectionTitle(stringResource(R.string.prop_firm_bought_accounts), Icons.Default.ShoppingCart)
                     }
                     items(state.purchases, key = { "purchase-${it.id}" }) { payment ->
                         PurchaseRow(
@@ -113,7 +114,7 @@ fun PropFirmScreen(
 
                 if (state.payouts.isNotEmpty()) {
                     item(key = "payouts-header") {
-                        SectionTitle("Payouts", Icons.Default.Paid)
+                        SectionTitle(stringResource(R.string.prop_firm_payouts), Icons.Default.Paid)
                     }
                     items(state.payouts, key = { "payout-${it.id}" }) { payment ->
                         PayoutRow(payment)
@@ -121,7 +122,7 @@ fun PropFirmScreen(
                 }
 
                 item(key = "accounts-header") {
-                    SectionTitle("Accounts", Icons.Default.AccountBalance)
+                    SectionTitle(stringResource(R.string.prop_firm_accounts), Icons.Default.AccountBalance)
                 }
                 items(state.accounts, key = { "account-${it.id}" }) { account ->
                     AccountRow(account)
@@ -136,10 +137,10 @@ fun PropFirmScreen(
                         ) {
                             Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Re-import")
+                            Text(stringResource(R.string.prop_firm_reimport))
                         }
                         TextButton(onClick = { showClearDialog = true }) {
-                            Text("Clear data", color = MaterialTheme.colorScheme.error)
+                            Text(stringResource(R.string.prop_firm_clear_data), color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -150,21 +151,18 @@ fun PropFirmScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            title = { Text("Clear prop-firm data?") },
+            title = { Text(stringResource(R.string.prop_firm_clear_title)) },
             text = {
-                Text(
-                    "This removes the imported prop-firm accounts, payments, and events from this " +
-                        "phone. Your Gmail export file is not touched."
-                )
+                Text(stringResource(R.string.prop_firm_clear_confirm))
             },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.clearImportedData()
                     showClearDialog = false
-                }) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.prop_firm_clear), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showClearDialog = false }) { Text(stringResource(R.string.prop_firm_cancel)) }
             }
         )
     }
@@ -179,34 +177,32 @@ private fun ConsentCard(onOpenImport: () -> Unit) {
     ) {
         Column(Modifier.padding(18.dp)) {
             Text(
-                "Track your prop-firm accounts",
+                stringResource(R.string.prop_firm_consent_heading),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "GebetaBirr can read the challenge receipts, phase results, rule breaches, and " +
-                    "payout emails that prop firms send you, then show bought accounts, breached " +
-                    "accounts, Phase 1 / Phase 2 progress, and total payouts against total spend.",
+                stringResource(R.string.prop_firm_consent_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                "How your data is handled",
+                stringResource(R.string.prop_firm_how_handled),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(6.dp))
-            Bullet("You choose the export file yourself; nothing is synced or fetched in the background.")
-            Bullet("The file is parsed on this phone and deleted from cache when the import ends.")
-            Bullet("Only prop-firm mail is kept: no banking, no passwords, no attachments.")
-            Bullet("You can clear the imported data or withdraw consent at any time.")
+            Bullet(stringResource(R.string.prop_firm_bullet_local))
+            Bullet(stringResource(R.string.prop_firm_bullet_deleted))
+            Bullet(stringResource(R.string.prop_firm_bullet_only_mail))
+            Bullet(stringResource(R.string.prop_firm_bullet_clear))
             Spacer(Modifier.height(14.dp))
             Button(onClick = onOpenImport, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Review and opt in")
+                Text(stringResource(R.string.prop_firm_review_opt_in))
             }
         }
     }
@@ -244,16 +240,15 @@ private fun EmptyStateCard(lastImportAt: Long, onOpenImport: () -> Unit) {
                 modifier = Modifier.size(34.dp)
             )
             Spacer(Modifier.height(10.dp))
-            Text("No prop-firm mail imported yet", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.prop_firm_no_mail_title), fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Import your Google Takeout export to build the tracker. Importing again only " +
-                    "adds mail that is not already stored.",
+                stringResource(R.string.prop_firm_empty_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(14.dp))
-            Button(onClick = onOpenImport) { Text("Import Gmail data") }
+            Button(onClick = onOpenImport) { Text(stringResource(R.string.prop_firm_import_data)) }
         }
     }
 }
@@ -267,7 +262,7 @@ private fun TotalsCard(state: PropFirmUiState) {
     ) {
         Column(Modifier.padding(18.dp)) {
             Text(
-                "Net result",
+                stringResource(R.string.prop_firm_net_result),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
@@ -283,12 +278,12 @@ private fun TotalsCard(state: PropFirmUiState) {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile(
-                    label = "Total spent",
+                    label = stringResource(R.string.prop_firm_total_spent),
                     value = usd(summary.spentUsd),
                     modifier = Modifier.weight(1f)
                 )
                 StatTile(
-                    label = "Total payouts",
+                    label = stringResource(R.string.prop_firm_total_payouts),
                     value = usd(summary.payoutsUsd),
                     modifier = Modifier.weight(1f)
                 )
@@ -296,10 +291,10 @@ private fun TotalsCard(state: PropFirmUiState) {
             if (summary.purchasesMissingAmount > 0) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "${summary.purchasesMissingAmount} purchased " +
-                        (if (summary.purchasesMissingAmount == 1) "account has" else "accounts have") +
-                        " no price in the email. Tap it below to add the amount you paid so the " +
-                        "spend total is accurate.",
+                    stringResource(
+                        R.string.prop_firm_missing_amount_note,
+                        summary.purchasesMissingAmount
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                 )
@@ -341,18 +336,26 @@ private fun PhaseBreakdownCard(state: PropFirmUiState) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("Where the accounts stand", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.prop_firm_where_stand), fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
-            PhaseBar("Phase 1", summary.phase1Accounts, summary.totalAccounts, MaterialTheme.colorScheme.primary)
-            PhaseBar("Phase 2", summary.phase2Accounts, summary.totalAccounts, Color(0xFF7E57C2))
-            PhaseBar("Funded", summary.fundedAccounts, summary.totalAccounts, Color(0xFF2E7D32))
-            PhaseBar("Breached", summary.breachedAccounts, summary.totalAccounts, MaterialTheme.colorScheme.error)
+            PhaseBar(stringResource(R.string.prop_firm_phase1), summary.phase1Accounts, summary.totalAccounts, MaterialTheme.colorScheme.primary)
+            PhaseBar(stringResource(R.string.prop_firm_phase2), summary.phase2Accounts, summary.totalAccounts, Color(0xFF7E57C2))
+            PhaseBar(stringResource(R.string.prop_firm_funded), summary.fundedAccounts, summary.totalAccounts, Color(0xFF2E7D32))
+            PhaseBar(stringResource(R.string.prop_firm_breached), summary.breachedAccounts, summary.totalAccounts, MaterialTheme.colorScheme.error)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                MiniStat("Bought", summary.boughtAccounts.toString(), Icons.Default.ShoppingCart)
+                MiniStat(
+                    stringResource(R.string.prop_firm_bought),
+                    summary.boughtAccounts.toString(),
+                    Icons.Default.ShoppingCart
+                )
                 MiniStat("Active", summary.activeAccounts.toString(), Icons.Default.Timer)
                 MiniStat("Passed", summary.passedAccounts.toString(), Icons.Default.CheckCircle)
-                MiniStat("Payouts", summary.payoutsUsd.takeIf { it > 0 }?.let { usd(it) } ?: "—", Icons.Default.Paid)
+                MiniStat(
+                    stringResource(R.string.prop_firm_payouts),
+                    summary.payoutsUsd.takeIf { it > 0 }?.let { usd(it) } ?: "—",
+                    Icons.Default.Paid
+                )
             }
         }
     }
@@ -458,14 +461,15 @@ private fun PurchaseRow(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    payment.accountRef?.let { "Account #$it" } ?: payment.sourceSubject,
+                    payment.accountRef?.let { stringResource(R.string.prop_firm_account_ref, it) }
+                        ?: payment.sourceSubject,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    payment.amountUsd?.let { usd(it) } ?: "Add price",
+                    payment.amountUsd?.let { usd(it) } ?: stringResource(R.string.prop_firm_add_price),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (payment.amountUsd == null) MaterialTheme.colorScheme.primary
@@ -483,19 +487,18 @@ private fun PurchaseRow(
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("Amount paid") },
+            title = { Text(stringResource(R.string.prop_firm_amount_paid_title)) },
             text = {
                 Column {
                     Text(
-                        "The firm's email did not state a price. Enter what you actually paid " +
-                            "in USD, or leave it blank to keep the spend total honest.",
+                        stringResource(R.string.prop_firm_amount_hint),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(10.dp))
                     androidx.compose.material3.OutlinedTextField(
                         value = amountText,
                         onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("Amount (USD)") },
+                        label = { Text(stringResource(R.string.prop_firm_amount_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -505,7 +508,7 @@ private fun PurchaseRow(
                 TextButton(onClick = {
                     onSetAmount(amountText.toDoubleOrNull())
                     showDialog = false
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.prop_firm_save)) }
             },
             dismissButton = {
                 Row {
@@ -513,8 +516,8 @@ private fun PurchaseRow(
                         amountText = ""
                         onSetAmount(null)
                         showDialog = false
-                    }) { Text("Clear") }
-                    TextButton(onClick = { showDialog = false }) { Text("Cancel") }
+                    }) { Text(stringResource(R.string.prop_firm_clear)) }
+                    TextButton(onClick = { showDialog = false }) { Text(stringResource(R.string.prop_firm_cancel)) }
                 }
             }
         )
@@ -549,7 +552,7 @@ private fun PayoutRow(payment: com.gebetabirr.ethiopia.domain.model.PropFirmPaym
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    payment.amountUsd?.let { "+" + usd(it) } ?: "Pending",
+                    payment.amountUsd?.let { "+" + usd(it) } ?: stringResource(R.string.prop_firm_pending),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF2E7D32)
@@ -566,6 +569,7 @@ private fun PayoutRow(payment: com.gebetabirr.ethiopia.domain.model.PropFirmPaym
 
 @Composable
 private fun AccountRow(account: PropFirmAccount) {
+    val accountRefPrefix = stringResource(R.string.prop_firm_account_prefix)
     val statusColor = when (account.status) {
         PropFirmAccountStatus.BREACHED -> MaterialTheme.colorScheme.error
         PropFirmAccountStatus.PASSED -> Color(0xFF2E7D32)
@@ -602,7 +606,7 @@ private fun AccountRow(account: PropFirmAccount) {
             Spacer(Modifier.height(4.dp))
             Text(
                 buildString {
-                    account.accountRef?.let { append("Account #").append(it) }
+                    account.accountRef?.let { append(accountRefPrefix).append(it) }
                     account.sizeUsd?.let {
                         if (isNotEmpty()) append(" · ")
                         append(usd(it))
@@ -611,7 +615,7 @@ private fun AccountRow(account: PropFirmAccount) {
                         if (isNotEmpty()) append(" · ")
                         append(it)
                     }
-                }.ifEmpty { "No account reference in the emails" },
+                }.ifEmpty { stringResource(R.string.prop_firm_no_ref) },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -626,7 +630,7 @@ private fun AccountRow(account: PropFirmAccount) {
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        "Breached: ${account.breachRule}",
+                        stringResource(R.string.prop_firm_breached_rule, account.breachRule),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -634,8 +638,15 @@ private fun AccountRow(account: PropFirmAccount) {
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                statusLabel(account) + " · " + account.emailCount +
-                    if (account.emailCount == 1) " email" else " emails",
+                stringResource(
+                    R.string.prop_firm_account_meta,
+                    statusLabel(account),
+                    account.emailCount,
+                    stringResource(
+                        if (account.emailCount == 1) R.string.prop_firm_email_one
+                        else R.string.prop_firm_email_many
+                    )
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -643,18 +654,20 @@ private fun AccountRow(account: PropFirmAccount) {
     }
 }
 
+@Composable
 private fun phaseLabel(phase: PropFirmPhase): String = when (phase) {
-    PropFirmPhase.PHASE_1 -> "Phase 1"
-    PropFirmPhase.PHASE_2 -> "Phase 2"
-    PropFirmPhase.FUNDED -> "Funded"
+    PropFirmPhase.PHASE_1 -> stringResource(R.string.prop_firm_phase1)
+    PropFirmPhase.PHASE_2 -> stringResource(R.string.prop_firm_phase2)
+    PropFirmPhase.FUNDED -> stringResource(R.string.prop_firm_funded)
     PropFirmPhase.UNKNOWN -> "—"
 }
 
+@Composable
 private fun statusLabel(account: PropFirmAccount): String = when (account.status) {
-    PropFirmAccountStatus.BREACHED -> "Breached"
-    PropFirmAccountStatus.PASSED -> "Passed"
-    PropFirmAccountStatus.CLOSED -> "Closed"
-    PropFirmAccountStatus.IN_PROGRESS -> "In progress"
+    PropFirmAccountStatus.BREACHED -> stringResource(R.string.prop_firm_status_breached)
+    PropFirmAccountStatus.PASSED -> stringResource(R.string.prop_firm_status_passed)
+    PropFirmAccountStatus.CLOSED -> stringResource(R.string.prop_firm_status_closed)
+    PropFirmAccountStatus.IN_PROGRESS -> stringResource(R.string.prop_firm_status_in_progress)
 }
 
 private fun usd(value: Double): String = NumberFormat.getCurrencyInstance(Locale.US)

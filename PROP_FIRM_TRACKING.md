@@ -81,3 +81,13 @@ only approved or completed payouts count.
 - Accounts are grouped by the firm's own account reference. When a firm never sends a reference,
   its events collapse into a single account row for that firm.
 - Statements, invoices, and receipts attached to emails are not parsed.
+
+## Build
+
+`.github/workflows/android.yml` builds the debug APK and runs the unit tests on every push and
+pull request. compileSdk/targetSdk are 36 (Play requires recent targets for new releases), pinned
+to AGP 8.9.x on Gradle 8.11.1 — the Gradle 9.x wrapper this project previously referenced cannot
+run AGP 8.x at all.
+
+All prop-firm UI text lives in `res/values/strings.xml` with Amharic translations in
+`res/values-am/strings.xml`; the two locales are kept at exact key parity.
