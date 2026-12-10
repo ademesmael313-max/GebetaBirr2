@@ -42,9 +42,9 @@ jobs:
           echo "JAVA_HOME=$JAVA17" >> "$GITHUB_ENV"
           echo "org.gradle.java.home=$JAVA17" >> gradle.properties
 
-      # The Gradle wrapper version, not the runner default, decides the build.
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      # Deliberately no gradle/actions/setup-gradle here: it configures its own
+      # JVM criteria for the runner default JDK (25), which Gradle 8.x cannot read.
+      # The wrapper pins the Gradle version; JAVA_HOME pins the JDK.
 
       # The ubuntu-latest image ships the Android SDK at $ANDROID_HOME; no
       # third-party setup action is needed. We only confirm it and put the
