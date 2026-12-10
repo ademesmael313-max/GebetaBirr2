@@ -130,7 +130,7 @@ jobs:
               n=$((n+1))
               [ "$n" -gt 12 ] && break 2
               echo "::error title=Gradle::$(echo "$line" | cut -c1-800)"
-            done < <(grep -vE "^\s*$|^> Task|^Download|^Calculating|warning:" "$f" | tail -40 | head -12)
+            done < <(grep -vE "^\s+at |^\s*$" "$f" | grep -E "Exception|error:|Caused by|What went wrong|Unresolved|Could not|BUILD FAILED|FAILED" | head -12)
           done
 
       - name: Upload test report
