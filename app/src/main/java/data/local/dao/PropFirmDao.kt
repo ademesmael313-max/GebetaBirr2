@@ -51,6 +51,18 @@ interface PropFirmDao {
     @Query("UPDATE prop_firm_payments SET amountUsd = :amountUsd WHERE id = :id")
     suspend fun setPaymentAmount(id: Long, amountUsd: Double?)
 
+    /**
+     * Confirming an amount also clears [PropFirmPaymentEntity.amountUnconfirmed], which is what
+     * lets an announced payout start counting towards income.
+     */
+    @Query(
+        "UPDATE prop_firm_payments SET amountUsd = :amountUsd, amountUnconfirmed = 0 WHERE id = :id"
+    )
+    suspend fun confirmPaymentAmount(id: Long, amountUsd: Double?)
+
+    @Query("SELECT COUNT(*) FROM prop_firm_events WHERE kind = 'AD'")
+    suspend fun getAdEventCount(): Int
+
     @Query("DELETE FROM prop_firm_accounts")
     suspend fun deleteAllAccounts()
 

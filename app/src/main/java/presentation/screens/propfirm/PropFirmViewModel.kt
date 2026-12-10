@@ -10,6 +10,7 @@ import com.gebetabirr.ethiopia.data.propfirm.PropFirmImporter
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
+import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmSummary
@@ -45,8 +46,24 @@ data class PropFirmUiState(
             it.kind == PropFirmPaymentKind.PURCHASE || it.kind == PropFirmPaymentKind.RESET
         }
 
+    /** Payouts the firm confirmed; these count towards income. */
     val payouts: List<PropFirmPayment>
-        get() = payments.filter { it.kind == PropFirmPaymentKind.PAYOUT }
+        get() = payments.filter {
+            it.kind == PropFirmPaymentKind.PAYOUT && !it.amountUnconfirmed
+        }
+
+    /** Payouts the firm only announced. Visible, but excluded from the income total. */
+    val unconfirmedPayouts: List<PropFirmPayment>
+        get() = payments.filter {
+            it.kind == PropFirmPaymentKind.PAYOUT && it.amountUnconfirmed
+        }
+
+    /** Marketing mail from registered firms, kept so nothing is silently discarded. */
+    val ads: List<PropFirmEvent>
+        get() = events.filter { it.kind == PropFirmEventKind.AD }
+
+    /** Firms that only ever sent marketing. They have no account, which is the honest state. */
+    val marketingOnlyFirms: List<String> get() = summary.marketingOnlyFirms
 
     val breached: List<PropFirmAccount>
         get() = accounts.filter { it.status == PropFirmAccountStatus.BREACHED }

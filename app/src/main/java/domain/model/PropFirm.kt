@@ -39,7 +39,13 @@ data class PropFirmPayment(
     val occurredAt: Long,
     val description: String,
     val sourceSubject: String,
-    val sourceEmailKey: String
+    val sourceEmailKey: String,
+    /**
+     * True when the email announced a figure without confirming the transfer. Such a payout is
+     * listed separately and excluded from [PropFirmSummary.payoutsUsd] until the user enters the
+     * amount they actually received.
+     */
+    val amountUnconfirmed: Boolean = false
 )
 
 /** One classified email, kept so the user can see (and correct) how it was read. */
@@ -75,6 +81,13 @@ enum class PropFirmEventKind {
     PHASE_FAILED,
     BREACH,
     PAYOUT,
+
+    /**
+     * Promotional mail from a registered firm: sale blasts, "Top 5 Payouts of the Week" proof
+     * campaigns, firm-wide totals. Kept so the user can see what was excluded and why, but never
+     * counted as money and never allowed to create an account.
+     */
+    AD,
     OTHER
 }
 
@@ -116,7 +129,11 @@ data class PropFirmSummary(
     val fundedAccounts: Int = 0,
     val spentUsd: Double = 0.0,
     val payoutsUsd: Double = 0.0,
-    val purchasesMissingAmount: Int = 0
+    val purchasesMissingAmount: Int = 0,
+    /** Promotional mails seen from registered firms. Shown so the exclusion is auditable. */
+    val adMails: Int = 0,
+    /** Firms that sent marketing but never a single account email. */
+    val marketingOnlyFirms: List<String> = emptyList()
 ) {
     val netUsd: Double get() = payoutsUsd - spentUsd
     val isProfit: Boolean get() = netUsd >= 0

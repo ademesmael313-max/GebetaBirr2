@@ -28,7 +28,7 @@ import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
         PropFirmEventEntity::class,
         PropFirmPaymentEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

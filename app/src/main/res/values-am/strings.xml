@@ -344,4 +344,11 @@
     <string name="prop_firm_add_payout_amount">ክፍያውን ለማስገባት ይንኩ</string>
     <string name="prop_firm_amount_received_title">በትክክል የተቀበሉት መጠን</string>
     <string name="prop_firm_amount_received_hint">ወደ ሂሳብዎ የገባውን ገንዘብ ያስገቡ። ድርጅቱ ያለ ደረሰኝ ያስታወቀው ክፍያ አይቆጠርም።</string>
+    <string name="prop_firm_unconfirmed_payouts">የተጠቀሰ፣ ያልተረጋገጠ</string>
+    <string name="prop_firm_unconfirmed_note">ድርጅቱ እነዚህን መጠኖች ጠቅሷል፣ ነገር ግን ገንዘቡ መላኩን ኢሜይሉ አልገለጸም። በትክክል የደረሰውን ለማስገባት ይንኩ።</string>
+    <string name="prop_firm_unconfirmed_banner">%1$d የተጠቀሱ ክፍያዎች ገና አልተቆጠሩም</string>
+    <string name="prop_firm_ads_excluded">ማስታወቂያ፣ አልተቆጠረም</string>
+    <string name="prop_firm_ads_note">ከእነዚህ ድርጅቶች የመጡ %1$d የማስታወቂያ ኢሜይሎች ከድምርዎ ተገልለዋል።</string>
+    <string name="prop_firm_marketing_only_title">የሂሳብ ኢሜይል አልመጣም ከ</string>
+    <string name="prop_firm_marketing_only_body">ከዚህ ድርጅት የመጣው ማስታወቂያ ብቻ ነው፣ ስለዚህ የሚታይ ሂሳብ የለም። ይህ ስህተት አይደለም፤ ድርጅቱ ደረሰኝም ሆነ የመግቢያ መረጃ አልላከም።</string>
 </resources>

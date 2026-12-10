@@ -22,7 +22,12 @@ data class ClassifiedPropFirmEmail(
     val occurredAt: Long,
     val subject: String,
     val sender: String,
-    val program: String?
+    val program: String?,
+    /**
+     * A payout amount the email states without confirming the transfer. Shown in the app as an
+     * unconfirmed payout and excluded from income until the trader confirms what arrived.
+     */
+    val announcedPayoutUsd: Double? = null
 )
 
 /**
@@ -58,10 +63,10 @@ class PropFirmEmailClassifier @Inject constructor() {
 
     fun classify(mail: PropFirmMailInput): ClassifiedPropFirmEmail? {
         val firm = PropFirmRegistry.fromSenderEmail(mail.senderEmail) ?: return null
-        // Gmail already decided this mail is spam. Takeout keeps that judgement, and spam from a
-        // firm's bulk-send domain is marketing, never an account notice.
-        if (isSpamTagged(mail.gmailLabels)) return null
-        if (!isTransactional(firm, mail.subject)) return null
+
+        // Marketing is kept, not discarded: the dashboard shows the user exactly which mails were
+        // excluded from the money numbers and why, instead of silently dropping them.
+        if (isAdvertisement(firm, mail)) return advertisement(firm, mail)
 
         val subject = mail.subject.lowercase(Locale.ROOT)
         val body = mail.body.lowercase(Locale.ROOT)
@@ -89,8 +94,17 @@ class PropFirmEmailClassifier @Inject constructor() {
             occurredAt = mail.occurredAt,
             subject = mail.subject,
             sender = mail.senderName,
-            program = program
-        )
+            program = program,
+            announcedPayoutUsd = extractAnnouncedPayout(mail.subject, mail.body)
+        ).let { classified ->
+            // A figure that belongs to an unconfirmed payout must not also sit on the event as
+            // money moved. It lives only in announcedPayoutUsd until the user confirms it.
+            if (classified.announcedPayoutUsd != null) {
+                classified.copy(amountUsd = null)
+            } else {
+                classified
+            }
+        }
     }
 
     fun isTransactional(firm: PropFirmInfo, subject: String): Boolean {
@@ -149,6 +163,72 @@ class PropFirmEmailClassifier @Inject constructor() {
         }
 
         return PropFirmEventKind.OTHER to null
+    }
+
+    /**
+     * True when a mail from a registered firm is promotional rather than account correspondence.
+     *
+     * Three independent signals, in order of strength:
+     * 1. the mailbox itself filed it as Spam or under Promotions;
+     * 2. the subject carries no transactional marker at all (see [isTransactional]);
+     * 3. the subject is an explicit pitch ("% off", "giveaway", "Top 5 Payouts of the Week").
+     */
+    fun isAdvertisement(firm: PropFirmInfo, mail: PropFirmMailInput): Boolean {
+        if (isSpamTagged(mail.gmailLabels)) return true
+        if (isPromotionsTagged(mail.gmailLabels)) return true
+        if (PROMOTION_SUBJECT_ANYWHERE.any { mail.subject.lowercase(Locale.ROOT).contains(it) }) {
+            return true
+        }
+        // "Top Payouts of the Week" passes the transactional word list because of "payout", but it
+        // is proof-of-payout advertising, not money moved. This has to stay narrow: "Your
+        // Withdrawal Is Pending" also mentions a payout and is a real account notice, so only
+        // advertising framing, firm-wide totals and third-party stories qualify.
+        val loweredSubject = mail.subject.lowercase(Locale.ROOT)
+        val mentionsPayout = PAYOUT_HINTS.any { loweredSubject.contains(it) }
+        if (mentionsPayout && !ACCOUNT_REF_SUBJECT.containsMatchIn(mail.subject) &&
+            !isPaidPayout(mail.subject, mail.body)
+        ) {
+            // Deliberately excludes AGGREGATE_AMOUNT: "$3,244,807 Paid Out" is already caught by
+            // the "paid out" marketing wording, and a genuine "$51,548 Payout Approved" must not
+            // be dragged here by the bare amount.
+            val advertising = MARKETING_PAYOUT_SUBJECT.any { loweredSubject.contains(it) } ||
+                THIRD_PARTY_PAYOUT_SUBJECT.containsMatchIn(mail.subject)
+            if (advertising) return true
+        }
+        return !isTransactional(firm, mail.subject)
+    }
+
+    /** Gmail's own Promotions category is marketing by definition. */
+    fun isPromotionsTagged(gmailLabels: String): Boolean {
+        if (gmailLabels.isBlank()) return false
+        return gmailLabels.lowercase(Locale.ROOT).contains("category promotions")
+    }
+
+    private fun advertisement(firm: PropFirmInfo, mail: PropFirmMailInput) = ClassifiedPropFirmEmail(
+        sourceEmailKey = mail.sourceEmailKey,
+        firmCode = firm.code,
+        kind = PropFirmEventKind.AD,
+        paymentKind = null,
+        accountRef = null,
+        phase = null,
+        amountUsd = null,
+        ruleName = null,
+        accountSizeUsd = null,
+        occurredAt = mail.occurredAt,
+        subject = mail.subject,
+        sender = mail.senderName,
+        program = null
+    )
+
+    /**
+     * A payout figure the email states but does not confirm as transferred. Recorded so the mail
+     * is not lost, excluded from [PropFirmSummary.payoutsUsd] until the user confirms the amount.
+     */
+    fun extractAnnouncedPayout(subject: String, body: String): Double? {
+        if (!PAYOUT_HINTS.any { subject.lowercase(Locale.ROOT).contains(it) }) return null
+        if (isPaidPayout(subject, body)) return null
+        if (THIRD_PARTY_PAYOUT_SUBJECT.containsMatchIn(subject)) return null
+        return extractTransactionAmount(subject, body)
     }
 
     /** True when the mailbox itself filed this message as spam. */
@@ -279,7 +359,9 @@ class PropFirmEmailClassifier @Inject constructor() {
             "account details", "account is ready", "credentials", "phase passed",
             "phase failed", "student phase", "practitioner", "trading rule",
             "rule breach", "breach", "payout", "withdrawal", "account created",
-            "unlock your account", "invoice paid", "your account", "challenge"
+            "unlock your account", "invoice paid", "your account", "challenge",
+            "account password", "login details", "trading account", "account is live",
+            " mission", "credentials are", "account number"
         )
 
         val ACCOUNT_REF_SUBJECT = Regex("""\[\d{6,}\]""")
@@ -340,6 +422,15 @@ class PropFirmEmailClassifier @Inject constructor() {
             """\$\s?[\d,.]+\s?[KMB]?\s*\+\s*(?:paid|rewarded|payout|given)""" +
                 """|\b(?:M|K|B)\+\s*(?:paid|rewarded|payout)""",
             RegexOption.IGNORE_CASE
+        )
+        // Words that only appear in a pitch, never in account correspondence.
+        val PROMOTION_SUBJECT_ANYWHERE = listOf(
+            "% off", "off all", "off every", "flash sale", "last chance", "ends tonight",
+            "buy one get one", "buy 4", "free proedge", "giveaway", "father's day", "eid mubarak",
+            "cyber monday", "black friday", "pay day", "double the value", "bonus account",
+            "claim ", "countdown", "cyber monday", "this pay day", "biggest giveaway",
+            "standing between", "next big win", "omg ", "new flex sizes", "size matters",
+            "remove your daily loss", "remove buffer", "what's your next"
         )
         // The firm talking about payouts in general.
         val MARKETING_PAYOUT_SUBJECT = listOf(
