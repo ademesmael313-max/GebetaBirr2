@@ -351,6 +351,4 @@
     <string name="prop_firm_ads_note">ከእነዚህ ድርጅቶች የመጡ %1$d የማስታወቂያ ኢሜይሎች ከድምርዎ ተገልለዋል።</string>
     <string name="prop_firm_marketing_only_title">የሂሳብ ኢሜይል አልመጣም ከ</string>
     <string name="prop_firm_marketing_only_body">ከዚህ ድርጅት የመጣው ማስታወቂያ ብቻ ነው፣ ስለዚህ የሚታይ ሂሳብ የለም። ይህ ስህተት አይደለም፤ ድርጅቱ ደረሰኝም ሆነ የመግቢያ መረጃ አልላከም።</string>
-    <string name="prop_firm_active">በሂደት ላይ</string>
-    <string name="prop_firm_passed">አልፏል</string>
 </resources>

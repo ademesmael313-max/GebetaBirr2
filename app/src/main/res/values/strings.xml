@@ -360,6 +360,4 @@
     <string name="prop_firm_ads_note">%1$d promotional emails from these firms were excluded from your totals.</string>
     <string name="prop_firm_marketing_only_title">No account mail from</string>
     <string name="prop_firm_marketing_only_body">Only marketing arrived from this firm, so there is no account to show. That is not a bug: the firm never sent a receipt or credentials.</string>
-    <string name="prop_firm_active">Active</string>
-    <string name="prop_firm_passed">Passed</string>
 </resources>
