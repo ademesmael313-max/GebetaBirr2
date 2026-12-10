@@ -318,11 +318,12 @@ class PropFirmEmailClassifierTest {
         val result = classifier.classify(
             mail(
                 sender = "Alpha Funded <Info@alphatraderfutures.com>",
-                subject = "Your \$482,490 In Payouts",
-                body = "Your Alpha Futures account update."
+                subject = "Your Withdrawal Of \$482,490 Is Pending",
+                body = "Your withdrawal request is being reviewed."
             )
         )
         // The email states a figure; it does not confirm a transfer.
+        assertEquals(PropFirmEventKind.OTHER, result?.kind)
         assertNull(result?.paymentKind)
         assertEquals(482_490.0, result?.announcedPayoutUsd ?: 0.0, 0.01)
         assertNull(result?.amountUsd)

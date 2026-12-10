@@ -172,13 +172,20 @@ class PropFirmEmailClassifier @Inject constructor() {
             return true
         }
         // "Top Payouts of the Week" passes the transactional word list because of "payout", but it
-        // is proof-of-payout advertising, not money moved. Without an account reference it is an
-        // ad, and leaving it as a generic event would fabricate a phantom account later.
-        val mentionsPayout = PAYOUT_HINTS.any { mail.subject.lowercase(Locale.ROOT).contains(it) }
-        if (mentionsPayout && !isPaidPayout(mail.subject, mail.body) &&
-            !ACCOUNT_REF_SUBJECT.containsMatchIn(mail.subject)
+        // is proof-of-payout advertising, not money moved. This has to stay narrow: "Your
+        // Withdrawal Is Pending" also mentions a payout and is a real account notice, so only
+        // advertising framing, firm-wide totals and third-party stories qualify.
+        val loweredSubject = mail.subject.lowercase(Locale.ROOT)
+        val mentionsPayout = PAYOUT_HINTS.any { loweredSubject.contains(it) }
+        if (mentionsPayout && !ACCOUNT_REF_SUBJECT.containsMatchIn(mail.subject) &&
+            !isPaidPayout(mail.subject, mail.body)
         ) {
-            return true
+            // Deliberately excludes AGGREGATE_AMOUNT: "$3,244,807 Paid Out" is already caught by
+            // the "paid out" marketing wording, and a genuine "$51,548 Payout Approved" must not
+            // be dragged here by the bare amount.
+            val advertising = MARKETING_PAYOUT_SUBJECT.any { loweredSubject.contains(it) } ||
+                THIRD_PARTY_PAYOUT_SUBJECT.containsMatchIn(mail.subject)
+            if (advertising) return true
         }
         return !isTransactional(firm, mail.subject)
     }
@@ -345,7 +352,8 @@ class PropFirmEmailClassifier @Inject constructor() {
             "phase failed", "student phase", "practitioner", "trading rule",
             "rule breach", "breach", "payout", "withdrawal", "account created",
             "unlock your account", "invoice paid", "your account", "challenge",
-            "account password", "login details", "trading account", "account is live"
+            "account password", "login details", "trading account", "account is live",
+            " mission", "credentials are", "account number"
         )
 
         val ACCOUNT_REF_SUBJECT = Regex("""\[\d{6,}\]""")
