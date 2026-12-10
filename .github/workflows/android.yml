@@ -34,12 +34,38 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # The ubuntu-latest image ships the Android SDK at $ANDROID_HOME; no
+      # third-party setup action is needed. We only confirm it and put the
+      # cmdline-tools on PATH so sdkmanager resolves.
+      - name: Locate Android SDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
+            echo "::error::Android SDK not found. ANDROID_HOME=$SDK"
+            exit 1
+          fi
+          echo "SDK at $SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          CMDPATH="$(find "$SDK/cmdline-tools" -maxdepth 3 -type d -name bin 2>/dev/null | head -n1 || true)"
+          if [ -n "$CMDPATH" ]; then
+            echo "$CMDPATH" >> "$GITHUB_PATH"
+            echo "cmdline-tools at $CMDPATH"
+          else
+            echo "::warning::cmdline-tools not found; will rely on existing platforms"
+          fi
 
-      # compileSdk is 36; the runner image may not ship it yet.
-      - name: Install platform 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      # compileSdk is 36; install it if the image does not already carry it.
+      - name: Ensure platform 36
+        run: |
+          set -euo pipefail
+          if [ -d "$ANDROID_HOME/platforms/android-36" ]; then
+            echo "android-36 already present"
+          else
+            yes | sdkmanager --licenses >/dev/null 2>&1 || true
+            sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          fi
 
       - name: Cache Gradle and Android SDK
         uses: actions/cache@v4
