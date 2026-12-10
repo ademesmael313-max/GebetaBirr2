@@ -295,7 +295,7 @@
     <string name="prop_firm_amount_paid_title">Amount paid</string>
     <string name="prop_firm_amount_label">Amount (USD)</string>
     <string name="prop_firm_save">Save</string>
-    <string name="prop_firm_amount_hint">The firm's email did not state a price. Enter what you actually paid in USD, or leave it blank to keep the spend total honest.</string>
+    <string name="prop_firm_amount_hint">The email from the firm did not state a price. Enter what you actually paid in USD, or leave it blank to keep the spend total honest.</string>
     <string name="prop_firm_choose_another">Choose another export</string>
     <string name="prop_firm_choose_file">Choose export file</string>
     <string name="prop_firm_import_problem">Import problem</string>
@@ -376,5 +376,5 @@
     <string name="prop_firm_payout_window_title">Payout windows</string>
     <string name="prop_firm_payout_now">Eligible now</string>
     <string name="prop_firm_payout_in_days">In %1$d day(s)</string>
-    <string name="prop_firm_payout_window_note">Based on each firm's published cycle. Confirm on the firm site before requesting.</string>
+    <string name="prop_firm_payout_window_note">Based on the published payout cycle for each firm. Confirm on its site before requesting.</string>
 </resources>
