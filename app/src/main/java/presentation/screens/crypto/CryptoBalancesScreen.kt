@@ -221,7 +221,7 @@ fun CryptoBalancesScreen(
                 items(state.transactions, key = CryptoTransaction::id) { transaction ->
                     CryptoTransactionCard(
                         transaction = transaction,
-                        modifier = Modifier.animateItem()
+                        modifier = Modifier.animateItemPlacement()
                     )
                 }
             }
@@ -371,7 +371,7 @@ fun CryptoExchangeDetailScreen(
                     items(exchangeTransactions, key = CryptoTransaction::id) { transaction ->
                         CryptoTransactionCard(
                             transaction = transaction,
-                            modifier = Modifier.animateItem()
+                            modifier = Modifier.animateItemPlacement()
                         )
                     }
                 }
