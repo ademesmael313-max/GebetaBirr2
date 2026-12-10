@@ -355,13 +355,13 @@
     <string name="prop_firm_breakeven_ahead">ካወጡት ገንዘብ %1$s በላይ ነዎት።</string>
     <string name="prop_firm_breakeven_behind">እኩል ለመሆን %1$s ተጨማሪ ክፍያ ያስፈልግዎታል።</string>
     <string name="prop_firm_cost_per_funded">ለአንድ የገንዘብ ድጋፍ ያገኘ ሂሳብ ወጪ፦ %1$s</string>
-    <string name="prop_firm_in_play">%1$d ሂሳብ(ዎች) አሁንም በሂደት ላይ ናቸው \u2014 ገንዘቡ ተመድቧል፣ ግን አልጠፋም</string>
+    <string name="prop_firm_in_play">%1$d ሂሳብ(ዎች) አሁንም በሂደት ላይ ናቸው — ገንዘቡ ተመድቧል፣ ግን አልጠፋም</string>
     <string name="prop_firm_best_payout">ትልቁ ክፍያ፦ %1$s ከ%2$s</string>
     <string name="prop_firm_breakeven_partial">ዋጋ ያልተገለጸላቸው %1$d ግዢ(ዎች) አልተካተቱም።</string>
     <string name="prop_firm_leaderboard_title">የትኞቹ ድርጅቶች ዋጋ አላቸው</string>
     <string name="prop_firm_leaderboard_subtitle">ከተጨመሩት ኢሜይሎች በተጣራ ትርፍ የተደረደሩ።</string>
-    <string name="prop_firm_leaderboard_counts">%1$d የተገዛ \u00b7 %2$d የተደገፈ</string>
-    <string name="prop_firm_leaderboard_inout">%1$s ገቢ \u00b7 %2$s ወጪ</string>
+    <string name="prop_firm_leaderboard_counts">%1$d የተገዛ · %2$d የተደገፈ</string>
+    <string name="prop_firm_leaderboard_inout">%1$s ገቢ · %2$s ወጪ</string>
     <string name="prop_firm_equity_title">የእርስዎ ጉዞ</string>
     <string name="prop_firm_equity_subtitle">በጊዜ ሂደት የተጣራ ዋጋ። ወደታች ወጪ፣ ወደላይ ክፍያ ነው።</string>
     <string name="prop_firm_payout_window_title">የክፍያ ጊዜዎች</string>
