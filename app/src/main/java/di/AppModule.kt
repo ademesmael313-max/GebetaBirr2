@@ -2,7 +2,6 @@ package com.gebetabirr.ethiopia.di
 
 import android.content.Context
 import androidx.room.Room
-import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gebetabirr.ethiopia.data.local.AppDatabase
@@ -22,8 +21,6 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import java.io.File
-import java.security.KeyStore
 import javax.inject.Singleton
 
 @Module
@@ -160,7 +157,6 @@ object DatabaseModule {
     private val MIGRATION_10_11 = object : Migration(10, 11) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("DROP TABLE IF EXISTS prop_firm_metrics")
-            db.execSQL("DROP TABLE IF EXISTS trading_journal_entries")
         }
     }
 
@@ -267,12 +263,7 @@ object DatabaseModule {
             MIGRATION_9_10,
             MIGRATION_10_11,
             MIGRATION_11_12
-        ).addCallback(object : RoomDatabase.Callback() {
-            override fun onOpen(db: SupportSQLiteDatabase) {
-                super.onOpen(db)
-                removeRetiredTradeJournalData(context)
-            }
-        }).build()
+        ).build()
     }
 
     @Provides
@@ -293,37 +284,6 @@ object DatabaseModule {
     @Provides
     fun providePropFirmDao(db: AppDatabase): PropFirmDao = db.propFirmDao()
 
-}
-
-/** One-time removal of private local artifacts from the retired journal integration. */
-private fun removeRetiredTradeJournalData(context: Context) {
-    val cleanupPreferences = context.getSharedPreferences(
-        "gebeta_retired_feature_cleanup",
-        Context.MODE_PRIVATE
-    )
-    if (cleanupPreferences.getBoolean("journal_data_removed_v11", false)) return
-
-    val notionPreferencesCleared = runCatching {
-        context.getSharedPreferences("notion_trade_journal_connection", Context.MODE_PRIVATE)
-            .edit()
-            .clear()
-            .commit()
-    }.getOrDefault(false)
-    val screenshotsRemoved = runCatching {
-        val directory = File(context.filesDir, "trade_journal_screenshots")
-        !directory.exists() || directory.deleteRecursively()
-    }.getOrDefault(false)
-    val encryptionKeyRemoved = runCatching {
-        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        if (keyStore.containsAlias("notion_trade_journal_aes_gcm_v1")) {
-            keyStore.deleteEntry("notion_trade_journal_aes_gcm_v1")
-        }
-        true
-    }.getOrDefault(false)
-
-    if (notionPreferencesCleared && screenshotsRemoved && encryptionKeyRemoved) {
-        cleanupPreferences.edit().putBoolean("journal_data_removed_v11", true).commit()
-    }
 }
 
 @Module
