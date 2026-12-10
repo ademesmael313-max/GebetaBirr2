@@ -96,7 +96,15 @@ class PropFirmEmailClassifier @Inject constructor() {
             sender = mail.senderName,
             program = program,
             announcedPayoutUsd = extractAnnouncedPayout(mail.subject, mail.body)
-        )
+        ).let { classified ->
+            // A figure that belongs to an unconfirmed payout must not also sit on the event as
+            // money moved. It lives only in announcedPayoutUsd until the user confirms it.
+            if (classified.announcedPayoutUsd != null) {
+                classified.copy(amountUsd = null)
+            } else {
+                classified
+            }
+        }
     }
 
     fun isTransactional(firm: PropFirmInfo, subject: String): Boolean {
