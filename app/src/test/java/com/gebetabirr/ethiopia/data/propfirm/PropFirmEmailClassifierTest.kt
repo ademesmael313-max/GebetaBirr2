@@ -108,7 +108,7 @@ class PropFirmEmailClassifierTest {
     }
 
     @Test
-    fun `marketing mail from a prop firm is rejected`() {
+    fun `marketing mail from a prop firm is kept but filed as an ad`() {
         val result = classifier.classify(
             mail(
                 subject = "\$47.5K. One trader. One week. 20% off 🎄",
@@ -116,11 +116,14 @@ class PropFirmEmailClassifierTest {
             )
         )
 
-        assertNull(result)
+        // Kept so the user can see what was excluded, but never counted as money.
+        assertEquals(PropFirmEventKind.AD, result?.kind)
+        assertNull(result?.paymentKind)
+        assertNull(result?.amountUsd)
     }
 
     @Test
-    fun `free account giveaway is rejected`() {
+    fun `free account giveaway is filed as an ad`() {
         val result = classifier.classify(
             mail(
                 sender = "Alpha Trader Firm <Info@alphatraderfutures.com>",
@@ -129,7 +132,8 @@ class PropFirmEmailClassifierTest {
             )
         )
 
-        assertNull(result)
+        assertEquals(PropFirmEventKind.AD, result?.kind)
+        assertNull(result?.paymentKind)
     }
 
     @Test
@@ -287,7 +291,53 @@ class PropFirmEmailClassifierTest {
             occurredAt = 1_700_000_000_000L,
             gmailLabels = "Inbox,Spam,Category Updates"
         )
-        assertNull(classifier.classify(spam))
+        val result = classifier.classify(spam)
+        assertEquals(PropFirmEventKind.AD, result?.kind)
+        assertNull(result?.paymentKind)
+    }
+
+    @Test
+    fun `a marketing only firm still shows up as an ad, with no account`() {
+        // Equity Edge's real mail: nothing but campaign blasts from both its domains.
+        listOf("hello@equityedge.co.uk", "hello@equityedge.io").forEach { sender ->
+            val result = classifier.classify(
+                mail(
+                    sender = "Equity Edge <$sender>",
+                    subject = "Top 5 Payouts + Offers Inside!",
+                    body = "Our biggest giveaway ever."
+                )
+            )
+            assertEquals("EQUITY_EDGE", result?.firmCode)
+            assertEquals(PropFirmEventKind.AD, result?.kind)
+            assertNull(result?.paymentKind)
+        }
+    }
+
+    @Test
+    fun `an announced payout is kept as unconfirmed and is not an event amount`() {
+        val result = classifier.classify(
+            mail(
+                sender = "Alpha Funded <Info@alphatraderfutures.com>",
+                subject = "Your \$482,490 In Payouts",
+                body = "Your Alpha Futures account update."
+            )
+        )
+        // The email states a figure; it does not confirm a transfer.
+        assertNull(result?.paymentKind)
+        assertEquals(482_490.0, result?.announcedPayoutUsd ?: 0.0, 0.01)
+        assertNull(result?.amountUsd)
+    }
+
+    @Test
+    fun `a confirmed payout is not also reported as announced`() {
+        val result = classifier.classify(
+            mail(
+                sender = "Alpha Funded <Info@alphatraderfutures.com>",
+                subject = "\$51,548 Payout Approved"
+            )
+        )
+        assertEquals(PropFirmEventKind.PAYOUT, result?.kind)
+        assertNull(result?.announcedPayoutUsd)
     }
 
     @Test
@@ -302,5 +352,42 @@ class PropFirmEmailClassifierTest {
             registry.fromSenderEmail("support@equityedge.io")?.code
         )
         assertEquals("Equity Edge", registry.displayName("EQUITY_EDGE"))
+    }
+
+    @Test
+    fun `payout advertising is an ad, not a generic event`() {
+        listOf(
+            "Top Payouts of the Week. Your Name Could Be Next.",
+            "What happens after your payout?",
+            "Top 5 Payouts of the Week + 30% Off Inside!"
+        ).forEach { subject ->
+            val result = classifier.classify(
+                mail(sender = "Equity Edge <hello@equityedge.co.uk>", subject = subject)
+            )
+            assertEquals("must be an ad: $subject", PropFirmEventKind.AD, result?.kind)
+            assertNull("must not be money: $subject", result?.paymentKind)
+        }
+    }
+
+    @Test
+    fun `credential mail stays transactional and is not an ad`() {
+        listOf(
+            "Important: Your \$2,000,000 Account Password",
+            "Your ELITE Account Password",
+            "Your Mission #003 Account",
+            "Your account credentials are ready"
+        ).forEach { subject ->
+            val result = classifier.classify(
+                mail(
+                    sender = "Alpha Funded <Info@alphatraderfutures.com>",
+                    subject = subject,
+                    body = "Here are your credentials."
+                )
+            )
+            assertTrue(
+                "must not be an ad: $subject",
+                result != null && result.kind != PropFirmEventKind.AD
+            )
+        }
     }
 }

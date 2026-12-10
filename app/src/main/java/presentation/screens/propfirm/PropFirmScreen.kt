@@ -20,6 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Paid
@@ -58,6 +61,7 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
+import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
 import java.text.NumberFormat
@@ -123,6 +127,53 @@ fun PropFirmScreen(
                             onSetAmount = { viewModel.setPurchaseAmount(payment.id, it) }
                         )
                     }
+                }
+
+                if (state.unconfirmedPayouts.isNotEmpty()) {
+                    item(key = "unconfirmed-header") {
+                        SectionTitle(
+                            stringResource(R.string.prop_firm_unconfirmed_payouts),
+                            Icons.Default.HourglassEmpty
+                        )
+                    }
+                    item(key = "unconfirmed-note") {
+                        Text(
+                            stringResource(R.string.prop_firm_unconfirmed_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    items(state.unconfirmedPayouts, key = { "unconfirmed-${it.id}" }) { payment ->
+                        PayoutRow(
+                            payment = payment,
+                            onSetAmount = { viewModel.setPurchaseAmount(payment.id, it) }
+                        )
+                    }
+                }
+
+                // Firms that only ever sent marketing. Naming them here is how "Equity Edge is
+                // missing" stops being a mystery: it was imported, but it never sent account mail.
+                if (state.marketingOnlyFirms.isNotEmpty()) {
+                    item(key = "marketing-only") {
+                        MarketingOnlyCard(firms = state.marketingOnlyFirms)
+                    }
+                }
+
+                if (state.ads.isNotEmpty()) {
+                    item(key = "ads-header") {
+                        SectionTitle(
+                            stringResource(R.string.prop_firm_ads_excluded),
+                            Icons.Default.Campaign
+                        )
+                    }
+                    item(key = "ads-note") {
+                        Text(
+                            stringResource(R.string.prop_firm_ads_note, state.ads.size),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    items(state.ads, key = { "ad-${it.id}" }) { ad -> AdRow(ad) }
                 }
 
                 item(key = "accounts-header") {
@@ -292,6 +343,26 @@ private fun TotalsCard(state: PropFirmUiState) {
                     modifier = Modifier.weight(1f)
                 )
             }
+            if (state.unconfirmedPayouts.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.HourglassEmpty,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(
+                            R.string.prop_firm_unconfirmed_banner,
+                            state.unconfirmedPayouts.size
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    )
+                }
+            }
             if (summary.purchasesMissingAmount > 0) {
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -353,8 +424,16 @@ private fun PhaseBreakdownCard(state: PropFirmUiState) {
                     summary.boughtAccounts.toString(),
                     Icons.Default.ShoppingCart
                 )
-                MiniStat("Active", summary.activeAccounts.toString(), Icons.Default.Timer)
-                MiniStat("Passed", summary.passedAccounts.toString(), Icons.Default.CheckCircle)
+                MiniStat(
+                    stringResource(R.string.prop_firm_active),
+                    summary.activeAccounts.toString(),
+                    Icons.Default.Timer
+                )
+                MiniStat(
+                    stringResource(R.string.prop_firm_passed),
+                    summary.passedAccounts.toString(),
+                    Icons.Default.CheckCircle
+                )
                 MiniStat(
                     stringResource(R.string.prop_firm_payouts),
                     summary.payoutsUsd.takeIf { it > 0 }?.let { usd(it) } ?: "—",
@@ -618,6 +697,85 @@ private fun PayoutRow(
                     }
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun MarketingOnlyCard(firms: List<String>) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+        )
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.MarkEmailRead,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(R.string.prop_firm_marketing_only_title),
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                firms.joinToString(" · ") { PropFirmRegistry.displayName(it) },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.prop_firm_marketing_only_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdRow(ad: PropFirmEvent) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Default.Campaign,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(15.dp)
+        )
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                ad.subject,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                PropFirmRegistry.displayName(ad.firmCode),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            formatDate(ad.occurredAt),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

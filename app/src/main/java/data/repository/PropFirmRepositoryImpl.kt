@@ -34,12 +34,17 @@ class PropFirmRepositoryImpl @Inject constructor(
         dao.observeEvents().map { rows -> rows.map { it.toDomain() } }
 
     override fun observeSummary(): Flow<PropFirmSummary> =
-        combine(dao.observeAccounts(), dao.observePayments()) { accounts, payments ->
-            summarise(accounts, payments)
+        combine(
+            dao.observeAccounts(),
+            dao.observePayments(),
+            dao.observeEvents()
+        ) { accounts, payments, events ->
+            summarise(accounts, payments, events)
         }
 
     override suspend fun setPurchaseAmount(paymentId: Long, amountUsd: Double?) {
-        dao.setPaymentAmount(paymentId, amountUsd)
+        // Confirming an amount on an announced payout promotes it to a real receipt.
+        dao.confirmPaymentAmount(paymentId, amountUsd)
     }
 
     override suspend fun clearAll() {
@@ -50,10 +55,24 @@ class PropFirmRepositoryImpl @Inject constructor(
 
     private fun summarise(
         accounts: List<PropFirmAccountEntity>,
-        payments: List<PropFirmPaymentEntity>
+        payments: List<PropFirmPaymentEntity>,
+        events: List<PropFirmEventEntity>
     ): PropFirmSummary {
-        val purchases = payments.filter { it.kind == PropFirmPaymentKind.PURCHASE.name || it.kind == PropFirmPaymentKind.RESET.name }
-        val payouts = payments.filter { it.kind == PropFirmPaymentKind.PAYOUT.name }
+        val purchases = payments.filter {
+            it.kind == PropFirmPaymentKind.PURCHASE.name ||
+                it.kind == PropFirmPaymentKind.RESET.name
+        }
+        // Only confirmed payouts are income. An announced figure the trader has not verified stays
+        // visible on screen but never inflates the total.
+        val payouts = payments.filter {
+            it.kind == PropFirmPaymentKind.PAYOUT.name && !it.amountUnconfirmed
+        }
+        val adEvents = events.filter { it.kind == PropFirmEventKind.AD.name }
+        // A firm that only ever marketed: it will have no account row, which is correct, so the
+        // dashboard names it explicitly rather than leaving the user wondering where it went.
+        val firmsWithAccounts = accounts.map { it.firmCode }.toSet()
+        val marketingOnly = adEvents.map { it.firmCode }.distinct()
+            .filterNot { it in firmsWithAccounts }
 
         return PropFirmSummary(
             totalAccounts = accounts.size,
@@ -73,7 +92,9 @@ class PropFirmRepositoryImpl @Inject constructor(
             spentUsd = purchases.sumOf { it.amountUsd ?: 0.0 },
             payoutsUsd = payouts.sumOf { it.amountUsd ?: 0.0 },
             // Only purchases with no stated price count as "unknown"; a $0 known price does not.
-            purchasesMissingAmount = purchases.count { it.amountUsd == null }
+            purchasesMissingAmount = purchases.count { it.amountUsd == null },
+            adMails = adEvents.size,
+            marketingOnlyFirms = marketingOnly
         )
     }
 }
@@ -101,7 +122,8 @@ private fun PropFirmPaymentEntity.toDomain() = PropFirmPayment(
     occurredAt = occurredAt,
     description = description,
     sourceSubject = sourceSubject,
-    sourceEmailKey = sourceEmailKey
+    sourceEmailKey = sourceEmailKey,
+    amountUnconfirmed = amountUnconfirmed
 )
 
 private fun PropFirmEventEntity.toDomain() = PropFirmEvent(

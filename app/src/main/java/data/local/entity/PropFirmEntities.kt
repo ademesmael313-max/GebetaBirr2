@@ -71,5 +71,11 @@ data class PropFirmPaymentEntity(
     val occurredAt: Long,
     val description: String,
     val sourceSubject: String,
-    val sourceEmailKey: String
+    val sourceEmailKey: String,
+    /**
+     * True when the email merely announced a figure rather than confirming the transfer. The row
+     * is kept so nothing is lost, but it is excluded from every total until the user enters the
+     * amount they actually received.
+     */
+    val amountUnconfirmed: Boolean = false
 )

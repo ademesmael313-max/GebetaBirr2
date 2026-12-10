@@ -93,6 +93,8 @@ class PropFirmImporter @Inject constructor(
                     subject = event.subject,
                     sender = event.sender,
                     phase = event.phase?.name,
+                    // Advertised totals and announced-but-unconfirmed payouts are readable in the
+                    // app, but a figure nobody confirmed is never treated as money moved.
                     amountUsd = event.amountUsd,
                     ruleName = event.ruleName,
                     sourceEmailKey = event.sourceEmailKey
@@ -105,17 +107,35 @@ class PropFirmImporter @Inject constructor(
             // Payments are always offered to the table; the unique Message-ID index makes this
             // idempotent, and it back-fills payments if an earlier import stored only events.
             val paymentRows = classified.mapNotNull { event ->
-                val paymentKind = event.paymentKind ?: return@mapNotNull null
+                val paymentKind = event.paymentKind
+                if (paymentKind != null) {
+                    return@mapNotNull PropFirmPaymentEntity(
+                        firmCode = event.firmCode,
+                        accountRef = event.accountRef,
+                        kind = paymentKind.name,
+                        amountUsd = event.amountUsd,
+                        occurredAt = event.occurredAt,
+                        description = event.subject,
+                        sourceSubject = event.subject,
+                        sourceEmailKey = event.sourceEmailKey,
+                        amountUnconfirmed = false
+                    )
+                }
 
+                // A payout figure the mail announces but does not confirm as transferred. Kept as
+                // an unconfirmed row so it is visible in the app, excluded from the income total
+                // until the trader enters what they actually received.
+                val announced = event.announcedPayoutUsd ?: return@mapNotNull null
                 PropFirmPaymentEntity(
                     firmCode = event.firmCode,
                     accountRef = event.accountRef,
-                    kind = paymentKind.name,
-                    amountUsd = event.amountUsd,
+                    kind = PropFirmPaymentKind.PAYOUT.name,
+                    amountUsd = announced,
                     occurredAt = event.occurredAt,
                     description = event.subject,
                     sourceSubject = event.subject,
-                    sourceEmailKey = event.sourceEmailKey
+                    sourceEmailKey = event.sourceEmailKey,
+                    amountUnconfirmed = true
                 )
             }
             val newPayments = if (paymentRows.isEmpty()) 0 else
@@ -152,7 +172,18 @@ class PropFirmImporter @Inject constructor(
             return 0
         }
 
-        val grouped = events.groupBy { event ->
+        // Promotional events are kept for transparency but must never turn a marketing-only firm
+        // into a phantom "account".
+        // Only mail that establishes or advances an account is allowed to create one. A generic
+        // "OTHER" mail with no reference must not fabricate a placeholder account for a firm the
+        // user has never traded with.
+        val accountEvents = events.filter { event ->
+            val kind = runCatching { PropFirmEventKind.valueOf(event.kind) }
+                .getOrDefault(PropFirmEventKind.OTHER)
+            if (kind == PropFirmEventKind.AD) return@filter false
+            event.accountRef != null || kind != PropFirmEventKind.OTHER
+        }
+        val grouped = accountEvents.groupBy { event ->
             event.firmCode to (event.accountRef ?: UNKNOWN_REF_PREFIX + event.firmCode)
         }
 
@@ -199,6 +230,8 @@ class PropFirmImporter @Inject constructor(
 
                     PropFirmEventKind.ACCOUNT_CREATED,
                     PropFirmEventKind.PURCHASE,
+                    // Ads are filtered out before this loop; OTHER is not an account event.
+                    PropFirmEventKind.AD,
                     PropFirmEventKind.OTHER -> Unit
                 }
 

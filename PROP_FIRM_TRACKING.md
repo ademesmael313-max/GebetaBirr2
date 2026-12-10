@@ -145,3 +145,43 @@ Two more guards:
 
 `PropFirmEmailClassifierTest` covers every subject in the tables above, plus spam filtering and the
 Equity Edge domain mapping.
+
+## Ads are a separate bucket
+
+Marketing from a registered firm is no longer thrown away. It is classified as
+`PropFirmEventKind.AD` and shown in its own **Marketing, not counted** section, so the exclusion is
+auditable instead of invisible.
+
+A mail is an ad when any of these hold:
+
+1. the mailbox filed it as `Spam`;
+2. Gmail filed it under `Category Promotions`;
+3. its subject contains pitch wording (`% off`, `flash sale`, `giveaway`, `buy 4`, `cyber monday`,
+   `countdown`, `standing between you`, ...);
+4. it mentions a payout, is *not* a confirmed payout, and carries no account reference — this is
+   what catches `Top Payouts of the Week` and `What happens after your payout?`.
+
+## Announced vs confirmed payouts
+
+A payout figure that a mail states without confirming the transfer is stored as a payment row with
+`amountUnconfirmed = true`. It appears under **Announced, not confirmed**, is excluded from
+`PropFirmSummary.payoutsUsd`, and is promoted to a real receipt the moment the user taps it and
+enters the amount received.
+
+Room schema v12 → v13 adds `prop_firm_payments.amountUnconfirmed INTEGER NOT NULL DEFAULT 0`.
+
+## Marketing-only firms are named, not hidden
+
+`PropFirmSummary.marketingOnlyFirms` lists firms that sent marketing but never an account email.
+They have no account row — correctly — so the dashboard names them in a card explaining that only
+marketing arrived. This is why **Equity Edge** is visible in the app even though the mailbox
+contains nothing but campaign blasts from `equityedge.io` and `equityedge.co.uk`.
+
+Accounts are only built from events that have an account reference or are more specific than
+`OTHER`, so a generic ad can never fabricate a placeholder account.
+
+## Dashboard
+
+- Totals card adds an unconfirmed-payout banner.
+- New sections: announced payouts, marketing-only firms, ads excluded.
+- Removed the last two hardcoded English labels (`Active`, `Passed`); 327 strings in both locales.

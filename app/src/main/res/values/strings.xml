@@ -353,4 +353,13 @@
     <string name="prop_firm_add_payout_amount">Tap to enter payout</string>
     <string name="prop_firm_amount_received_title">Amount you actually received</string>
     <string name="prop_firm_amount_received_hint">Enter the money that landed in your account. Payouts the firm announced without a receipt stay uncounted.</string>
+    <string name="prop_firm_unconfirmed_payouts">Announced, not confirmed</string>
+    <string name="prop_firm_unconfirmed_note">The firm mentioned these amounts but the email never said the money was sent. Tap one to enter what actually arrived.</string>
+    <string name="prop_firm_unconfirmed_banner">%1$d announced payout(s) not counted yet</string>
+    <string name="prop_firm_ads_excluded">Marketing, not counted</string>
+    <string name="prop_firm_ads_note">%1$d promotional emails from these firms were excluded from your totals.</string>
+    <string name="prop_firm_marketing_only_title">No account mail from</string>
+    <string name="prop_firm_marketing_only_body">Only marketing arrived from this firm, so there is no account to show. That is not a bug: the firm never sent a receipt or credentials.</string>
+    <string name="prop_firm_active">Active</string>
+    <string name="prop_firm_passed">Passed</string>
 </resources>
