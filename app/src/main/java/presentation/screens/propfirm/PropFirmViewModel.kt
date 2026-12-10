@@ -11,10 +11,15 @@ import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
+import com.gebetabirr.ethiopia.domain.util.PayoutStanding
 import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmSummary
 import com.gebetabirr.ethiopia.domain.repository.PropFirmRepository
+import com.gebetabirr.ethiopia.domain.util.PropFirmAnalytics
+import com.gebetabirr.ethiopia.domain.util.PropFirmEquityPoint
+import com.gebetabirr.ethiopia.domain.util.PropFirmInsights
+import com.gebetabirr.ethiopia.domain.util.PropFirmPayoutWindow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -34,6 +39,9 @@ data class PropFirmUiState(
     val payments: List<PropFirmPayment> = emptyList(),
     val events: List<PropFirmEvent> = emptyList(),
     val summary: PropFirmSummary = PropFirmSummary(),
+    val insights: PropFirmInsights = PropFirmInsights(),
+    val equityCurve: List<PropFirmEquityPoint> = emptyList(),
+    val payoutWindows: List<PropFirmPayoutWindow> = emptyList(),
     val importPhase: PropFirmImportPhase = PropFirmImportPhase.IDLE,
     val progress: GmailTakeoutReader.Progress = GmailTakeoutReader.Progress(),
     val lastResult: PropFirmImportResult? = null,
@@ -57,6 +65,10 @@ data class PropFirmUiState(
         get() = payments.filter {
             it.kind == PropFirmPaymentKind.PAYOUT && it.amountUnconfirmed
         }
+
+    /** Funded accounts the trader can request a payout on right now. */
+    val eligiblePayouts: List<PropFirmPayoutWindow>
+        get() = payoutWindows.filter { it.standing == PayoutStanding.ELIGIBLE }
 
     /** Marketing mail from registered firms, kept so nothing is silently discarded. */
     val ads: List<PropFirmEvent>
@@ -95,7 +107,8 @@ class PropFirmViewModel @Inject constructor(
                 repository.observeAccounts(),
                 repository.observePayments(),
                 repository.observeEvents(),
-                repository.observeSummary()
+                repository.observeSummary(),
+                repository.observeInsights()
             ) { values ->
                 @Suppress("UNCHECKED_CAST")
                 val consent = values[0] as Boolean
@@ -104,13 +117,17 @@ class PropFirmViewModel @Inject constructor(
                 val payments = values[3] as List<PropFirmPayment>
                 val events = values[4] as List<PropFirmEvent>
                 val summary = values[5] as PropFirmSummary
+                val insights = values[6] as PropFirmInsights
                 _uiState.value.copy(
                     consentGranted = consent,
                     lastImportAt = lastImport,
                     accounts = accounts,
                     payments = payments,
                     events = events,
-                    summary = summary
+                    summary = summary,
+                    insights = insights,
+                    equityCurve = PropFirmAnalytics.equityCurve(payments),
+                    payoutWindows = PropFirmAnalytics.payoutWindows(accounts, payments)
                 )
             }.collect { _uiState.value = it }
         }

@@ -103,6 +103,28 @@ fun PropFirmScreen(
                 }
             } else {
                 item(key = "totals") { TotalsCard(state = state) }
+
+                // Verdict first: is this hobby making money, and which firm is taking it?
+                item(key = "breakeven") {
+                    BreakevenCard(
+                        insights = state.insights,
+                        purchasesMissingAmount = state.summary.purchasesMissingAmount
+                    )
+                }
+
+                // Anything actionable today (a payout window open right now) goes above the fold.
+                if (state.eligiblePayouts.isNotEmpty() || state.payoutWindows.isNotEmpty()) {
+                    item(key = "payout-windows") {
+                        PayoutWindowCard(windows = state.payoutWindows)
+                    }
+                }
+
+                item(key = "equity") { EquityCurveCard(points = state.equityCurve) }
+
+                item(key = "leaderboard") {
+                    FirmLeaderboardCard(firms = state.insights.firms)
+                }
+
                 item(key = "phases") { PhaseBreakdownCard(state = state) }
 
                 if (state.purchases.isNotEmpty()) {
