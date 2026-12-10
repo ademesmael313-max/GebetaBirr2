@@ -91,3 +91,57 @@ run AGP 8.x at all.
 
 All prop-firm UI text lives in `res/values/strings.xml` with Amharic translations in
 `res/values-am/strings.xml`; the two locales are kept at exact key parity.
+
+## Payouts vs advertising
+
+A prop firm sends two very different kinds of mail from the same domain, and only one of them is
+money. The classifier now decides on the subject line before anything is counted:
+
+**Counted as a payout** (`PropFirmEventKind.PAYOUT` + `PropFirmPaymentKind.PAYOUT`)
+
+- `$51,548 Payout Approved`
+- `Your Futures Payout Is Approved`
+- `Your $6,761,315.00 Payout Approved`
+- `Payout Approved` / `Your payout has been sent`
+
+**Never counted as income**
+
+| Subject | Why |
+| --- | --- |
+| `Top 5 Payouts of the Week + 30% Off Inside!` | marketing proof using other traders' results |
+| `Top 5 Payouts of May + June Offers Inside` | marketing |
+| `$3,244,807 Paid Out` | firm-wide total |
+| `$3.3M+ Rewarded Last Week from FundedNext` | firm-wide total |
+| `$3,000,000+ Paid Out This Year` | firm-wide total |
+| `One payout, huge impact` | marketing |
+| `This week's payout hall of fame` | marketing |
+| `The secret recipe for payouts` | marketing |
+| `What happens after your payout?` | marketing |
+| `From doubt to payout` | marketing |
+| `The Only Thing Standing Between You and Your Payout...` | marketing |
+| `Alert: your payout's missing` | unpaid |
+| `Your first payout, on demand` | unpaid |
+| `Weekly Competition Closing Soon & Payouts` | marketing |
+| `His first payout in 4 years came after he broke the rules` | someone else's payout |
+| `My Last Prop Firm Payout... And What's Next` | someone else's payout |
+| `We paid our first trader. What's stopping you?` | someone else's payout |
+| `Your $482,490 In Payouts` | running total; the individual receipts are already in the ledger |
+
+Two more guards:
+
+- **Spam stays out.** Takeout writes the mailbox's own labels to `X-Gmail-Labels`. A firm's bulk
+  sender (`info@alphatraderfutures.com` via Klaviyo, for example) files into Spam and Promotions,
+  so those messages are dropped instead of being read as account notices.
+- **A `PAYOUT` event is not income until an amount is known.** The payout list is now editable, the
+  same way purchases are, so an announced-but-unconfirmed payout can be entered by hand. The
+  summary totals only real money: `payoutsUsd` sums what is actually recorded.
+
+## Firms
+
+`EQUITY_EDGE` ("Equity Edge") is registered against both `equityedge.io` (client area, support) and
+`equityedge.co.uk` (marketing sender), because mail arrives from both.
+
+## Tests
+
+`PropFirmEmailClassifierTest` covers every subject in the tables above, plus spam filtering and the
+Equity Edge domain mapping.

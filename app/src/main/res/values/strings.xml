@@ -350,4 +350,7 @@
     <string name="prop_firm_account_meta">%1$s · %2$d %3$s</string>
     <string name="prop_firm_email_one">email</string>
     <string name="prop_firm_email_many">emails</string>
+    <string name="prop_firm_add_payout_amount">Tap to enter payout</string>
+    <string name="prop_firm_amount_received_title">Amount you actually received</string>
+    <string name="prop_firm_amount_received_hint">Enter the money that landed in your account. Payouts the firm announced without a receipt stay uncounted.</string>
 </resources>

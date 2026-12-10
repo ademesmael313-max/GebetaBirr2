@@ -341,4 +341,7 @@
     <string name="prop_firm_account_meta">%1$s · %2$d %3$s</string>
     <string name="prop_firm_email_one">ኢሜይል</string>
     <string name="prop_firm_email_many">ኢሜይሎች</string>
+    <string name="prop_firm_add_payout_amount">ክፍያውን ለማስገባት ይንኩ</string>
+    <string name="prop_firm_amount_received_title">በትክክል የተቀበሉት መጠን</string>
+    <string name="prop_firm_amount_received_hint">ወደ ሂሳብዎ የገባውን ገንዘብ ያስገቡ። ድርጅቱ ያለ ደረሰኝ ያስታወቀው ክፍያ አይቆጠርም።</string>
 </resources>

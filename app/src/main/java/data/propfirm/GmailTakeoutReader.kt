@@ -240,7 +240,10 @@ class GmailTakeoutReader @Inject constructor() {
             senderName = from.substringBefore('<').trim().trim('"'),
             subject = subject,
             body = bodyText,
-            occurredAt = date
+            occurredAt = date,
+            // Takeout writes the mailbox's own labels here. Spam is filtered by the classifier
+            // so a firm's bulk-send domain cannot turn a sale blast into a "payout".
+            gmailLabels = decodeMimeHeader(headers["x-gmail-labels"] ?: "")
         )
     }
 
