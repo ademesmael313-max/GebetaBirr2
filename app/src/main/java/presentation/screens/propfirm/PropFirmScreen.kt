@@ -447,7 +447,7 @@ private fun PurchaseRow(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)),
-        modifier = Modifier.pressScaleClickable { showDialog = true }
+        modifier = Modifier.pressScaleClickable(onClick = { showDialog = true })
     ) {
         Row(
             Modifier
