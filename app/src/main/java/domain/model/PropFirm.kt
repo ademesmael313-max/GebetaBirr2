@@ -81,6 +81,13 @@ enum class PropFirmEventKind {
     PHASE_FAILED,
     BREACH,
     PAYOUT,
+
+    /**
+     * Promotional mail from a registered firm: sale blasts, "Top 5 Payouts of the Week" proof
+     * campaigns, firm-wide totals. Kept so the user can see what was excluded and why, but never
+     * counted as money and never allowed to create an account.
+     */
+    AD,
     OTHER
 }
 
