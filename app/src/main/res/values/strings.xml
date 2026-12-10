@@ -295,7 +295,7 @@
     <string name="prop_firm_amount_paid_title">Amount paid</string>
     <string name="prop_firm_amount_label">Amount (USD)</string>
     <string name="prop_firm_save">Save</string>
-    <string name="prop_firm_amount_hint">The firm\'s email did not state a price. Enter what you actually paid in USD, or leave it blank to keep the spend total honest.</string>
+    <string name="prop_firm_amount_hint">The firm's email did not state a price. Enter what you actually paid in USD, or leave it blank to keep the spend total honest.</string>
     <string name="prop_firm_choose_another">Choose another export</string>
     <string name="prop_firm_choose_file">Choose export file</string>
     <string name="prop_firm_import_problem">Import problem</string>
