@@ -98,26 +98,29 @@ jobs:
         id: tests
         run: |
           set -o pipefail
-          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-tests.log
+          ./gradlew testDebugUnitTest --stacktrace --console=plain 2>&1 | tee gradle-tests.log
 
       - name: Build debug APK
         id: assemble
         run: |
           set -o pipefail
-          ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle-assemble.log
+          ./gradlew assembleDebug --stacktrace --console=plain 2>&1 | tee gradle-assemble.log
 
       - name: Report build failure
         if: failure()
         run: |
           {
             echo "### Gradle failure"
+            echo '<details><summary>tail of build log</summary>'
+            echo
             echo '```'
             for f in gradle-tests.log gradle-assemble.log; do
               [ -f "$f" ] || continue
-              grep -E "^(\*|e: |FAILURE|Caused by|> )" "$f" | head -40
-              grep -nE "What went wrong|Could not|Unresolved reference|error:" "$f" | head -20
+              echo "--- $f (last 120 lines) ---"
+              tail -120 "$f"
             done
             echo '```'
+            echo '</details>'
           } >> "$GITHUB_STEP_SUMMARY"
           # Annotations are readable from the API even when log blobs are not.
           n=0
@@ -127,7 +130,7 @@ jobs:
               n=$((n+1))
               [ "$n" -gt 12 ] && break 2
               echo "::error title=Gradle::$(echo "$line" | cut -c1-800)"
-            done < <(grep -E "^(\* What went wrong|e: |FAILURE:|\* Where:|Caused by:|Could not|> Task .* FAILED|\s+Reason:|\s+> )" "$f" | head -12)
+            done < <(grep -vE "^\s*$|^> Task|^Download|^Calculating|warning:" "$f" | tail -40 | head -12)
           done
 
       - name: Upload test report
