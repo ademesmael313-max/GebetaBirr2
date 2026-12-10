@@ -130,6 +130,7 @@ fun AppNavGraph(
         add(Screen.Home)
         add(Screen.Transactions)
         if (cryptoEnabled) add(Screen.CryptoBalances)
+        add(Screen.PropFirm)
         add(Screen.Settings)
     }
 
@@ -372,7 +373,6 @@ fun AppNavGraph(
 
             composable(Screen.PropFirm.route) {
                 PropFirmScreen(
-                    onBack = { navController.popBackStack() },
                     onOpenImport = { navController.navigate(Screen.PropFirmImport.route) }
                 )
             }
@@ -381,7 +381,7 @@ fun AppNavGraph(
                 PropFirmImportScreen(
                     onBack = { navController.popBackStack() },
                     onViewDashboard = {
-                        // Replace the import screen so Back from the dashboard returns to Settings.
+                        // Back from the import screen returns to the Prop firm tab.
                         navController.popBackStack()
                     }
                 )
@@ -397,8 +397,7 @@ fun AppNavGraph(
                     },
                     onManageCryptoConnections = {
                         navController.navigate(Screen.CryptoApiConnections.route)
-                    },
-                    onOpenPropFirm = { navController.navigate(Screen.PropFirm.route) }
+                    }
                 )
             }
 

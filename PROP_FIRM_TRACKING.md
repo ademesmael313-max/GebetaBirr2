@@ -1,5 +1,7 @@
 # Prop-firm account tracking
 
+Prop firm appears as a top-level tab in the bottom navigation, directly after Crypto.
+
 GebetaBirr can read the prop-firm (proprietary trading firm) emails inside a Google Takeout export
 and turn them into an account tracker: bought accounts, breached accounts, Phase 1 / Phase 2
 progress, and a running total of payouts against what you spent.
@@ -36,9 +38,9 @@ there.
 
 ## The opt-in
 
-The importer refuses to run until you grant consent on the import screen
-(**Settings → Prop firm → Import Gmail data**). The existing setting is stored in DataStore as
-`prop_firm_import_consent`.
+The importer refuses to run until you grant consent on the import screen. Prop firm is its own
+bottom-navigation tab (next to Crypto); open it and choose **Import Gmail data** to reach the
+consent gate. The setting is stored in DataStore as `prop_firm_import_consent`.
 
 Withdrawing consent does two things: it stops future imports **and** deletes the prop-firm
 accounts, payments, and events already stored on the phone. Your export file and your Gmail
