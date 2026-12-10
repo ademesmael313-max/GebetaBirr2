@@ -172,7 +172,11 @@ class PropFirmImporter @Inject constructor(
                     if (parsed != null && parsed.ordinal > phase.ordinal) phase = parsed
                 }
 
-                when (event.kind) {
+                // The entity stores the enum name; older rows may hold unknown values.
+                val eventKind = runCatching { PropFirmEventKind.valueOf(event.kind) }
+                    .getOrDefault(PropFirmEventKind.OTHER)
+
+                when (eventKind) {
                     // Passing a phase advances the account; it never un-breaches one.
                     PropFirmEventKind.PHASE_PASSED -> {
                         phase = when (phase) {

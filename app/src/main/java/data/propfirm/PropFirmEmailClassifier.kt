@@ -5,6 +5,8 @@ import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
 import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
 import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** A parsed but not yet persisted reading of one prop-firm email. */
 data class ClassifiedPropFirmEmail(
@@ -46,7 +48,8 @@ enum class PropFirmPhaseHint { PHASE_1, PHASE_2, FUNDED }
  * account mail (hundreds of sale blasts per receipt), so a permissive matcher would drown the
  * dashboard in noise. Amounts are only taken when the email states one; nothing is estimated.
  */
-class PropFirmEmailClassifier {
+@Singleton
+class PropFirmEmailClassifier @Inject constructor() {
 
     fun classify(mail: PropFirmMailInput): ClassifiedPropFirmEmail? {
         val firm = PropFirmRegistry.fromSenderEmail(mail.senderEmail) ?: return null
@@ -87,7 +90,10 @@ class PropFirmEmailClassifier {
         if (firm.marketingSubjectFragments.any { lowered.contains(it) }) return false
 
         return TRANSACTIONAL_SUBJECT_HINTS.any { lowered.contains(it) } ||
-            ACCOUNT_REF_SUBJECT.containsMatchIn(subject)
+            ACCOUNT_REF_SUBJECT.containsMatchIn(subject) ||
+            // Credential mail often only names the account size, e.g.
+            // "Important: Your $2,000,000 Account Password". That is transactional.
+            SIZE_IN_SUBJECT.containsMatchIn(subject)
     }
 
     private fun classifyKind(
@@ -249,7 +255,13 @@ class PropFirmEmailClassifier {
             """(?i)account\s*(?:#|no\.?|number)?\s*([A-Z]?\d{5,})"""
         )
 
-        val PAYOUT_AMOUNT = Regex("""\$\s?([\d,]+(?:\.\d{1,2})?)""")
+        // A dollar figure immediately followed by "account" is an account size, not money moved,
+        // so it never counts as a transaction amount. The (?:[\d,]) guard stops the engine from
+        // backtracking into the middle of a number just to satisfy the lookahead.
+        val PAYOUT_AMOUNT = Regex(
+            """\$\s?([\d,]+(?:\.\d{1,2})?)(?![\d,])(?!\s*account)""",
+            RegexOption.IGNORE_CASE
+        )
         val PAYOUT_AMOUNT_BODY = Regex("""(?i)(?:payout|paid|amount)[^\n$]{0,40}\$\s?([\d,]+(?:\.\d{1,2})?)""")
         val PAID_AMOUNT = Regex("""(?i)(?:amount paid|total|paid)\s*:?\s*\$\s?([\d,]+(?:\.\d{1,2})?)""")
         val SIZE_IN_SUBJECT = Regex("""\$([\d,]{4,})\s*account""", RegexOption.IGNORE_CASE)

@@ -144,7 +144,7 @@ fun TransactionsScreen(
                 key = { transaction -> transaction.id }
             ) { tx ->
                 TransactionItem(
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItemPlacement(),
                     transaction = tx,
                     isInternalTransfer = tx.id in state.internalTransferIds,
                     onEdit = { viewModel.updateTransaction(it) }

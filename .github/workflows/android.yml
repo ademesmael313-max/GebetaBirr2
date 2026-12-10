@@ -1,0 +1,184 @@
+name: Android CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [master]
+
+# The unit tests are plain JVM tests, and the lint/build steps are read-only.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        id: jdk
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Gradle must be forced onto JDK 17. Without this it can pick up the
+      # runner's newer default JDK (Java 25 => class file major version 69),
+      # which Gradle 8.x cannot read.
+      - name: Pin Gradle to JDK 17
+        run: |
+          set -euo pipefail
+          JAVA17="${{ steps.jdk.outputs.path }}"
+          if [ -z "$JAVA17" ] || [ ! -x "$JAVA17/bin/java" ]; then
+            echo "::error::JDK 17 path not found (got '$JAVA17')"
+            exit 1
+          fi
+          echo "Using JAVA_HOME=$JAVA17"
+          "$JAVA17/bin/java" -version
+          # Put JDK 17 first on PATH so every later `java`/gradlew launcher runs on
+          # 17 rather than the image default (Java 25, which Gradle 8.x cannot parse).
+          echo "JAVA_HOME=$JAVA17" >> "$GITHUB_ENV"
+          echo "$JAVA17/bin" >> "$GITHUB_PATH"
+          echo "org.gradle.java.home=$JAVA17" >> gradle.properties
+          grep '^org.gradle.java.home=' gradle.properties
+
+      # Deliberately no gradle/actions/setup-gradle here: it configures its own
+      # JVM criteria for the runner default JDK (25), which Gradle 8.x cannot read.
+      # The wrapper pins the Gradle version; JAVA_HOME pins the JDK.
+
+      # The ubuntu-latest image ships the Android SDK at $ANDROID_HOME; no
+      # third-party setup action is needed. We only confirm it and put the
+      # cmdline-tools on PATH so sdkmanager resolves.
+      - name: Locate Android SDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
+            echo "::error::Android SDK not found. ANDROID_HOME=$SDK"
+            exit 1
+          fi
+          echo "SDK at $SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          CMDPATH="$(find "$SDK/cmdline-tools" -maxdepth 3 -type d -name bin 2>/dev/null | head -n1 || true)"
+          if [ -n "$CMDPATH" ]; then
+            echo "$CMDPATH" >> "$GITHUB_PATH"
+            echo "cmdline-tools at $CMDPATH"
+          else
+            echo "::warning::cmdline-tools not found; will rely on existing platforms"
+          fi
+
+      # compileSdk is 36; install it if the image does not already carry it.
+      - name: Ensure platform 36
+        run: |
+          set -euo pipefail
+          if [ -d "$ANDROID_HOME/platforms/android-36" ]; then
+            echo "android-36 already present"
+          else
+            yes | sdkmanager --licenses >/dev/null 2>&1 || true
+            sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          fi
+
+      - name: Cache Gradle and Android SDK
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.android
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      # Unit tests live in app/src/test: the SMS parser, financial insights, voice
+      # parsing and the prop-firm email classifier.
+      # Capture output to a file so the failure reason can be surfaced as a check
+      # annotation even when the raw log blob is not reachable.
+      - name: Run unit tests
+        id: tests
+        run: |
+          set -o pipefail
+          echo "JAVA_HOME=$JAVA_HOME"
+          which java; java -version
+          ./gradlew --version
+          ./gradlew testDebugUnitTest --stacktrace --console=plain 2>&1 | tee gradle-tests.log
+
+      - name: Build debug APK
+        id: assemble
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace --console=plain 2>&1 | tee gradle-assemble.log
+
+      - name: Report build failure
+        if: failure()
+        run: |
+          {
+            echo "### Gradle failure"
+            echo '<details><summary>tail of build log</summary>'
+            echo
+            echo '```'
+            for f in gradle-tests.log gradle-assemble.log; do
+              [ -f "$f" ] || continue
+              echo "--- $f (last 120 lines) ---"
+              tail -120 "$f"
+            done
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Annotations are readable from the API even when log blobs are not.
+          # Emit the whole context window around the first real error.
+          for f in gradle-tests.log gradle-assemble.log; do
+            [ -f "$f" ] || continue
+            ln=$(grep -nE "Exception|What went wrong|^e: |error:" "$f" | head -n1 | cut -d: -f1)
+            [ -z "$ln" ] && continue
+            from=$(( ln > 6 ? ln - 6 : 1 ))
+            sed -n "${from},$(( from + 34 ))p" "$f" | while IFS= read -r line; do
+              [ -n "$line" ] || continue
+              echo "::error title=Gradle::$(printf '%s' "$line" | cut -c1-900)"
+            done
+            break
+          done
+
+      - name: Report failing tests
+        if: failure()
+        run: |
+          # Test XML is small enough to inline into annotations.
+          shopt -s nullglob
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do
+            python3 - "$f" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          for case in root.iter('testcase'):
+              for bad in list(case.iter('failure')) + list(case.iter('error')):
+                  msg = (bad.get('message') or '').replace('\n', ' ')[:500]
+                  text = (bad.text or '').replace('\n', ' ')[:600]
+                  print(f"::error title={case.get('classname')}.{case.get('name')}::{msg} || {text}")
+          PY
+          done
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gebetabirr-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+          if-no-files-found: warn
