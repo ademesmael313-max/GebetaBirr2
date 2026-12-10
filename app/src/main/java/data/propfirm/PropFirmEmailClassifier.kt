@@ -90,7 +90,10 @@ class PropFirmEmailClassifier @Inject constructor() {
         if (firm.marketingSubjectFragments.any { lowered.contains(it) }) return false
 
         return TRANSACTIONAL_SUBJECT_HINTS.any { lowered.contains(it) } ||
-            ACCOUNT_REF_SUBJECT.containsMatchIn(subject)
+            ACCOUNT_REF_SUBJECT.containsMatchIn(subject) ||
+            // Credential mail often only names the account size, e.g.
+            // "Important: Your $2,000,000 Account Password". That is transactional.
+            SIZE_IN_SUBJECT.containsMatchIn(subject)
     }
 
     private fun classifyKind(
