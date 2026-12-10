@@ -30,6 +30,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Gradle must be forced onto JDK 17. Without this it can pick up the
+      # runner's newer default JDK (Java 25 => class file major version 69),
+      # which Gradle 8.x cannot read.
+      - name: Pin Gradle to JDK 17
+        run: |
+          set -euo pipefail
+          JAVA17="${JAVA_HOME}"
+          echo "Using JAVA_HOME=$JAVA17"
+          java -version
+          echo "JAVA_HOME=$JAVA17" >> "$GITHUB_ENV"
+          echo "org.gradle.java.home=$JAVA17" >> gradle.properties
+
       # The Gradle wrapper version, not the runner default, decides the build.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
