@@ -255,7 +255,13 @@ class PropFirmEmailClassifier @Inject constructor() {
             """(?i)account\s*(?:#|no\.?|number)?\s*([A-Z]?\d{5,})"""
         )
 
-        val PAYOUT_AMOUNT = Regex("""\$\s?([\d,]+(?:\.\d{1,2})?)""")
+        // A dollar figure immediately followed by "account" is an account size, not money moved,
+        // so it never counts as a transaction amount. The (?:[\d,]) guard stops the engine from
+        // backtracking into the middle of a number just to satisfy the lookahead.
+        val PAYOUT_AMOUNT = Regex(
+            """\$\s?([\d,]+(?:\.\d{1,2})?)(?![\d,])(?!\s*account)""",
+            RegexOption.IGNORE_CASE
+        )
         val PAYOUT_AMOUNT_BODY = Regex("""(?i)(?:payout|paid|amount)[^\n$]{0,40}\$\s?([\d,]+(?:\.\d{1,2})?)""")
         val PAID_AMOUNT = Regex("""(?i)(?:amount paid|total|paid)\s*:?\s*\$\s?([\d,]+(?:\.\d{1,2})?)""")
         val SIZE_IN_SUBJECT = Regex("""\$([\d,]{4,})\s*account""", RegexOption.IGNORE_CASE)
