@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,6 +45,7 @@ import java.math.BigDecimal
 import kotlin.math.abs
 
 /** A swipeable exchange-card carousel, styled to pair with the bank-account cards. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CryptoExchangeCards(
     balances: List<CryptoBalance>,
