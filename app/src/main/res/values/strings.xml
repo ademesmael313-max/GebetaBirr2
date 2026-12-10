@@ -103,6 +103,10 @@
     <string name="statement_continued">Transaction history — continued</string>
 
     <!-- Crypto balances from direct exchange APIs -->
+    <string name="prop_firm_section">Prop firm</string>
+    <string name="prop_firm_title">Prop firm accounts</string>
+    <string name="prop_firm_import_title">Import Gmail data</string>
+    <string name="prop_firm_settings_desc">Bought accounts, breaches, phases, and payouts from your imported emails</string>
     <string name="crypto_balances">Crypto</string>
     <string name="crypto_home_wallet_heading">Crypto Wallet</string>
     <string name="crypto_home_wallet_subtitle">Each exchange has its own card, separate from bank and mobile-wallet accounts.</string>

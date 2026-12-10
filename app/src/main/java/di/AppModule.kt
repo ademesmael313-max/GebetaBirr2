@@ -9,10 +9,13 @@ import com.gebetabirr.ethiopia.data.local.AppDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoBalanceDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoTransactionDao
+import com.gebetabirr.ethiopia.data.local.dao.PropFirmDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
 import com.gebetabirr.ethiopia.data.repository.FinanceRepositoryImpl
+import com.gebetabirr.ethiopia.data.repository.PropFirmRepositoryImpl
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
+import com.gebetabirr.ethiopia.domain.repository.PropFirmRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -161,6 +164,90 @@ object DatabaseModule {
         }
     }
 
+    /**
+     * v11 → v12: reintroduce prop-firm tracking as its own isolated module. These tables are a
+     * projection of emails the user explicitly imported from a Google Takeout export; they are
+     * never mixed into the bank-account or transaction tables.
+     */
+    private val MIGRATION_11_12 = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS prop_firm_accounts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    firmCode TEXT NOT NULL,
+                    accountKey TEXT NOT NULL,
+                    accountRef TEXT,
+                    program TEXT,
+                    phase TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    breachRule TEXT,
+                    sizeUsd REAL,
+                    openedAt INTEGER,
+                    lastEventAt INTEGER,
+                    emailCount INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_prop_firm_accounts_firmCode_accountKey " +
+                    "ON prop_firm_accounts(firmCode, accountKey)"
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS prop_firm_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    firmCode TEXT NOT NULL,
+                    accountRef TEXT,
+                    kind TEXT NOT NULL,
+                    occurredAt INTEGER NOT NULL,
+                    subject TEXT NOT NULL,
+                    sender TEXT NOT NULL,
+                    phase TEXT,
+                    amountUsd REAL,
+                    ruleName TEXT,
+                    sourceEmailKey TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_prop_firm_events_sourceEmailKey " +
+                    "ON prop_firm_events(sourceEmailKey)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_prop_firm_events_firmCode " +
+                    "ON prop_firm_events(firmCode)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_prop_firm_events_occurredAt " +
+                    "ON prop_firm_events(occurredAt)"
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS prop_firm_payments (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    firmCode TEXT NOT NULL,
+                    accountRef TEXT,
+                    kind TEXT NOT NULL,
+                    amountUsd REAL,
+                    occurredAt INTEGER NOT NULL,
+                    description TEXT NOT NULL,
+                    sourceSubject TEXT NOT NULL,
+                    sourceEmailKey TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_prop_firm_payments_sourceEmailKey " +
+                    "ON prop_firm_payments(sourceEmailKey)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_prop_firm_payments_firmCode " +
+                    "ON prop_firm_payments(firmCode)"
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -178,7 +265,8 @@ object DatabaseModule {
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
-            MIGRATION_10_11
+            MIGRATION_10_11,
+            MIGRATION_11_12
         ).addCallback(object : RoomDatabase.Callback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
@@ -201,6 +289,9 @@ object DatabaseModule {
 
     @Provides
     fun provideCryptoTransactionDao(db: AppDatabase): CryptoTransactionDao = db.cryptoTransactionDao()
+
+    @Provides
+    fun providePropFirmDao(db: AppDatabase): PropFirmDao = db.propFirmDao()
 
 }
 
@@ -242,4 +333,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindFinanceRepository(impl: FinanceRepositoryImpl): FinanceRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPropFirmRepository(impl: PropFirmRepositoryImpl): PropFirmRepository
 }

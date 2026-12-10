@@ -65,6 +65,8 @@ import com.gebetabirr.ethiopia.presentation.screens.settings.CryptoExchangeConne
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoExchangeDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeViewModel
+import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmImportScreen
+import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmScreen
 import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsScreen
 import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.review.ReviewSmsScreen
@@ -97,6 +99,18 @@ sealed class Screen(
         R.string.crypto_api_connections,
         Icons.Filled.AccountBalanceWallet,
         Icons.Outlined.AccountBalanceWallet
+    )
+    data object PropFirm : Screen(
+        "prop_firm",
+        R.string.prop_firm_title,
+        Icons.Filled.AccountBalance,
+        Icons.Outlined.AccountBalance
+    )
+    data object PropFirmImport : Screen(
+        "prop_firm_import",
+        R.string.prop_firm_import_title,
+        Icons.Filled.AccountBalance,
+        Icons.Outlined.AccountBalance
     )
     data object Settings : Screen("settings", R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
     data object Detail : Screen("detail/{bankCode}", R.string.tab_banks, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance)
@@ -356,6 +370,23 @@ fun AppNavGraph(
                 CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
             }
 
+            composable(Screen.PropFirm.route) {
+                PropFirmScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenImport = { navController.navigate(Screen.PropFirmImport.route) }
+                )
+            }
+
+            composable(Screen.PropFirmImport.route) {
+                PropFirmImportScreen(
+                    onBack = { navController.popBackStack() },
+                    onViewDashboard = {
+                        // Replace the import screen so Back from the dashboard returns to Settings.
+                        navController.popBackStack()
+                    }
+                )
+            }
+
             composable(Screen.Settings.route) {
                 val viewModel: SettingsViewModel = hiltViewModel()
                 SettingsScreen(
@@ -366,7 +397,8 @@ fun AppNavGraph(
                     },
                     onManageCryptoConnections = {
                         navController.navigate(Screen.CryptoApiConnections.route)
-                    }
+                    },
+                    onOpenPropFirm = { navController.navigate(Screen.PropFirm.route) }
                 )
             }
 

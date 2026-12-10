@@ -1,0 +1,19 @@
+package com.gebetabirr.ethiopia.domain.repository
+
+import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
+import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
+import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
+import com.gebetabirr.ethiopia.domain.model.PropFirmSummary
+import kotlinx.coroutines.flow.Flow
+
+interface PropFirmRepository {
+    fun observeAccounts(): Flow<List<PropFirmAccount>>
+    fun observePayments(): Flow<List<PropFirmPayment>>
+    fun observeEvents(): Flow<List<PropFirmEvent>>
+    fun observeSummary(): Flow<PropFirmSummary>
+
+    /** Fills in a price the firm's email did not state (pass null to clear it). */
+    suspend fun setPurchaseAmount(paymentId: Long, amountUsd: Double?)
+
+    suspend fun clearAll()
+}
