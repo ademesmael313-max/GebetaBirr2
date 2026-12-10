@@ -112,7 +112,8 @@ class PropFirmAnalyticsTest {
         )
 
         assertEquals(-100.0, insights.netUsd, 0.01)
-        assertEquals(1, insights.firms.single().accountsBought)
+        // both purchases bought an account even though only one stated a price
+        assertEquals(2, insights.firms.single().accountsBought)
     }
 
     // ---------------------------------------------------------------- per firm
