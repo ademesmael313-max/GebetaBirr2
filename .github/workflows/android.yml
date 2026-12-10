@@ -80,11 +80,33 @@ jobs:
 
       # Unit tests live in app/src/test: the SMS parser, financial insights, voice
       # parsing and the prop-firm email classifier.
+      # Capture output to a file so the failure reason can be surfaced as a check
+      # annotation even when the raw log blob is not reachable.
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        id: tests
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-tests.log
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        id: assemble
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle-assemble.log
+
+      - name: Report build failure
+        if: failure()
+        run: |
+          {
+            echo "### Gradle failure"
+            echo '```'
+            for f in gradle-tests.log gradle-assemble.log; do
+              [ -f "$f" ] || continue
+              grep -E "^(\*|e: |FAILURE|Caused by|> )" "$f" | head -40
+              grep -nE "What went wrong|Could not|Unresolved reference|error:" "$f" | head -20
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test report
         if: always()
