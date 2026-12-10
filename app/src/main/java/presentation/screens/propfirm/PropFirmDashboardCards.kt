@@ -451,3 +451,6 @@ fun PayoutWindowCard(windows: List<PropFirmPayoutWindow>) {
         }
     }
 }
+
+private fun formatDate(epochMs: Long): String =
+    java.text.SimpleDateFormat("d MMM yyyy", Locale.US).format(java.util.Date(epochMs))
