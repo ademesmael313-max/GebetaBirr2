@@ -12,6 +12,8 @@ import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
 import com.gebetabirr.ethiopia.domain.model.PropFirmSummary
+import com.gebetabirr.ethiopia.domain.util.PropFirmAnalytics
+import com.gebetabirr.ethiopia.domain.util.PropFirmInsights
 import com.gebetabirr.ethiopia.domain.repository.PropFirmRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -40,6 +42,14 @@ class PropFirmRepositoryImpl @Inject constructor(
             dao.observeEvents()
         ) { accounts, payments, events ->
             summarise(accounts, payments, events)
+        }
+
+    override fun observeInsights(): Flow<PropFirmInsights> =
+        combine(dao.observeAccounts(), dao.observePayments()) { accounts, payments ->
+            PropFirmAnalytics.insights(
+                accounts = accounts.map { it.toDomain() },
+                payments = payments.map { it.toDomain() }
+            )
         }
 
     override suspend fun setPurchaseAmount(paymentId: Long, amountUsd: Double?) {

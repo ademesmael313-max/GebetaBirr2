@@ -4,6 +4,7 @@ import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
 import com.gebetabirr.ethiopia.domain.model.PropFirmSummary
+import com.gebetabirr.ethiopia.domain.util.PropFirmInsights
 import kotlinx.coroutines.flow.Flow
 
 interface PropFirmRepository {
@@ -11,6 +12,9 @@ interface PropFirmRepository {
     fun observePayments(): Flow<List<PropFirmPayment>>
     fun observeEvents(): Flow<List<PropFirmEvent>>
     fun observeSummary(): Flow<PropFirmSummary>
+
+    /** Breakeven, per-firm results and headline verdicts; one flow, derived from the same rows. */
+    fun observeInsights(): Flow<PropFirmInsights>
 
     /** Fills in a price the firm's email did not state (pass null to clear it). */
     suspend fun setPurchaseAmount(paymentId: Long, amountUsd: Double?)

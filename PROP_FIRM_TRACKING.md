@@ -185,3 +185,32 @@ Accounts are only built from events that have an account reference or are more s
 - Totals card adds an unconfirmed-payout banner.
 - New sections: announced payouts, marketing-only firms, ads excluded.
 - Removed the last two hardcoded English labels (`Active`, `Passed`); 327 strings in both locales.
+
+## P&L analytics (`PropFirmAnalytics`)
+
+Four derived views, all pure arithmetic over the imported mail — no network, no estimation. A
+number that cannot be known is `null`, never guessed.
+
+**Breakeven card** — `netUsd`, plus:
+- *cost per funded account* = total spend ÷ accounts that reached `FUNDED` (answers whether four
+  cheap challenges beat one expensive one);
+- *accounts in play* — money committed, not yet lost;
+- *best payout* and which firm paid it;
+- a note when purchases with no stated price are excluded.
+
+**Firm leaderboard** — one row per firm, ranked by net result, with bought/funded counts, money in
+vs out, and a pass-rate bar. `lossFirms` isolates firms that took money and paid nothing; the worst
+is surfaced first because that is the sentence worth reading.
+
+**Equity curve** — cumulative net over time, one point per payment. Spend pulls down, confirmed
+payouts push up. Unconfirmed payouts and unknown amounts are skipped.
+
+**Payout windows** — per firm cycle (`PayoutRule`): Equity Edge 14 days, FTMO/FundedNext/The5ers/
+E8/Goat/Blueberry/FTP 14 days, FundingPips on-demand (0). The clock starts at the first payout, then
+the funded event, then the account's last event. Windows are `ELIGIBLE`, `WAITING` (with days
+remaining and expected arrival), or `NOT_FUNDED`. A breached or unfunded account gets no window.
+
+Wired through `PropFirmRepository.observeInsights()`, rendered by `PropFirmDashboardCards.kt`, and
+covered by `PropFirmAnalyticsTest` (15 tests).
+
+> The payout cycle is what the firm publishes, not a guarantee. The card says so on screen.
