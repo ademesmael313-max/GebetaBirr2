@@ -7,6 +7,8 @@ import java.io.InputStream
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Streams prop-firm mail out of a Google Takeout export.
@@ -17,7 +19,8 @@ import java.util.zip.ZipInputStream
  * `From ` envelope lines, and only keeps messages whose sender domain belongs to a registered
  * prop firm. Everything stays on the device.
  */
-class GmailTakeoutReader {
+@Singleton
+class GmailTakeoutReader @Inject constructor() {
 
     /** Progress for the import screen. [bytesRead] accumulates across all archive entries. */
     data class Progress(

@@ -5,6 +5,8 @@ import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
 import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
 import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** A parsed but not yet persisted reading of one prop-firm email. */
 data class ClassifiedPropFirmEmail(
@@ -46,7 +48,8 @@ enum class PropFirmPhaseHint { PHASE_1, PHASE_2, FUNDED }
  * account mail (hundreds of sale blasts per receipt), so a permissive matcher would drown the
  * dashboard in noise. Amounts are only taken when the email states one; nothing is estimated.
  */
-class PropFirmEmailClassifier {
+@Singleton
+class PropFirmEmailClassifier @Inject constructor() {
 
     fun classify(mail: PropFirmMailInput): ClassifiedPropFirmEmail? {
         val firm = PropFirmRegistry.fromSenderEmail(mail.senderEmail) ?: return null
