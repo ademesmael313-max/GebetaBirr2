@@ -135,14 +135,17 @@ jobs:
             echo '</details>'
           } >> "$GITHUB_STEP_SUMMARY"
           # Annotations are readable from the API even when log blobs are not.
-          n=0
+          # Emit the whole context window around the first real error.
           for f in gradle-tests.log gradle-assemble.log; do
             [ -f "$f" ] || continue
-            while IFS= read -r line; do
-              n=$((n+1))
-              [ "$n" -gt 12 ] && break 2
-              echo "::error title=Gradle::$(echo "$line" | cut -c1-800)"
-            done < <(awk '/What went wrong/{flag=1} flag' "$f" | head -6 | tr '\n' ' ' ; echo; grep -m3 -E "^(e: |.*Unresolved reference|.*Exception)" "$f")
+            ln=$(grep -nE "Exception|What went wrong|^e: |error:" "$f" | head -n1 | cut -d: -f1)
+            [ -z "$ln" ] && continue
+            from=$(( ln > 6 ? ln - 6 : 1 ))
+            sed -n "${from},$(( from + 34 ))p" "$f" | while IFS= read -r line; do
+              [ -n "$line" ] || continue
+              echo "::error title=Gradle::$(printf '%s' "$line" | cut -c1-900)"
+            done
+            break
           done
 
       - name: Upload test report
