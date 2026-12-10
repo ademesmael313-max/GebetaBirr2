@@ -113,7 +113,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onOpenCrypto: () -> Unit,
-    onManageCryptoConnections: () -> Unit
+    onManageCryptoConnections: () -> Unit,
+    onOpenPropFirm: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -279,6 +280,19 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            item(key = "settings-prop-firm") {
+                SettingsEntrance(delayMillis = 100L) {
+                    SettingsSection(title = stringResource(R.string.prop_firm_section)) {
+                        SettingsRow(
+                            icon = Icons.Default.AccountBalance,
+                            title = stringResource(R.string.prop_firm_title),
+                            subtitle = stringResource(R.string.prop_firm_settings_desc),
+                            onClick = onOpenPropFirm
+                        )
                     }
                 }
             }

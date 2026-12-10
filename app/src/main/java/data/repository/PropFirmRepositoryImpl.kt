@@ -1,0 +1,122 @@
+package com.gebetabirr.ethiopia.data.repository
+
+import com.gebetabirr.ethiopia.data.local.dao.PropFirmDao
+import com.gebetabirr.ethiopia.data.local.entity.PropFirmAccountEntity
+import com.gebetabirr.ethiopia.data.local.entity.PropFirmEventEntity
+import com.gebetabirr.ethiopia.data.local.entity.PropFirmPaymentEntity
+import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
+import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
+import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
+import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
+import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
+import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
+import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
+import com.gebetabirr.ethiopia.domain.model.PropFirmSummary
+import com.gebetabirr.ethiopia.domain.repository.PropFirmRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class PropFirmRepositoryImpl @Inject constructor(
+    private val dao: PropFirmDao
+) : PropFirmRepository {
+
+    override fun observeAccounts(): Flow<List<PropFirmAccount>> =
+        dao.observeAccounts().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observePayments(): Flow<List<PropFirmPayment>> =
+        dao.observePayments().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeEvents(): Flow<List<PropFirmEvent>> =
+        dao.observeEvents().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeSummary(): Flow<PropFirmSummary> =
+        combine(dao.observeAccounts(), dao.observePayments()) { accounts, payments ->
+            summarise(accounts, payments)
+        }
+
+    override suspend fun setPurchaseAmount(paymentId: Long, amountUsd: Double?) {
+        dao.setPaymentAmount(paymentId, amountUsd)
+    }
+
+    override suspend fun clearAll() {
+        dao.deleteAllAccounts()
+        dao.deleteAllEvents()
+        dao.deleteAllPayments()
+    }
+
+    private fun summarise(
+        accounts: List<PropFirmAccountEntity>,
+        payments: List<PropFirmPaymentEntity>
+    ): PropFirmSummary {
+        val purchases = payments.filter { it.kind == PropFirmPaymentKind.PURCHASE.name || it.kind == PropFirmPaymentKind.RESET.name }
+        val payouts = payments.filter { it.kind == PropFirmPaymentKind.PAYOUT.name }
+
+        return PropFirmSummary(
+            totalAccounts = accounts.size,
+            boughtAccounts = purchases.size,
+            breachedAccounts = accounts.count { it.status == PropFirmAccountStatus.BREACHED.name },
+            passedAccounts = accounts.count { it.status == PropFirmAccountStatus.PASSED.name },
+            activeAccounts = accounts.count { it.status == PropFirmAccountStatus.IN_PROGRESS.name },
+            phase1Accounts = accounts.count {
+                it.phase == PropFirmPhase.PHASE_1.name &&
+                    it.status == PropFirmAccountStatus.IN_PROGRESS.name
+            },
+            phase2Accounts = accounts.count {
+                it.phase == PropFirmPhase.PHASE_2.name &&
+                    it.status == PropFirmAccountStatus.IN_PROGRESS.name
+            },
+            fundedAccounts = accounts.count { it.phase == PropFirmPhase.FUNDED.name },
+            spentUsd = purchases.sumOf { it.amountUsd ?: 0.0 },
+            payoutsUsd = payouts.sumOf { it.amountUsd ?: 0.0 },
+            // Only purchases with no stated price count as "unknown"; a $0 known price does not.
+            purchasesMissingAmount = purchases.count { it.amountUsd == null }
+        )
+    }
+}
+
+private fun PropFirmAccountEntity.toDomain() = PropFirmAccount(
+    id = id,
+    firmCode = firmCode,
+    accountRef = accountRef,
+    program = program,
+    phase = enumOrDefault(phase, PropFirmPhase.UNKNOWN),
+    status = enumOrDefault(status, PropFirmAccountStatus.IN_PROGRESS),
+    breachRule = breachRule,
+    sizeUsd = sizeUsd,
+    openedAt = openedAt,
+    lastEventAt = lastEventAt,
+    emailCount = emailCount
+)
+
+private fun PropFirmPaymentEntity.toDomain() = PropFirmPayment(
+    id = id,
+    firmCode = firmCode,
+    accountRef = accountRef,
+    kind = enumOrDefault(kind, PropFirmPaymentKind.PURCHASE),
+    amountUsd = amountUsd,
+    occurredAt = occurredAt,
+    description = description,
+    sourceSubject = sourceSubject,
+    sourceEmailKey = sourceEmailKey
+)
+
+private fun PropFirmEventEntity.toDomain() = PropFirmEvent(
+    id = id,
+    firmCode = firmCode,
+    accountRef = accountRef,
+    kind = enumOrDefault(kind, PropFirmEventKind.OTHER),
+    occurredAt = occurredAt,
+    subject = subject,
+    sender = sender,
+    phase = phase?.let { runCatching { PropFirmPhase.valueOf(it) }.getOrNull() },
+    amountUsd = amountUsd,
+    ruleName = ruleName,
+    sourceEmailKey = sourceEmailKey
+)
+
+private inline fun <reified T : Enum<T>> enumOrDefault(name: String, fallback: T): T =
+    runCatching { enumValueOf<T>(name) }.getOrDefault(fallback)

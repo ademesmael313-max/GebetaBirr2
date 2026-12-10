@@ -35,6 +35,8 @@ class UserPreferences @Inject constructor(
         val DEMO_DATA_LOADED = booleanPreferencesKey("demo_data_loaded")
         val CRYPTO_ENABLED = booleanPreferencesKey("crypto_enabled")
         val NOTIFICATION_CAPTURE_ENABLED = booleanPreferencesKey("notification_capture_enabled")
+        val PROP_FIRM_IMPORT_CONSENT = booleanPreferencesKey("prop_firm_import_consent")
+        val PROP_FIRM_LAST_IMPORT_AT = stringPreferencesKey("prop_firm_last_import_at")
     }
 
     val isOnboardingComplete: Flow<Boolean> = context.dataStore.data.map {
@@ -80,6 +82,19 @@ class UserPreferences @Inject constructor(
 
     val isNotificationCaptureEnabled: Flow<Boolean> = context.dataStore.data.map {
         it[Keys.NOTIFICATION_CAPTURE_ENABLED] ?: false
+    }
+
+    /**
+     * Explicit opt-in for prop-firm email import. Off until the user grants it from the import
+     * screen; the importer refuses to run without it.
+     */
+    val isPropFirmImportConsentGranted: Flow<Boolean> = context.dataStore.data.map {
+        it[Keys.PROP_FIRM_IMPORT_CONSENT] ?: false
+    }
+
+    /** Epoch millis of the last successful import, or 0 when never imported. */
+    val propFirmLastImportAt: Flow<Long> = context.dataStore.data.map {
+        it[Keys.PROP_FIRM_LAST_IMPORT_AT]?.toLongOrNull() ?: 0L
     }
 
     suspend fun isDemoDataLoaded(): Boolean =
@@ -143,6 +158,14 @@ class UserPreferences @Inject constructor(
 
     suspend fun setNotificationCaptureEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.NOTIFICATION_CAPTURE_ENABLED] = enabled }
+    }
+
+    suspend fun setPropFirmImportConsentGranted(granted: Boolean) {
+        context.dataStore.edit { it[Keys.PROP_FIRM_IMPORT_CONSENT] = granted }
+    }
+
+    suspend fun setPropFirmLastImportAt(epochMillis: Long) {
+        context.dataStore.edit { it[Keys.PROP_FIRM_LAST_IMPORT_AT] = epochMillis.toString() }
     }
 }
 
