@@ -107,6 +107,16 @@ jobs:
             done
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          # Annotations are readable from the API even when log blobs are not.
+          n=0
+          for f in gradle-tests.log gradle-assemble.log; do
+            [ -f "$f" ] || continue
+            while IFS= read -r line; do
+              n=$((n+1))
+              [ "$n" -gt 12 ] && break 2
+              echo "::error title=Gradle::$line"
+            done < <(grep -E "^(\* What went wrong|e: |FAILURE:|\* Where:|Caused by:|Could not|> Task .* FAILED)" "$f" | head -12)
+          done
 
       - name: Upload test report
         if: always()
