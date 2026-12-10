@@ -118,7 +118,10 @@ fun PropFirmScreen(
                         SectionTitle(stringResource(R.string.prop_firm_payouts), Icons.Default.Paid)
                     }
                     items(state.payouts, key = { "payout-${it.id}" }) { payment ->
-                        PayoutRow(payment)
+                        PayoutRow(
+                            payment = payment,
+                            onSetAmount = { viewModel.setPurchaseAmount(payment.id, it) }
+                        )
                     }
                 }
 
@@ -526,11 +529,20 @@ private fun PurchaseRow(
 }
 
 @Composable
-private fun PayoutRow(payment: com.gebetabirr.ethiopia.domain.model.PropFirmPayment) {
+private fun PayoutRow(
+    payment: com.gebetabirr.ethiopia.domain.model.PropFirmPayment,
+    onSetAmount: (Double?) -> Unit
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    var amountText by remember(payment.amountUsd) {
+        mutableStateOf(payment.amountUsd?.let { formatPlain(it) } ?: "")
+    }
+
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, Color(0xFF2E7D32).copy(alpha = 0.28f))
+        border = BorderStroke(1.dp, Color(0xFF2E7D32).copy(alpha = 0.28f)),
+        modifier = Modifier.pressScaleClickable(onClick = { showDialog = true })
     ) {
         Row(
             Modifier
@@ -553,10 +565,11 @@ private fun PayoutRow(payment: com.gebetabirr.ethiopia.domain.model.PropFirmPaym
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    payment.amountUsd?.let { "+" + usd(it) } ?: stringResource(R.string.prop_firm_pending),
+                    payment.amountUsd?.let { "+" + usd(it) } ?: stringResource(R.string.prop_firm_add_payout_amount),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF2E7D32)
+                    color = if (payment.amountUsd == null) MaterialTheme.colorScheme.primary
+                    else Color(0xFF2E7D32)
                 )
                 Text(
                     formatDate(payment.occurredAt),
@@ -565,6 +578,47 @@ private fun PayoutRow(payment: com.gebetabirr.ethiopia.domain.model.PropFirmPaym
                 )
             }
         }
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(stringResource(R.string.prop_firm_amount_received_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(R.string.prop_firm_amount_received_hint),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text(stringResource(R.string.prop_firm_amount_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSetAmount(amountText.toDoubleOrNull())
+                    showDialog = false
+                }) { Text(stringResource(R.string.prop_firm_save)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        amountText = ""
+                        onSetAmount(null)
+                        showDialog = false
+                    }) { Text(stringResource(R.string.prop_firm_clear)) }
+                    TextButton(onClick = { showDialog = false }) {
+                        Text(stringResource(R.string.prop_firm_cancel))
+                    }
+                }
+            }
+        )
     }
 }
 

@@ -133,6 +133,13 @@ object PropFirmRegistry {
             senderDomains = listOf("gftfunding.com")
         ),
         PropFirmInfo(
+            code = "EQUITY_EDGE",
+            displayName = "Equity Edge",
+            // equityedge.io is the client area/support domain; equityedge.co.uk carries the
+            // marketing mail. Both are the same firm, so both must resolve.
+            senderDomains = listOf("equityedge.io", "equityedge.co.uk")
+        ),
+        PropFirmInfo(
             code = "FUNDED_TRADER_EN",
             displayName = "FundedTrader",
             senderDomains = listOf("fundedtrader.com", "fundedtrader.io")

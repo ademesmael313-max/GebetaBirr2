@@ -35,7 +35,12 @@ data class PropFirmMailInput(
     val senderName: String,
     val subject: String,
     val body: String,
-    val occurredAt: Long
+    val occurredAt: Long,
+    /**
+     * The `X-Gmail-Labels` header of a Takeout message (e.g. `Inbox,Spam,Category Promotions`).
+     * Mail the user's own mailbox already filed as spam is never treated as firm correspondence.
+     */
+    val gmailLabels: String = ""
 )
 
 enum class PropFirmPhaseHint { PHASE_1, PHASE_2, FUNDED }
@@ -53,6 +58,9 @@ class PropFirmEmailClassifier @Inject constructor() {
 
     fun classify(mail: PropFirmMailInput): ClassifiedPropFirmEmail? {
         val firm = PropFirmRegistry.fromSenderEmail(mail.senderEmail) ?: return null
+        // Gmail already decided this mail is spam. Takeout keeps that judgement, and spam from a
+        // firm's bulk-send domain is marketing, never an account notice.
+        if (isSpamTagged(mail.gmailLabels)) return null
         if (!isTransactional(firm, mail.subject)) return null
 
         val subject = mail.subject.lowercase(Locale.ROOT)
@@ -103,10 +111,9 @@ class PropFirmEmailClassifier @Inject constructor() {
         firm: PropFirmInfo,
         amount: Double?
     ): Pair<PropFirmEventKind, PropFirmPaymentKind?> {
-        // Payouts. "approved" subjects carry the amount; pending notices do not.
+        // Payouts. A payout only counts when the firm says it actually paid this user.
         if (PAYOUT_HINTS.any { subject.contains(it) }) {
-            val approved = APPROVED_HINTS.any { subject.contains(it) }
-            return if (approved || amount != null) {
+            return if (isPaidPayout(subject, body)) {
                 PropFirmEventKind.PAYOUT to PropFirmPaymentKind.PAYOUT
             } else {
                 PropFirmEventKind.OTHER to null
@@ -143,6 +150,58 @@ class PropFirmEmailClassifier @Inject constructor() {
 
         return PropFirmEventKind.OTHER to null
     }
+
+    /** True when the mailbox itself filed this message as spam. */
+    fun isSpamTagged(gmailLabels: String): Boolean {
+        if (gmailLabels.isBlank()) return false
+        return gmailLabels.split(',', ';')
+            .any { it.trim().equals("spam", ignoreCase = true) }
+    }
+
+    /**
+     * Decides whether a payout subject is money the user actually received.
+     *
+     * Firms send three things that mention a payout, and only the first is income:
+     *
+     * 1. **Paid to this trader** - "Your $51,548 Payout Approved", "Your Futures Payout Is
+     *    Approved", "Payout Approved", "Your payout has been sent". The greeting is
+     *    "your"/"you", no other party is named, and the mail states it was approved or sent.
+     * 2. **Marketing proof** - "Top 5 Payouts of the Week", "$3,244,807 Paid Out", "$3.3M+
+     *    Rewarded Last Week", "One payout, huge impact", "This week's payout hall of fame",
+     *    "The secret recipe for payouts". These advertise the firm using other people's results.
+     * 3. **Someone else's payout** - "His first payout in 4 years", "Our first trader",
+     *    "My Last Prop Firm Payout". Wrong person entirely.
+     *
+     * Only (1) is a payout. A subject that merely says "unlock your payout", "request a payout",
+     * "your payout is pending", or "your payout's missing" is a nudge to trade, not money moved.
+     *
+     * A running total ("Your $482,490 In Payouts") is rejected as well: the individual receipts
+     * behind that figure are already in the ledger, so counting the summary would double income.
+     */
+    fun isPaidPayout(subject: String, body: String): Boolean {
+        val trimmed = subject.trim()
+
+        // Third party named as the subject of the payout.
+        if (THIRD_PARTY_PAYOUT_SUBJECT.containsMatchIn(trimmed)) return false
+
+        // Aggregate figures advertised by the firm ("$3.3M+ Rewarded", "$3,000,000+ Paid Out").
+        if (AGGREGATE_AMOUNT.containsMatchIn(trimmed)) return false
+
+        // Marketing framing, e.g. "Top 5 Payouts of the Week", "payout hall of fame".
+        if (MARKETING_PAYOUT_SUBJECT.any { lowered(trimmed).contains(it) }) return false
+
+        // A running total ("Your $482,490 In Payouts") is a summary of receipts that are already
+        // in the ledger individually. Counting it as well would double the income.
+        if (CUMULATIVE_PAYOUT_SUBJECT.any { lowered(trimmed).contains(it) }) return false
+
+        // Money owed but not yet paid: "pending", "request", "unlock", "missing", "next".
+        if (UNPAID_PAYOUT_SUBJECT.any { lowered(trimmed).contains(it) }) return false
+
+        return PAID_PAYOUT_SUBJECT.containsMatchIn(trimmed) ||
+            PAID_PAYOUT_BODY.containsMatchIn(body)
+    }
+
+    private fun lowered(value: String) = value.lowercase(Locale.ROOT)
 
     /**
      * FundingPips prints the account reference in brackets in the subject (`[20137862]`).
@@ -258,11 +317,58 @@ class PropFirmEmailClassifier @Inject constructor() {
         // A dollar figure immediately followed by "account" is an account size, not money moved,
         // so it never counts as a transaction amount. The (?:[\d,]) guard stops the engine from
         // backtracking into the middle of a number just to satisfy the lookahead.
+        // --- Payout recognition -------------------------------------------------------------
+        // "$51,548 Payout Approved", "Your Futures Payout Is Approved", "$482,490 In Payouts".
+        val PAID_PAYOUT_SUBJECT = Regex(
+            """(?:\$[\d,]|payout).{0,40}(?:approved|approved\b|paid|sent|processed|completed|is on its way|has been sent)""" +
+                """|your\s+\$?[\d,]*\s*payout""",
+            RegexOption.IGNORE_CASE
+        )
+        // The body of a genuine payout receipt states the money moved.
+        val PAID_PAYOUT_BODY = Regex(
+            """(?:payout|withdrawal)\s+(?:of\s+)?\$?\s?[\d,]+\s+(?:has been|was|is)\s+(?:approved|sent|processed|paid)""" +
+                """|(?:has been|successfully)\s+(?:approved|sent|processed)\s+(?:and\s+)?(?:sent|paid)""",
+            RegexOption.IGNORE_CASE
+        )
+        // Someone else got the payout.
+        val THIRD_PARTY_PAYOUT_SUBJECT = Regex(
+            """(?i)\b(?:his|her|their|our\s+(?:first\s+)?trader|my\s+(?:last|first)\s+prop)""" +
+                """|\btrader['\u2019]?s?\s+payout\b|\bwhat\s+\w+\s+did\s+with\s+(?:his|her|their)\b"""
+        )
+        // Firm-wide totals: "$3.3M+ Rewarded", "$3,000,000+ Paid Out", "$10M paid".
+        val AGGREGATE_AMOUNT = Regex(
+            """\$\s?[\d,.]+\s?[KMB]?\s*\+\s*(?:paid|rewarded|payout|given)""" +
+                """|\b(?:M|K|B)\+\s*(?:paid|rewarded|payout)""",
+            RegexOption.IGNORE_CASE
+        )
+        // The firm talking about payouts in general.
+        val MARKETING_PAYOUT_SUBJECT = listOf(
+            "top 5 payout", "top payout", "top traders", "payout hall of fame", "payouts of the week",
+            "payouts of the month", "of the week", "of the month", "this week", "this month",
+            "hall of fame", "recipe", "huge impact", "your name could be next", "what happens after",
+            "from doubt to payout", "monthly stats", "leading the", "why e8", "rewarded",
+            "paid out", "payout certificates", "how to get paid", "first payout, on demand",
+            "standing between you", "next big win", "what's your next"
+        )
+        // Lifetime / year-to-date totals rather than one transfer.
+        val CUMULATIVE_PAYOUT_SUBJECT = listOf(
+            "in payouts", "total payout", "total paid", "payouts to date", "lifetime",
+            "so far", "to date", "this year", "all time", "monthly stats", "payout total"
+        )
+        // Asked for, promised, or hoped for - but not yet in the trader's pocket.
+        val UNPAID_PAYOUT_SUBJECT = listOf(
+            "pending", "request", "requested", "unlock", "missing", "awaiting", "await", "review",
+            "next payout", "eligible", "withdrawal is", "expires", "up to", "could be", "is waiting",
+            "on demand", "available", "claim", "process", "how to", "guide"
+        )
+
         val PAYOUT_AMOUNT = Regex(
             """\$\s?([\d,]+(?:\.\d{1,2})?)(?![\d,])(?!\s*account)""",
             RegexOption.IGNORE_CASE
         )
-        val PAYOUT_AMOUNT_BODY = Regex("""(?i)(?:payout|paid|amount)[^\n$]{0,40}\$\s?([\d,]+(?:\.\d{1,2})?)""")
+        val PAYOUT_AMOUNT_BODY = Regex(
+            """(?i)(?:payout|paid|amount)[^\n$]{0,40}\$\s?([\d,]+(?:\.\d{1,2})?)(?![\d,])(?!\s*account)"""
+        )
         val PAID_AMOUNT = Regex("""(?i)(?:amount paid|total|paid)\s*:?\s*\$\s?([\d,]+(?:\.\d{1,2})?)""")
         val SIZE_IN_SUBJECT = Regex("""\$([\d,]{4,})\s*account""", RegexOption.IGNORE_CASE)
 
