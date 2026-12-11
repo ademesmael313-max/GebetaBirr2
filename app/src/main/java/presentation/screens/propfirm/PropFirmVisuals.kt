@@ -1,6 +1,7 @@
 package com.gebetabirr.ethiopia.presentation.screens.propfirm
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -138,7 +139,7 @@ fun rememberEntrance(index: Int): Pair<Float, Float> {
 @Composable
 fun rememberCountUp(target: Double, durationMillis: Int = 900): Double {
     val animatable = remember(target) {
-        Animatable(0.0, androidx.compose.animation.core.Double.VectorConverter)
+        Animatable(0.0, DoubleVectorConverter)
     }
     LaunchedEffect(target) {
         animatable.animateTo(
