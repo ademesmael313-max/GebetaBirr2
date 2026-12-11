@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +76,9 @@ fun PropFirmScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var showClearDialog by remember { mutableStateOf(false) }
+    // Which dashboard section is open. Remembered across recomposition so a returning user lands
+    // where they were rather than at the top of a long page.
+    var tab by rememberSaveable { mutableStateOf(PropFirmTab.OVERVIEW) }
 
     Scaffold(
         topBar = {
@@ -86,142 +89,37 @@ fun PropFirmScreen(
             )
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
+        Box(
+            Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(padding)
         ) {
-            if (!state.consentGranted) {
-                item(key = "consent") { ConsentCard(onOpenImport = onOpenImport) }
-            } else if (!state.hasData) {
-                item(key = "empty") {
-                    EmptyStateCard(
-                        lastImportAt = state.lastImportAt,
-                        onOpenImport = onOpenImport
-                    )
-                }
-            } else {
-                item(key = "totals") { TotalsCard(state = state) }
+            when {
+                !state.consentGranted -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                ) { item(key = "consent") { ConsentCard(onOpenImport = onOpenImport) } }
 
-                // Verdict first: is this hobby making money, and which firm is taking it?
-                item(key = "breakeven") {
-                    BreakevenCard(
-                        insights = state.insights,
-                        purchasesMissingAmount = state.summary.purchasesMissingAmount
-                    )
-                }
-
-                // Anything actionable today (a payout window open right now) goes above the fold.
-                if (state.eligiblePayouts.isNotEmpty() || state.payoutWindows.isNotEmpty()) {
-                    item(key = "payout-windows") {
-                        PayoutWindowCard(windows = state.payoutWindows)
-                    }
-                }
-
-                item(key = "equity") { EquityCurveCard(points = state.equityCurve) }
-
-                item(key = "leaderboard") {
-                    FirmLeaderboardCard(firms = state.insights.firms)
-                }
-
-                item(key = "phases") { PhaseBreakdownCard(state = state) }
-
-                if (state.purchases.isNotEmpty()) {
-                    item(key = "purchases-header") {
-                        SectionTitle(stringResource(R.string.prop_firm_bought_accounts), Icons.Default.ShoppingCart)
-                    }
-                    items(state.purchases, key = { "purchase-${it.id}" }) { payment ->
-                        PurchaseRow(
-                            payment = payment,
-                            onSetAmount = { viewModel.setPurchaseAmount(payment.id, it) }
+                !state.hasData -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    item(key = "empty") {
+                        EmptyStateCard(
+                            lastImportAt = state.lastImportAt,
+                            onOpenImport = onOpenImport
                         )
                     }
                 }
 
-                if (state.payouts.isNotEmpty()) {
-                    item(key = "payouts-header") {
-                        SectionTitle(stringResource(R.string.prop_firm_payouts), Icons.Default.Paid)
-                    }
-                    items(state.payouts, key = { "payout-${it.id}" }) { payment ->
-                        PayoutRow(
-                            payment = payment,
-                            onSetAmount = { viewModel.setPurchaseAmount(payment.id, it) }
-                        )
-                    }
-                }
-
-                if (state.unconfirmedPayouts.isNotEmpty()) {
-                    item(key = "unconfirmed-header") {
-                        SectionTitle(
-                            stringResource(R.string.prop_firm_unconfirmed_payouts),
-                            Icons.Default.HourglassEmpty
-                        )
-                    }
-                    item(key = "unconfirmed-note") {
-                        Text(
-                            stringResource(R.string.prop_firm_unconfirmed_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    items(state.unconfirmedPayouts, key = { "unconfirmed-${it.id}" }) { payment ->
-                        PayoutRow(
-                            payment = payment,
-                            onSetAmount = { viewModel.setPurchaseAmount(payment.id, it) }
-                        )
-                    }
-                }
-
-                // Firms that only ever sent marketing. Naming them here is how "Equity Edge is
-                // missing" stops being a mystery: it was imported, but it never sent account mail.
-                if (state.marketingOnlyFirms.isNotEmpty()) {
-                    item(key = "marketing-only") {
-                        MarketingOnlyCard(firms = state.marketingOnlyFirms)
-                    }
-                }
-
-                if (state.ads.isNotEmpty()) {
-                    item(key = "ads-header") {
-                        SectionTitle(
-                            stringResource(R.string.prop_firm_ads_excluded),
-                            Icons.Default.Campaign
-                        )
-                    }
-                    item(key = "ads-note") {
-                        Text(
-                            stringResource(R.string.prop_firm_ads_note, state.ads.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    items(state.ads, key = { "ad-${it.id}" }) { ad -> AdRow(ad) }
-                }
-
-                item(key = "accounts-header") {
-                    SectionTitle(stringResource(R.string.prop_firm_accounts), Icons.Default.AccountBalance)
-                }
-                items(state.accounts, key = { "account-${it.id}" }) { account ->
-                    AccountRow(account)
-                }
-
-                item(key = "import-again") {
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = onOpenImport,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.prop_firm_reimport))
-                        }
-                        TextButton(onClick = { showClearDialog = true }) {
-                            Text(stringResource(R.string.prop_firm_clear_data), color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
+                else -> PropFirmDashboardBody(
+                    state = state,
+                    tab = tab,
+                    onTabSelected = { tab = it },
+                    onOpenImport = onOpenImport,
+                    onSetAmount = { id, amount -> viewModel.setPurchaseAmount(id, amount) },
+                    onClear = { showClearDialog = true }
+                )
             }
         }
     }
@@ -332,101 +230,7 @@ private fun EmptyStateCard(lastImportAt: Long, onOpenImport: () -> Unit) {
 }
 
 @Composable
-private fun TotalsCard(state: PropFirmUiState) {
-    val summary = state.summary
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-    ) {
-        Column(Modifier.padding(18.dp)) {
-            Text(
-                stringResource(R.string.prop_firm_net_result),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                signedUsd(summary.netUsd),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (summary.isProfit) MaterialTheme.colorScheme.onPrimaryContainer
-                else MaterialTheme.colorScheme.error
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile(
-                    label = stringResource(R.string.prop_firm_total_spent),
-                    value = usd(summary.spentUsd),
-                    modifier = Modifier.weight(1f)
-                )
-                StatTile(
-                    label = stringResource(R.string.prop_firm_total_payouts),
-                    value = usd(summary.payoutsUsd),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            if (state.unconfirmedPayouts.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.HourglassEmpty,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(
-                            R.string.prop_firm_unconfirmed_banner,
-                            state.unconfirmedPayouts.size
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                    )
-                }
-            }
-            if (summary.purchasesMissingAmount > 0) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    stringResource(
-                        R.string.prop_firm_missing_amount_note,
-                        summary.purchasesMissingAmount
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.09f)
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        }
-    }
-}
-
-@Composable
-private fun PhaseBreakdownCard(state: PropFirmUiState) {
+internal fun PhaseBreakdownCard(state: PropFirmUiState) {
     val summary = state.summary
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -517,7 +321,7 @@ private fun PhaseBar(label: String, count: Int, total: Int, color: Color) {
 }
 
 @Composable
-private fun SectionTitle(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+internal fun SectionTitle(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Row(
         modifier = Modifier.padding(top = 6.dp, start = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -539,7 +343,7 @@ private fun SectionTitle(text: String, icon: androidx.compose.ui.graphics.vector
 }
 
 @Composable
-private fun PurchaseRow(
+internal fun PurchaseRow(
     payment: com.gebetabirr.ethiopia.domain.model.PropFirmPayment,
     onSetAmount: (Double?) -> Unit
 ) {
@@ -560,6 +364,8 @@ private fun PurchaseRow(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            FirmLogo(firmCode = payment.firmCode, size = 36.dp)
+            Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     PropFirmRegistry.displayName(payment.firmCode),
@@ -642,7 +448,7 @@ private fun PurchaseRow(
 }
 
 @Composable
-private fun PayoutRow(
+internal fun PayoutRow(
     payment: com.gebetabirr.ethiopia.domain.model.PropFirmPayment,
     onSetAmount: (Double?) -> Unit
 ) {
@@ -663,6 +469,8 @@ private fun PayoutRow(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            FirmLogo(firmCode = payment.firmCode, size = 36.dp)
+            Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     PropFirmRegistry.displayName(payment.firmCode),
@@ -736,7 +544,7 @@ private fun PayoutRow(
 }
 
 @Composable
-private fun MarketingOnlyCard(firms: List<String>) {
+internal fun MarketingOnlyCard(firms: List<String>) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -776,7 +584,7 @@ private fun MarketingOnlyCard(firms: List<String>) {
 }
 
 @Composable
-private fun AdRow(ad: PropFirmEvent) {
+internal fun AdRow(ad: PropFirmEvent) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -785,12 +593,7 @@ private fun AdRow(ad: PropFirmEvent) {
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            Icons.Default.Campaign,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(15.dp)
-        )
+        FirmLogo(firmCode = ad.firmCode, size = 24.dp)
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -815,7 +618,7 @@ private fun AdRow(ad: PropFirmEvent) {
 }
 
 @Composable
-private fun AccountRow(account: PropFirmAccount) {
+internal fun AccountRow(account: PropFirmAccount) {
     val accountRefPrefix = stringResource(R.string.prop_firm_account_prefix)
     val statusColor = when (account.status) {
         PropFirmAccountStatus.BREACHED -> MaterialTheme.colorScheme.error
@@ -830,13 +633,15 @@ private fun AccountRow(account: PropFirmAccount) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                FirmLogo(firmCode = account.firmCode, size = 34.dp)
+                Spacer(Modifier.width(10.dp))
                 Box(
                     Modifier
-                        .size(8.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
                         .background(statusColor)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(7.dp))
                 Text(
                     PropFirmRegistry.displayName(account.firmCode),
                     style = MaterialTheme.typography.bodyLarge,

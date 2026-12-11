@@ -378,4 +378,24 @@
     <string name="prop_firm_payout_in_days">In %1$d day(s)</string>
     <string name="prop_firm_payout_window_note">Based on the published payout cycle for each firm. Confirm on its site before requesting.</string>
     <string name="prop_firm_amount_from_receipt">Read from the receipt PDF</string>
+    <string name="prop_firm_tab_overview">Overview</string>
+    <string name="prop_firm_tab_firms">Firms</string>
+    <string name="prop_firm_tab_money">Money</string>
+    <string name="prop_firm_tab_accounts">Accounts</string>
+    <string name="prop_firm_tab_mail">Mail</string>
+    <string name="prop_firm_tab_accounts_empty">No accounts yet. Import your mail to build them.</string>
+    <string name="prop_firm_tab_mail_empty">No excluded marketing mail. Nothing to review.</string>
+    <string name="prop_firm_hero_ahead">You are up on prop firms</string>
+    <string name="prop_firm_hero_behind">You are down on prop firms</string>
+    <string name="prop_firm_hero_going_out">Money is going out, not coming back</string>
+    <string name="prop_firm_hero_payout_ready">A payout is ready</string>
+    <string name="prop_firm_hero_needs_import">Start with your mail</string>
+    <string name="prop_firm_hero_net_caption">Net result, after every purchase and payout</string>
+    <string name="prop_firm_hero_ready_detail">%1$d window open now at %2$s</string>
+    <string name="prop_firm_spending_title">What this costs you each month</string>
+    <string name="prop_firm_spending_subtitle">Spend above, payouts below. Bars show how much went out.</string>
+    <string name="prop_firm_spending_nothing_back">nothing back</string>
+    <string name="prop_firm_spending_incomplete">Priced receipts missing for this month, so the total is a floor.</string>
+    <string name="prop_firm_spending_no_payout_streak">%1$d months in a row with no payout at all.</string>
+    <string name="prop_firm_spending_average">Average month costs %1$s</string>
 </resources>

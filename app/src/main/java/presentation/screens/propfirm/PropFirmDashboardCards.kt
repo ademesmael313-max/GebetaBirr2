@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.CircleShape
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
 import com.gebetabirr.ethiopia.domain.util.PayoutStanding
@@ -115,14 +116,18 @@ fun BreakevenCard(insights: PropFirmInsights, purchasesMissingAmount: Int) {
             }
             insights.bestPayoutUsd?.let { best ->
                 insights.bestPayoutFirm?.let { firm ->
-                    Spacer(Modifier.height(6.dp))
-                    InfoLine(
-                        stringResource(
-                            R.string.prop_firm_best_payout,
-                            money(best),
-                            PropFirmRegistry.displayName(firm)
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FirmLogo(firmCode = firm, size = 22.dp)
+                        Spacer(Modifier.width(7.dp))
+                        InfoLine(
+                            stringResource(
+                                R.string.prop_firm_best_payout,
+                                money(best),
+                                PropFirmRegistry.displayName(firm)
+                            )
                         )
-                    )
+                    }
                 }
             }
             if (purchasesMissingAmount > 0) {
@@ -204,6 +209,8 @@ private fun FirmRow(firm: PropFirmFirmResult, rank: Int) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(16.dp)
             )
+            FirmLogo(firmCode = firm.firmCode, size = 34.dp)
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     PropFirmRegistry.displayName(firm.firmCode),
@@ -240,12 +247,14 @@ private fun FirmRow(firm: PropFirmFirmResult, rank: Int) {
         }
         firm.passRate?.let { rate ->
             Spacer(Modifier.height(5.dp))
+            val grown = rememberGrowFraction(rate.toFloat())
             LinearProgressIndicator(
-                progress = { rate.toFloat() },
+                progress = { grown },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp)
-                    .height(3.dp),
+                    .padding(start = 44.dp)
+                    .height(4.dp)
+                    .clip(CircleShape),
                 color = if (firm.isProfit) GREEN else MaterialTheme.colorScheme.outline,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
@@ -291,6 +300,9 @@ fun EquityCurveCard(points: List<PropFirmEquityPoint>) {
             )
             Spacer(Modifier.height(14.dp))
 
+            // The line draws itself in, so the shape registers instead of just sitting there.
+            val reveal = rememberGrowFraction(1f, delayMillis = 120)
+
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -313,7 +325,8 @@ fun EquityCurveCard(points: List<PropFirmEquityPoint>) {
                 }
 
                 val path = Path()
-                points.forEachIndexed { index, point ->
+                val visible = (points.size * reveal).toInt().coerceAtLeast(1)
+                points.take(visible).forEachIndexed { index, point ->
                     val x = index * stepX
                     val y = yFor(point.cumulativeUsd)
                     if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
@@ -413,6 +426,14 @@ fun PayoutWindowCard(windows: List<PropFirmPayoutWindow>) {
                                 RoundedCornerShape(50)
                             )
                     )
+                    Spacer(Modifier.width(10.dp))
+                    if (window.standing == PayoutStanding.ELIGIBLE) {
+                        PulsingHalo(color = GREEN)
+                    } else {
+                        Spacer(Modifier.width(19.dp))
+                    }
+                    Spacer(Modifier.width(7.dp))
+                    FirmLogo(firmCode = window.firmCode, size = 32.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
