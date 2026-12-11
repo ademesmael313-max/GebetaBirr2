@@ -45,7 +45,13 @@ data class PropFirmPayment(
      * listed separately and excluded from [PropFirmSummary.payoutsUsd] until the user enters the
      * amount they actually received.
      */
-    val amountUnconfirmed: Boolean = false
+    val amountUnconfirmed: Boolean = false,
+    /**
+     * Provenance of [amountUsd] when it was not typed by the user, e.g. "RECEIPT" for a price
+     * read out of the PDF attached to an order confirmation. Null for firm-stated or manual
+     * amounts.
+     */
+    val amountSource: String? = null
 )
 
 /** One classified email, kept so the user can see (and correct) how it was read. */
@@ -62,6 +68,20 @@ data class PropFirmEvent(
     val ruleName: String?,
     val sourceEmailKey: String
 )
+
+/**
+ * Where a payment's [PropFirmPayment.amountUsd] came from.
+ *
+ * A price read automatically out of an attached receipt PDF is still a machine reading, so the
+ * app says so rather than presenting it as something the firm typed or the user entered.
+ */
+object PropFirmPaymentSource {
+    /** Typed in by the user on the payment row. */
+    const val MANUAL = "MANUAL"
+
+    /** Read out of the receipt PDF attached to the firm's order-confirmation email. */
+    const val RECEIPT = "RECEIPT"
+}
 
 enum class PropFirmPaymentKind {
     /** Challenge / evaluation / instant-funding purchase. */

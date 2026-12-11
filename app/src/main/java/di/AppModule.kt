@@ -258,6 +258,17 @@ object DatabaseModule {
         }
     }
 
+    /**
+     * v13 -> v14: record where a payment amount came from. Purchase receipts arrive as a PDF
+     * attachment whose price is read automatically, so that figure needs to be distinguishable
+     * from one the firm typed into the email and from one the user entered by hand.
+     */
+    private val MIGRATION_13_14 = object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE prop_firm_payments ADD COLUMN amountSource TEXT")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -277,7 +288,8 @@ object DatabaseModule {
             MIGRATION_9_10,
             MIGRATION_10_11,
             MIGRATION_11_12,
-            MIGRATION_12_13
+            MIGRATION_12_13,
+            MIGRATION_13_14
         ).build()
     }
 

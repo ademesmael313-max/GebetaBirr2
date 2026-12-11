@@ -77,5 +77,11 @@ data class PropFirmPaymentEntity(
      * is kept so nothing is lost, but it is excluded from every total until the user enters the
      * amount they actually received.
      */
-    val amountUnconfirmed: Boolean = false
+    val amountUnconfirmed: Boolean = false,
+    /**
+     * Where [amountUsd] came from, so the app can say "read from receipt.pdf" instead of letting
+     * a machine-read figure look like one the user typed. Null means the firm stated it in the
+     * mail itself (the pre-existing behaviour).
+     */
+    val amountSource: String? = null
 )

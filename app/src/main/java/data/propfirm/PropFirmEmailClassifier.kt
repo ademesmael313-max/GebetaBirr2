@@ -24,6 +24,11 @@ data class ClassifiedPropFirmEmail(
     val sender: String,
     val program: String?,
     /**
+     * Where [amountUsd] came from when the firm did not state it in the mail itself. "RECEIPT"
+     * means the price was read out of the attached order-confirmation PDF. Null otherwise.
+     */
+    val amountSource: String? = null,
+    /**
      * A payout amount the email states without confirming the transfer. Shown in the app as an
      * unconfirmed payout and excluded from income until the trader confirms what arrived.
      */
@@ -41,6 +46,11 @@ data class PropFirmMailInput(
     val subject: String,
     val body: String,
     val occurredAt: Long,
+    /**
+     * Text read out of a PDF receipt attached to this mail. FundingPips puts the price only in
+     * `receipt.pdf` and leaves the body silent, so without this the purchase has no amount.
+     */
+    val receiptText: String? = null,
     /**
      * The `X-Gmail-Labels` header of a Takeout message (e.g. `Inbox,Spam,Category Promotions`).
      * Mail the user's own mailbox already filed as spam is never treated as firm correspondence.
@@ -74,12 +84,31 @@ class PropFirmEmailClassifier @Inject constructor() {
 
         val accountRef = extractAccountRef(mail.subject, mail.body)
         val phase = extractPhase(haystack, subject)
-        val amount = extractTransactionAmount(mail.subject, mail.body)
         val accountSize = extractAccountSize(mail.subject)
         val program = extractProgram(mail.subject, mail.body)
         val ruleName = extractRuleName(mail.body)
 
-        val (kind, paymentKind) = classifyKind(subject, body, haystack, firm, amount)
+        // A purchase receipt PDF is the authoritative price when the body does not state one.
+        val receipt = if (mail.receiptText != null) {
+            PropFirmReceiptParser.parse(mail.receiptText)
+        } else {
+            null
+        }
+
+        val bodyAmount = extractTransactionAmount(mail.subject, mail.body)
+
+        val (kind, paymentKind) = classifyKind(subject, body, haystack, firm, bodyAmount)
+
+        // Only money going out can be priced by a receipt. A payout mail never takes its figure
+        // from an attachment: income has to be stated by the firm in the mail itself.
+        val receiptAmount = receipt?.totalUsd?.takeIf { it > 0.0 }
+        val amount = if (paymentKind == PropFirmPaymentKind.PURCHASE ||
+            paymentKind == PropFirmPaymentKind.RESET
+        ) {
+            bodyAmount ?: receiptAmount
+        } else {
+            bodyAmount
+        }
 
         return ClassifiedPropFirmEmail(
             sourceEmailKey = mail.sourceEmailKey,
@@ -90,11 +119,16 @@ class PropFirmEmailClassifier @Inject constructor() {
             phase = phase,
             amountUsd = amount,
             ruleName = ruleName,
-            accountSizeUsd = accountSize,
+            accountSizeUsd = accountSize ?: receipt?.accountSizeUsd,
             occurredAt = mail.occurredAt,
             subject = mail.subject,
             sender = mail.senderName,
-            program = program,
+            program = program ?: receipt?.program,
+            amountSource = if (bodyAmount == null && receiptAmount != null) {
+                PropFirmPaymentSource.RECEIPT
+            } else {
+                null
+            },
             announcedPayoutUsd = extractAnnouncedPayout(mail.subject, mail.body)
         ).let { classified ->
             // A figure that belongs to an unconfirmed payout must not also sit on the event as

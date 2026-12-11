@@ -377,4 +377,5 @@
     <string name="prop_firm_payout_now">Eligible now</string>
     <string name="prop_firm_payout_in_days">In %1$d day(s)</string>
     <string name="prop_firm_payout_window_note">Based on the published payout cycle for each firm. Confirm on its site before requesting.</string>
+    <string name="prop_firm_amount_from_receipt">Read from the receipt PDF</string>
 </resources>

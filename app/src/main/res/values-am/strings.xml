@@ -368,4 +368,5 @@
     <string name="prop_firm_payout_now">አሁን ይችላሉ</string>
     <string name="prop_firm_payout_in_days">በ%1$d ቀን ውስጥ</string>
     <string name="prop_firm_payout_window_note">በእያንዳንዱ ድርጅት ይፋዊ ዑደት ላይ የተመሠረተ። ከመጠየቅዎ በፊት በድርጅቱ ጣቢያ ያረጋግጡ።</string>
+    <string name="prop_firm_amount_from_receipt">ከደረሰኝ PDF ተነብቧል</string>
 </resources>

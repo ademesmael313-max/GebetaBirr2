@@ -62,6 +62,7 @@ import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
+import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentSource
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
 import java.text.NumberFormat
@@ -585,6 +586,17 @@ private fun PurchaseRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // Say when the price was read automatically from the attached receipt, so a
+                // machine reading is never mistaken for a figure the firm or the user stated.
+                if (payment.amountSource == PropFirmPaymentSource.RECEIPT &&
+                    payment.amountUsd != null
+                ) {
+                    Text(
+                        stringResource(R.string.prop_firm_amount_from_receipt),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

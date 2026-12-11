@@ -119,7 +119,8 @@ class PropFirmImporter @Inject constructor(
                         description = event.subject,
                         sourceSubject = event.subject,
                         sourceEmailKey = event.sourceEmailKey,
-                        amountUnconfirmed = false
+                        amountUnconfirmed = false,
+                        amountSource = event.amountSource
                     )
                 }
 

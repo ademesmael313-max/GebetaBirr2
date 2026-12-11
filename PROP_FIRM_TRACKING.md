@@ -64,10 +64,30 @@ event set.
 
 The dashboard shows total spent, total payouts, and the net result.
 
-FundingPips sends its price inside the attached PDF receipt, not in the email body, so some
-purchases arrive with **no known amount**. Those purchases are counted as bought accounts but are
-left out of the spend total, and the dashboard tells you how many are missing a price. Tap a
-purchase row to enter the amount you actually paid. No amount is ever guessed.
+Some firms send the price only inside an attached PDF receipt, never in the email body.
+FundingPips is the clearest case: its order confirmation says "we are pleased to confirm the
+receipt of your payment" and puts the actual figure in `receipt.pdf`.
+
+Those attachments are now read (`PdfTextExtractor` -> `PropFirmReceiptParser`), on device, during
+the same import pass:
+
+- the **Total Amount** line is the price, because that is what left the account;
+- the list price above it is **not** the price, and neither is the discount. A real FundingPips
+  receipt reads `5K Two Step Phase 1 $36.00`, `GOAL20 Discount Code -$6.97`, `Total Amount $29.03`
+  - the spend recorded is $29.03;
+- the account size comes from the line item (`5K` -> $5,000), so a purchase can be tied to the
+  account it bought;
+- a receipt with no total line, no text layer (a scan), or a corrupt stream yields **no amount**.
+  Nothing is guessed from a partial reading.
+
+An amount that came from a receipt is marked `amountSource = "RECEIPT"` (Room v14) and the payment
+row says *Read from the receipt PDF*, so an automatic reading is never mistaken for a figure the
+firm or the user stated. Only purchases and resets can be priced from an attachment - a payout
+figure is always taken from the mail itself.
+
+If no receipt is attached or it cannot be read, the purchase keeps **no known amount**: it counts
+as a bought account, is left out of the spend total, and the dashboard says how many are missing a
+price. Tap a purchase row to enter the amount you actually paid.
 
 Payout notices that are only *pending* are recorded as events but never added to the payout total;
 only approved or completed payouts count.
