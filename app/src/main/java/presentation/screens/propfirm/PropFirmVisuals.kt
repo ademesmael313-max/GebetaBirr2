@@ -94,11 +94,14 @@ fun FirmLogo(
 }
 
 /** A 1.6x FTMO needs a smaller font than a 2-letter mark to fit the same tile. */
-private fun monogramFontSize(monogram: String, size: Dp): TextUnit = when {
-    monogram.length >= 4 -> size.value * 0.26f
-    monogram.length == 3 -> size.value * 0.32f
-    else -> size.value * 0.4f
-}.sp
+private fun monogramFontSize(monogram: String, size: Dp): TextUnit {
+    val scale = when {
+        monogram.length >= 4 -> 0.26f
+        monogram.length == 3 -> 0.32f
+        else -> 0.4f
+    }
+    return (size.value * scale).sp
+}
 
 /** Relative luminance, used to pick a readable monogram colour. */
 private fun Color.luminance(): Float = 0.299f * red + 0.587f * green + 0.114f * blue
@@ -114,14 +117,14 @@ fun rememberEntrance(index: Int): Pair<Float, Float> {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         // Stagger by position so the column assembles top-down instead of all at once.
-        kotlinx.coroutines.delay((index coerceAtMost(6)) * 55L)
+        kotlinx.coroutines.delay((index.coerceAtMost(6)) * 55L)
         progress.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
         )
     }
-    val alpha = progress.value
-    val scale = 0.94f + 0.06f * progress.value
+    val alpha: Float = progress.value
+    val scale: Float = 0.94f + 0.06f * progress.value
     return alpha to scale
 }
 
