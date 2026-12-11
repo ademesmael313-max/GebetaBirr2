@@ -1,7 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.screens.propfirm
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -138,16 +137,16 @@ fun rememberEntrance(index: Int): Pair<Float, Float> {
  */
 @Composable
 fun rememberCountUp(target: Double, durationMillis: Int = 900): Double {
-    val animatable = remember(target) {
-        Animatable(0.0, DoubleVectorConverter)
-    }
+    // Animated as a 0..1 progress and scaled by the target: Float precision is ample for a
+    // dollar figure at display size, and it avoids a second animation vector type.
+    val progress = remember(target) { Animatable(0f) }
     LaunchedEffect(target) {
-        animatable.animateTo(
-            targetValue = target,
+        progress.animateTo(
+            targetValue = 1f,
             animationSpec = tween(durationMillis = durationMillis, easing = FastOutSlowInEasing)
         )
     }
-    return animatable.value
+    return target * progress.value
 }
 
 /**
