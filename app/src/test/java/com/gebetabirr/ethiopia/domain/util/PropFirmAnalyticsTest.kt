@@ -313,4 +313,149 @@ class PropFirmAnalyticsTest {
 
         assertTrue(windows.isEmpty())
     }
+
+    // ------------------------------------------------------------- monthly spending
+
+    @Test
+    fun `spending groups payments into months`() {
+        val jan = PropFirmAnalytics.monthStart(base)
+        val feb = PropFirmAnalytics.monthStart(base + 31 * day)
+
+        val spending = PropFirmAnalytics.spending(
+            listOf(
+                payment(1, "FTMO", PropFirmPaymentKind.PURCHASE, 100.0, at = jan),
+                payment(2, "FTMO", PropFirmPaymentKind.RESET, 50.0, at = jan + day),
+                payment(3, "FTMO", PropFirmPaymentKind.PURCHASE, 80.0, at = feb)
+            )
+        )
+
+        assertEquals(2, spending.months.size)
+        assertEquals(150.0, spending.months[0].spentUsd, 0.01)
+        assertEquals(2, spending.months[0].purchases)
+        assertEquals(80.0, spending.months[1].spentUsd, 0.01)
+    }
+
+    @Test
+    fun `a month that paid back is not counted as a shortfall`() {
+        val jan = PropFirmAnalytics.monthStart(base)
+
+        val spending = PropFirmAnalytics.spending(
+            listOf(
+                payment(1, "FTMO", PropFirmPaymentKind.PURCHASE, 100.0, at = jan),
+                payment(2, "FTMO", PropFirmPaymentKind.PAYOUT, 400.0, at = jan + day)
+            )
+        )
+
+        val month = spending.months.single()
+        assertEquals(300.0, month.netUsd, 0.01)
+        assertFalse(month.isDown)
+        assertEquals(0.0, month.shortfallUsd, 0.01)
+        assertEquals(0, spending.monthsWithoutPayout)
+    }
+
+    @Test
+    fun `the losing streak counts back from the newest month`() {
+        val m0 = PropFirmAnalytics.monthStart(base)
+        val m1 = PropFirmAnalytics.monthStart(base + 40 * day)
+        val m2 = PropFirmAnalytics.monthStart(base + 80 * day)
+
+        val spending = PropFirmAnalytics.spending(
+            listOf(
+                // Oldest month was profitable...
+                payment(1, "FTMO", PropFirmPaymentKind.PURCHASE, 100.0, at = m0),
+                payment(2, "FTMO", PropFirmPaymentKind.PAYOUT, 500.0, at = m0 + day),
+                // ...and the two since then bled money.
+                payment(3, "FTMO", PropFirmPaymentKind.PURCHASE, 100.0, at = m1),
+                payment(4, "FTMO", PropFirmPaymentKind.PURCHASE, 120.0, at = m2)
+            )
+        )
+
+        // The streak stops at the profitable month rather than counting the whole history.
+        assertEquals(2, spending.losingStreakMonths)
+        assertEquals(2, spending.monthsWithoutPayout)
+    }
+
+    @Test
+    fun `an unpriced purchase still marks the month incomplete`() {
+        val jan = PropFirmAnalytics.monthStart(base)
+
+        val spending = PropFirmAnalytics.spending(
+            listOf(
+                payment(1, "FUNDINGPIPS", PropFirmPaymentKind.PURCHASE, null, at = jan),
+                payment(2, "FUNDINGPIPS", PropFirmPaymentKind.PURCHASE, 29.03, at = jan + day)
+            )
+        )
+
+        val month = spending.months.single()
+        // Counted as a purchase, so the month is not silently cheaper than it was.
+        assertEquals(2, month.purchases)
+        assertEquals(29.03, month.spentUsd, 0.001)
+        // But the total is a floor, and the card says so.
+        assertTrue(month.spendIncomplete)
+    }
+
+    @Test
+    fun `unconfirmed payouts never improve a month`() {
+        val jan = PropFirmAnalytics.monthStart(base)
+
+        val spending = PropFirmAnalytics.spending(
+            listOf(
+                payment(1, "FTMO", PropFirmPaymentKind.PURCHASE, 100.0, at = jan),
+                payment(2, "FTMO", PropFirmPaymentKind.PAYOUT, 5_000.0, at = jan, unconfirmed = true)
+            )
+        )
+
+        val month = spending.months.single()
+        assertEquals(0.0, month.payoutsUsd, 0.01)
+        assertTrue(month.isDown)
+        assertEquals(1, spending.monthsWithoutPayout)
+    }
+
+    @Test
+    fun `average monthly spend ignores months with no spend at all`() {
+        val m0 = PropFirmAnalytics.monthStart(base)
+        val m1 = PropFirmAnalytics.monthStart(base + 40 * day)
+
+        val spending = PropFirmAnalytics.spending(
+            listOf(
+                payment(1, "FTMO", PropFirmPaymentKind.PURCHASE, 100.0, at = m0),
+                payment(2, "FTMO", PropFirmPaymentKind.PURCHASE, 300.0, at = m1),
+                // A payout in a third month must not be averaged in as a $0 month.
+                payment(3, "FTMO", PropFirmPaymentKind.PAYOUT, 900.0, at = m1 + day)
+            )
+        )
+
+        assertEquals(200.0, spending.averageMonthlySpendUsd ?: 0.0, 0.01)
+    }
+
+    @Test
+    fun `no payments means no spending picture`() {
+        val spending = PropFirmAnalytics.spending(emptyList())
+
+        assertFalse(spending.hasMonths)
+        assertNull(spending.averageMonthlySpendUsd)
+        assertNull(spending.worstMonth)
+        assertEquals(0, spending.monthsWithoutPayout)
+    }
+
+    @Test
+    fun `worst month is the deepest shortfall, not the biggest spend`() {
+        val m0 = PropFirmAnalytics.monthStart(base)
+        val m1 = PropFirmAnalytics.monthStart(base + 40 * day)
+
+        val spending = PropFirmAnalytics.spending(
+            listOf(
+                // Spends the most, but pays back most of it.
+                payment(1, "FTMO", PropFirmPaymentKind.PURCHASE, 1_000.0, at = m0),
+                payment(2, "FTMO", PropFirmPaymentKind.PAYOUT, 950.0, at = m0 + day),
+                // Smaller spend, nothing back: this is the worst month.
+                payment(3, "FTMO", PropFirmPaymentKind.PURCHASE, 200.0, at = m1)
+            )
+        )
+
+        val worst = spending.worstMonth
+        assertNotNull(worst)
+        assertEquals(PropFirmAnalytics.monthStart(m1), worst!!.monthStart)
+        assertEquals(200.0, worst.shortfallUsd, 0.01)
+    }
 }

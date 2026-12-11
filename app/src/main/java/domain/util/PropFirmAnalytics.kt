@@ -86,6 +86,47 @@ data class PropFirmPayoutWindow(
     val daysUntilEligible: Int = 0
 )
 
+/** One calendar month's flow in and out of the prop-firm track. */
+data class PropFirmMonth(
+    /** First instant of the month, i.e. the bucket key. */
+    val monthStart: Long,
+    val spentUsd: Double,
+    val payoutsUsd: Double,
+    /** Purchases and resets counted here, including ones with no stated price. */
+    val purchases: Int,
+    /** True when a purchase in this month had no price, so [spentUsd] understates the month. */
+    val spendIncomplete: Boolean = false
+) {
+    val netUsd: Double get() = payoutsUsd - spentUsd
+    val isDown: Boolean get() = netUsd < 0.0
+
+    /** How much more went out than came back this month. Zero when the month was not a loss. */
+    val shortfallUsd: Double get() = if (netUsd < 0.0) -netUsd else 0.0
+}
+
+/** The spending picture: what each month cost, and how long the losing run has been. */
+data class PropFirmSpending(
+    val months: List<PropFirmMonth> = emptyList(),
+    /** Consecutive most-recent months that paid out nothing at all. */
+    val monthsWithoutPayout: Int = 0,
+    /** Consecutive most-recent months that ended down. */
+    val losingStreakMonths: Int = 0,
+    /** Total shortfall across all months shown. */
+    val totalShortfallUsd: Double = 0.0,
+    /** The single worst month by shortfall. */
+    val worstMonth: PropFirmMonth? = null
+) {
+    val hasMonths: Boolean get() = months.isNotEmpty()
+
+    /** Truthful average monthly cost, over months with spend only. Null when nothing was spent. */
+    val averageMonthlySpendUsd: Double?
+        get() {
+            val spendingMonths = months.filter { it.spentUsd > 0.0 }
+            return if (spendingMonths.isEmpty()) null
+            else spendingMonths.sumOf { it.spentUsd } / spendingMonths.size
+        }
+}
+
 /**
  * Reads the prop-firm ledger: breakeven, per-firm results, an equity curve and payout windows.
  *
@@ -266,5 +307,86 @@ object PropFirmAnalytics {
             compareBy<PropFirmPayoutWindow> { it.standing != PayoutStanding.ELIGIBLE }
                 .thenBy { it.nextEligibleAt ?: Long.MAX_VALUE }
         )
+    }
+
+    /**
+     * Month-by-month spend against payouts, plus the streaks nobody counts by hand.
+     *
+     * This is the card that answers "how much is this habit costing me per month" rather than
+     * "what is my total", which is the number a trader can actually act on. Only months that had
+     * activity are listed; empty months are not invented.
+     */
+    fun spending(payments: List<PropFirmPayment>): PropFirmSpending {
+        if (payments.isEmpty()) return PropFirmSpending()
+
+        val spends = payments.filter {
+            it.kind == PropFirmPaymentKind.PURCHASE || it.kind == PropFirmPaymentKind.RESET
+        }
+        val payouts = payments.filter {
+            it.kind == PropFirmPaymentKind.PAYOUT && !it.amountUnconfirmed
+        }
+
+        val buckets = mutableMapOf<Long, Triple<Double, Double, Int>>()
+        val incompleteMonths = mutableSetOf<Long>()
+
+        spends.forEach { payment ->
+            val key = monthStart(payment.occurredAt)
+            val current = buckets[key] ?: Triple(0.0, 0.0, 0)
+            // A purchase with no stated price still happened; it is counted as a purchase so the
+            // month is not silently cheaper than it was.
+            buckets[key] = Triple(
+                current.first + (payment.amountUsd ?: 0.0),
+                current.second,
+                current.third + 1
+            )
+            if (payment.amountUsd == null) incompleteMonths += key
+        }
+
+        payouts.forEach { payment ->
+            val key = monthStart(payment.occurredAt)
+            val current = buckets[key] ?: Triple(0.0, 0.0, 0)
+            buckets[key] = Triple(
+                current.first,
+                current.second + (payment.amountUsd ?: 0.0),
+                current.third
+            )
+        }
+
+        val months = buckets.entries
+            .sortedBy { it.key }
+            .map { (key, value) ->
+                PropFirmMonth(
+                    monthStart = key,
+                    spentUsd = value.first,
+                    payoutsUsd = value.second,
+                    purchases = value.third,
+                    spendIncomplete = key in incompleteMonths
+                )
+            }
+
+        // Streaks are counted from the newest month backwards, stopping at the first exception.
+        val newestFirst = months.sortedByDescending { it.monthStart }
+        val monthsWithoutPayout = newestFirst.takeWhile { it.payoutsUsd <= 0.0 }.size
+        val losingStreak = newestFirst.takeWhile { it.isDown }.size
+
+        return PropFirmSpending(
+            months = months,
+            monthsWithoutPayout = monthsWithoutPayout,
+            losingStreakMonths = losingStreak,
+            totalShortfallUsd = months.sumOf { it.shortfallUsd },
+            worstMonth = months.maxByOrNull { it.shortfallUsd }?.takeIf { it.shortfallUsd > 0.0 }
+        )
+    }
+
+    /** First instant of the calendar month containing [epochMs], in the device time zone. */
+    fun monthStart(epochMs: Long): Long {
+        val calendar = java.util.Calendar.getInstance()
+        calendar.timeInMillis = epochMs
+        calendar.set(java.util.Calendar.DAY_OF_MONTH, 1)
+        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        calendar.set(java.util.Calendar.MINUTE, 0)
+        calendar.set(java.util.Calendar.SECOND, 0)
+        calendar.set(java.util.Calendar.MILLISECOND, 0)
+        return calendar.timeInMillis
     }
 }

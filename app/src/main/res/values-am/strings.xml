@@ -369,4 +369,24 @@
     <string name="prop_firm_payout_in_days">በ%1$d ቀን ውስጥ</string>
     <string name="prop_firm_payout_window_note">በእያንዳንዱ ድርጅት ይፋዊ ዑደት ላይ የተመሠረተ። ከመጠየቅዎ በፊት በድርጅቱ ጣቢያ ያረጋግጡ።</string>
     <string name="prop_firm_amount_from_receipt">ከደረሰኝ PDF ተነብቧል</string>
+    <string name="prop_firm_tab_overview">አጠቃላይ</string>
+    <string name="prop_firm_tab_firms">ድርጅቶች</string>
+    <string name="prop_firm_tab_money">ገንዘብ</string>
+    <string name="prop_firm_tab_accounts">ሒሳቦች</string>
+    <string name="prop_firm_tab_mail">ኢሜይል</string>
+    <string name="prop_firm_tab_accounts_empty">እስካሁን ሒሳብ የለም። ለመገንባት ኢሜይልዎን ያስመጡ።</string>
+    <string name="prop_firm_tab_mail_empty">የተገለለ የማስታወቂያ ኢሜይል የለም። የሚታየው ነገር የለም።</string>
+    <string name="prop_firm_hero_ahead">በፕሮፕ ፈርሞች ላይ ትርፍ ላይ ነዎት</string>
+    <string name="prop_firm_hero_behind">በፕሮፕ ፈርሞች ላይ ኪሳራ ላይ ነዎት</string>
+    <string name="prop_firm_hero_going_out">ገንዘብ ይወጣል እንጂ አይመለስም</string>
+    <string name="prop_firm_hero_payout_ready">ክፍያ ዝግጁ ነው</string>
+    <string name="prop_firm_hero_needs_import">በኢሜይልዎ ይጀምሩ</string>
+    <string name="prop_firm_hero_net_caption">የተጣራ ውጤት፣ ከሁሉም ግዢና ክፍያ በኋላ</string>
+    <string name="prop_firm_hero_ready_detail">%1$d መስኮት አሁን በ%2$s ተከፍቷል</string>
+    <string name="prop_firm_spending_title">በየወሩ ምን ያስወጣዎታል</string>
+    <string name="prop_firm_spending_subtitle">ከላይ ወጪ፣ ከታች ክፍያ። አሞሌዎቹ የወጣውን መጠን ያሳያሉ።</string>
+    <string name="prop_firm_spending_nothing_back">ምንም አልተመለሰም</string>
+    <string name="prop_firm_spending_incomplete">የዚህ ወር ደረሰኞች ጎድተዋል፣ ስለዚህ ድምሩ ዝቅተኛው መጠን ነው።</string>
+    <string name="prop_firm_spending_no_payout_streak">%1$d ተከታታይ ወራት ምንም ክፍያ የለም።</string>
+    <string name="prop_firm_spending_average">አማካይ ወር %1$s ያስከፍላል</string>
 </resources>

@@ -20,6 +20,7 @@ import com.gebetabirr.ethiopia.domain.util.PropFirmAnalytics
 import com.gebetabirr.ethiopia.domain.util.PropFirmEquityPoint
 import com.gebetabirr.ethiopia.domain.util.PropFirmInsights
 import com.gebetabirr.ethiopia.domain.util.PropFirmPayoutWindow
+import com.gebetabirr.ethiopia.domain.util.PropFirmSpending
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -32,6 +33,15 @@ import javax.inject.Inject
 
 enum class PropFirmImportPhase { IDLE, IMPORTING, COMPLETED, FAILED, CANCELLED }
 
+/** What the top card of the dashboard leads with. */
+enum class PropFirmHeadline {
+    NEEDS_IMPORT,
+    PAYOUT_READY,
+    MONEY_GOING_OUT,
+    AHEAD,
+    BEHIND
+}
+
 data class PropFirmUiState(
     val consentGranted: Boolean = false,
     val lastImportAt: Long = 0L,
@@ -42,6 +52,7 @@ data class PropFirmUiState(
     val insights: PropFirmInsights = PropFirmInsights(),
     val equityCurve: List<PropFirmEquityPoint> = emptyList(),
     val payoutWindows: List<PropFirmPayoutWindow> = emptyList(),
+    val spending: PropFirmSpending = PropFirmSpending(),
     val importPhase: PropFirmImportPhase = PropFirmImportPhase.IDLE,
     val progress: GmailTakeoutReader.Progress = GmailTakeoutReader.Progress(),
     val lastResult: PropFirmImportResult? = null,
@@ -64,6 +75,24 @@ data class PropFirmUiState(
     val unconfirmedPayouts: List<PropFirmPayment>
         get() = payments.filter {
             it.kind == PropFirmPaymentKind.PAYOUT && it.amountUnconfirmed
+        }
+
+    /** Accounts whose firm reported a breach. The hero card calls this out first. */
+    val breachedCount: Int get() = breached.size
+
+    /**
+     * The one sentence the top of the screen leads with, as an enum so the screen can localise it.
+     * Ordered by urgency: money waiting, then a firm that owes nothing but took money, then the
+     * plain breakeven verdict.
+     */
+    val headline: PropFirmHeadline
+        get() = when {
+            !hasData -> PropFirmHeadline.NEEDS_IMPORT
+            eligiblePayouts.isNotEmpty() -> PropFirmHeadline.PAYOUT_READY
+            insights.lossFirms.isNotEmpty() && !insights.isProfit ->
+                PropFirmHeadline.MONEY_GOING_OUT
+            insights.isProfit -> PropFirmHeadline.AHEAD
+            else -> PropFirmHeadline.BEHIND
         }
 
     /** Funded accounts the trader can request a payout on right now. */
@@ -127,7 +156,8 @@ class PropFirmViewModel @Inject constructor(
                     summary = summary,
                     insights = insights,
                     equityCurve = PropFirmAnalytics.equityCurve(payments),
-                    payoutWindows = PropFirmAnalytics.payoutWindows(accounts, payments)
+                    payoutWindows = PropFirmAnalytics.payoutWindows(accounts, payments),
+                    spending = PropFirmAnalytics.spending(payments)
                 )
             }.collect { _uiState.value = it }
         }
