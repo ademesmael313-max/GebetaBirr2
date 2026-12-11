@@ -4,6 +4,7 @@ import com.gebetabirr.ethiopia.data.registry.PropFirmInfo
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
 import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
+import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentSource
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton

@@ -63,7 +63,8 @@ object PropFirmReceiptParser {
             totalUsd = findTotal(text),
             orderDateMs = findOrderDate(text),
             accountSizeUsd = lineItem?.let { accountSizeOf(it) },
-            description = lineItem?.let { amountAtEnd.remove(it)?.trim() }?.takeIf { it.isNotEmpty() },
+            description = lineItem?.let { amountAtEnd.replace(it, "").trim() }
+                ?.takeIf { it.isNotEmpty() },
             program = lineItem?.let { programOf(it) },
             receiptId = findReceiptId(text)
         )
