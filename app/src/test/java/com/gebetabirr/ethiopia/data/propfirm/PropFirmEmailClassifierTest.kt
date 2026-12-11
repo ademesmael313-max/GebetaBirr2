@@ -16,14 +16,16 @@ class PropFirmEmailClassifierTest {
         sender: String = "FundingPips <no-reply@fundingpips.com>",
         subject: String,
         body: String = "",
-        date: Long = 1_700_000_000_000L
+        date: Long = 1_700_000_000_000L,
+        receiptText: String? = null
     ) = PropFirmMailInput(
         sourceEmailKey = "test|$subject",
         senderEmail = sender.substringAfter('<').substringBefore('>'),
         senderName = sender.substringBefore('<').trim(),
         subject = subject,
         body = body,
-        occurredAt = date
+        occurredAt = date,
+        receiptText = receiptText
     )
 
     @Test
@@ -390,5 +392,103 @@ class PropFirmEmailClassifierTest {
                 result != null && result.kind != PropFirmEventKind.AD
             )
         }
+    }
+
+    // ------------------------------------------------------- receipt PDF attachments
+
+    /** Verbatim text of a real FundingPips `receipt.pdf` (discount included). */
+    private val fundingPipsReceipt = """
+        Receipt
+        Payment Identifier f69a17a247a94ca499eeb5242eb91890
+        Order Date June 15, 2026
+        Payment Provider Paymaxis
+        Payment Method Crypto
+        Adem E
+        Addis Ababa, Kotebe, Addis Ababa
+        Ethiopia, 1000
+        ademesmael313@gmail.com
+        Description Amount
+        5K Two Step Phase 1 $36.00
+        GOAL20 Discount Code -$6.97
+        Subtotal $29.03
+        Tax Rate 0%
+        Total Amount $29.03
+    """.trimIndent()
+
+    @Test
+    fun `order confirmation with a receipt pdf gets its price from the attachment`() {
+        val result = classifier.classify(
+            mail(
+                subject = "Order confirmation",
+                // The body really does not mention a price; only the PDF does.
+                body = "Hi Adem! Thank you for your recent purchase of a challenge at FundingPips. " +
+                    "We are pleased to confirm the receipt of your payment.",
+                receiptText = fundingPipsReceipt
+            )
+        )
+
+        assertEquals(PropFirmEventKind.PURCHASE, result?.kind)
+        assertEquals(PropFirmPaymentKind.PURCHASE, result?.paymentKind)
+        // The total paid after the discount, not the $36.00 list price and not the $6.97 discount.
+        assertEquals(29.03, result?.amountUsd ?: 0.0, 0.001)
+        assertEquals(5_000.0, result?.accountSizeUsd ?: 0.0, 0.01)
+        assertEquals("Two Step", result?.program)
+    }
+
+    @Test
+    fun `order confirmation without an attachment still records no amount`() {
+        val result = classifier.classify(
+            mail(
+                subject = "Order confirmation",
+                body = "Thank you for your recent purchase of a challenge at FundingPips."
+            )
+        )
+
+        assertEquals(PropFirmEventKind.PURCHASE, result?.kind)
+        // Nothing is invented when the price is nowhere to be found.
+        assertNull(result?.amountUsd)
+    }
+
+    @Test
+    fun `an unreadable receipt leaves the purchase unpriced instead of guessing`() {
+        val result = classifier.classify(
+            mail(
+                subject = "Order confirmation",
+                body = "Thank you for your recent purchase of a challenge.",
+                receiptText = ""
+            )
+        )
+
+        assertEquals(PropFirmEventKind.PURCHASE, result?.kind)
+        assertNull(result?.amountUsd)
+    }
+
+    @Test
+    fun `a payout mail never takes its figure from a receipt`() {
+        val result = classifier.classify(
+            mail(
+                subject = "Your \$51,548 Payout Approved",
+                body = "Your payout has been sent.",
+                receiptText = fundingPipsReceipt
+            )
+        )
+
+        assertEquals(PropFirmEventKind.PAYOUT, result?.kind)
+        // The receipt's $29.03 belongs to a purchase, not to income.
+        assertEquals(51_548.0, result?.amountUsd ?: 0.0, 0.01)
+    }
+
+    @Test
+    fun `a marketing mail with a receipt attached stays an ad with no amount`() {
+        val result = classifier.classify(
+            mail(
+                subject = "\$47.5K. One trader. One week. 20% off",
+                body = "Black Friday: 20% off all challenges.",
+                receiptText = fundingPipsReceipt
+            )
+        )
+
+        assertEquals(PropFirmEventKind.AD, result?.kind)
+        assertNull(result?.amountUsd)
     }
 }

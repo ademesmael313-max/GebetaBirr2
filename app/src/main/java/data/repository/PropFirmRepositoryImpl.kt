@@ -133,7 +133,8 @@ private fun PropFirmPaymentEntity.toDomain() = PropFirmPayment(
     description = description,
     sourceSubject = sourceSubject,
     sourceEmailKey = sourceEmailKey,
-    amountUnconfirmed = amountUnconfirmed
+    amountUnconfirmed = amountUnconfirmed,
+    amountSource = amountSource
 )
 
 private fun PropFirmEventEntity.toDomain() = PropFirmEvent(

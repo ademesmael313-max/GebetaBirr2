@@ -231,6 +231,7 @@ class GmailTakeoutReader @Inject constructor() {
         val subject = decodeMimeHeader(headers["subject"] ?: "")
         val date = headers["date"]?.let { parseDate(it) } ?: return null
         val bodyText = extractBodyText(bytes, headerEnd, headers)
+        val receiptText = extractPdfReceipt(bytes, headerEnd, headers)
 
         return PropFirmMailInput(
             sourceEmailKey = headers["message-id"]?.trim('<', '>', ' ', '\t')
@@ -241,6 +242,7 @@ class GmailTakeoutReader @Inject constructor() {
             subject = subject,
             body = bodyText,
             occurredAt = date,
+            receiptText = receiptText,
             // Takeout writes the mailbox's own labels here. Spam is filtered by the classifier
             // so a firm's bulk-send domain cannot turn a sale blast into a "payout".
             gmailLabels = decodeMimeHeader(headers["x-gmail-labels"] ?: "")
@@ -351,6 +353,72 @@ class GmailTakeoutReader @Inject constructor() {
         return out.toByteArray()
     }
 
+    /**
+     * Finds a PDF receipt attached to the message and returns its text.
+     *
+     * Order confirmations from FundingPips carry `receipt.pdf` with the amount in it while the
+     * body states no price at all. The attachment is decoded here, bounded by
+     * [MAX_ATTACHMENT_BYTES], and read with [PdfTextExtractor]. Anything unreadable - an image-only
+     * scan, a corrupt part, an unexpected encoding - returns null so the payment simply keeps its
+     * amount empty rather than being filled with a guess.
+     *
+     * @return the receipt text, or null when no readable PDF receipt is attached.
+     */
+    fun extractPdfReceipt(
+        bytes: ByteArray,
+        headerEnd: Int,
+        headers: Map<String, String>
+    ): String? {
+        if (headerEnd >= bytes.size) return null
+        val contentType = headers["content-type"] ?: return null
+        if (!contentType.contains("multipart", ignoreCase = true)) return null
+        val boundary = BOUNDARY.find(contentType)?.groupValues?.getOrNull(1) ?: return null
+
+        val remainder = String(bytes, headerEnd, bytes.size - headerEnd, Charsets.ISO_8859_1)
+        val parts = remainder.split("--$boundary")
+
+        var pdf: ByteArray? = null
+        for (part in parts) {
+            if (pdf != null) break
+            val separatorIndex = part.indexOf("\n\n").takeIf { it >= 0 }
+                ?: part.indexOf("\r\n\r\n").takeIf { it >= 0 }
+                ?: continue
+            val partHeaders = part.substring(0, separatorIndex)
+            if (!isPdfPart(partHeaders)) continue
+
+            val bodyStart = if (part.substring(separatorIndex)
+                    .startsWith("\r\n\r\n")
+            ) separatorIndex + 4 else separatorIndex + 2
+            val raw = part.substring(bodyStart).toByteArray(Charsets.ISO_8859_1)
+
+            val decoded = when {
+                partHeaders.contains("base64", ignoreCase = true) -> decodeBase64(raw)
+                partHeaders.contains("quoted-printable", ignoreCase = true) -> decodeQuotedPrintable(
+                    part.substring(bodyStart)
+                )
+                else -> raw
+            }
+            if (decoded != null && decoded.size <= MAX_ATTACHMENT_BYTES) pdf = decoded
+        }
+
+        return pdf?.let { PdfTextExtractor.extractText(it) }
+    }
+
+    /** True for the attachment part that holds the receipt PDF. */
+    private fun isPdfPart(partHeaders: String): Boolean {
+        val lowered = partHeaders.lowercase(Locale.ROOT)
+        if (!lowered.contains("application/pdf")) return false
+        // Inline images and forwarded messages are not receipts.
+        return !lowered.contains("text/html")
+    }
+
+    private fun decodeBase64(raw: ByteArray): ByteArray? = runCatching {
+        // Strip line breaks and any MIME padding noise before decoding.
+        val cleaned = String(raw, Charsets.ISO_8859_1)
+            .filterNot { it == '\n' || it == '\r' || it == ' ' || it == '\t' }
+        android.util.Base64.decode(cleaned, android.util.Base64.DEFAULT)
+    }.getOrNull()
+
     private fun stripHtml(html: String): String =
         html.replace(Regex("""(?is)<(script|style).*?</\1>"""), " ")
             .replace(Regex("""(?s)<[^>]+>"""), " ")
@@ -414,6 +482,10 @@ class GmailTakeoutReader @Inject constructor() {
         const val INITIAL_MESSAGE_BYTES = 32 * 1024
         const val MAX_MESSAGE_BYTES = 4 * 1024 * 1024
         const val MAX_SINGLE_MESSAGE = 4 * 1024 * 1024
+
+        // A receipt PDF is a few dozen kilobytes; anything far larger is not a receipt and is
+        // skipped so a huge attachment cannot stall an import.
+        const val MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
 
         val NEWLINE = '\n'.code.toByte()
         val CR = '\r'.code.toByte()
