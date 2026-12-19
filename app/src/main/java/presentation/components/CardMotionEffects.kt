@@ -14,6 +14,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+
+/**
+ * Small, one-shot rise-in for the first few rows of a freshly opened or filtered list. Capping the
+ * delay keeps long histories responsive; stable item keys ensure scrolling does not restart it.
+ */
+@Composable
+fun Modifier.staggeredEntrance(
+    itemKey: Any,
+    index: Int,
+    maxDelayItems: Int = 6
+): Modifier {
+    val progress = remember(itemKey) { Animatable(0f) }
+
+    LaunchedEffect(itemKey) {
+        kotlinx.coroutines.delay(index.coerceIn(0, maxDelayItems) * 24L)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+        )
+    }
+
+    val fraction = progress.value
+    return graphicsLayer {
+        alpha = fraction
+        translationY = (1f - fraction) * 10.dp.toPx()
+        val scale = 0.985f + fraction * 0.015f
+        scaleX = scale
+        scaleY = scale
+    }
+}
 
 /** A one-shot logo pop each time a carousel card becomes the focused card. */
 @Composable
