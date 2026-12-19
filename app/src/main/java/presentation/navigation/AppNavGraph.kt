@@ -2,20 +2,27 @@ package com.gebetabirr.ethiopia.presentation.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -135,6 +142,9 @@ fun AppNavGraph(
     }
 
     val showBottomBar = currentDestination?.route in bottomNavItems.map { it.route }
+    val selectedBottomIndex = bottomNavItems.indexOfFirst { screen ->
+        currentDestination?.hierarchy?.any { it.route == screen.route } == true
+    }.coerceAtLeast(0)
 
     LaunchedEffect(cryptoEnabled, currentDestination?.route) {
         val disabledCryptoRoute = !cryptoEnabled && (
@@ -192,6 +202,13 @@ fun AppNavGraph(
                                         )
                                     )
                             )
+                            // One shared pill glides between destinations instead of the
+                            // selected background popping independently inside each tab.
+                            GlidingNavigationPill(
+                                selectedIndex = selectedBottomIndex,
+                                itemCount = bottomNavItems.size,
+                                modifier = Modifier.matchParentSize()
+                            )
                             NavigationBar(
                                 containerColor = Color.Transparent,
                                 tonalElevation = 0.dp,
@@ -243,7 +260,7 @@ fun AppNavGraph(
                                             selectedTextColor = MaterialTheme.colorScheme.primary,
                                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                                            indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+                                            indicatorColor = Color.Transparent
                                         )
                                     )
                                 }
@@ -275,32 +292,48 @@ fun AppNavGraph(
             startDestination = Screen.Home.route,
             modifier = Modifier.padding(innerPadding),
             enterTransition = {
-                fadeIn(animationSpec = tween(220)) + slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(260),
-                    initialOffset = { fullSlide -> fullSlide / 7 }
-                )
+                fadeIn(animationSpec = tween(220)) +
+                    scaleIn(
+                        initialScale = 0.965f,
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f)
+                    ) + slideIntoContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(300),
+                        initialOffset = { fullSlide -> fullSlide / 7 }
+                    )
             },
             exitTransition = {
-                fadeOut(animationSpec = tween(160)) + slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(220),
-                    targetOffset = { fullSlide -> fullSlide / 9 }
-                )
+                fadeOut(animationSpec = tween(180)) +
+                    scaleOut(
+                        targetScale = 0.975f,
+                        animationSpec = tween(260)
+                    ) + slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(260),
+                        targetOffset = { fullSlide -> fullSlide / 9 }
+                    )
             },
             popEnterTransition = {
-                fadeIn(animationSpec = tween(220)) + slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(260),
-                    initialOffset = { fullSlide -> fullSlide / 7 }
-                )
+                fadeIn(animationSpec = tween(220)) +
+                    scaleIn(
+                        initialScale = 0.975f,
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f)
+                    ) + slideIntoContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(300),
+                        initialOffset = { fullSlide -> fullSlide / 7 }
+                    )
             },
             popExitTransition = {
-                fadeOut(animationSpec = tween(160)) + slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(220),
-                    targetOffset = { fullSlide -> fullSlide / 9 }
-                )
+                fadeOut(animationSpec = tween(180)) +
+                    scaleOut(
+                        targetScale = 0.965f,
+                        animationSpec = tween(260)
+                    ) + slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(260),
+                        targetOffset = { fullSlide -> fullSlide / 9 }
+                    )
             }
         ) {
             composable(Screen.Home.route) {
@@ -412,5 +445,37 @@ fun AppNavGraph(
                 )
             }
         }
+    }
+}
+
+
+@Composable
+private fun GlidingNavigationPill(
+    selectedIndex: Int,
+    itemCount: Int,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val pillWidth = 58.dp
+        val itemWidth = maxWidth / itemCount.toFloat()
+        val targetOffset = itemWidth * selectedIndex.toFloat() + (itemWidth - pillWidth) / 2f
+        val pillOffset by animateDpAsState(
+            targetValue = targetOffset,
+            animationSpec = spring(
+                dampingRatio = 0.78f,
+                stiffness = 430f
+            ),
+            label = "navigation-pill-glide"
+        )
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 12.dp)
+                .offset(x = pillOffset)
+                .size(width = pillWidth, height = 32.dp)
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f))
+        )
     }
 }

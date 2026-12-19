@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +33,7 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
+import com.gebetabirr.ethiopia.presentation.components.staggeredEntrance
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -139,12 +141,17 @@ fun TransactionsScreen(
                 }
             }
 
-            items(
+            itemsIndexed(
                 items = state.filteredTransactions,
-                key = { transaction -> transaction.id }
-            ) { tx ->
+                key = { _, transaction -> transaction.id }
+            ) { index, tx ->
+                val entrance = if (index < 8) {
+                    Modifier.staggeredEntrance(itemKey = tx.id, index = index)
+                } else {
+                    Modifier
+                }
                 TransactionItem(
-                    modifier = Modifier.animateItemPlacement(),
+                    modifier = Modifier.animateItemPlacement().then(entrance),
                     transaction = tx,
                     isInternalTransfer = tx.id in state.internalTransferIds,
                     onEdit = { viewModel.updateTransaction(it) }

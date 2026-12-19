@@ -1,6 +1,5 @@
 package com.gebetabirr.ethiopia.presentation.components
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
@@ -14,11 +13,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 
-/** Adds a quick, restrained press response while preserving the normal ripple and click semantics. */
+/** Adds a tactile press response while preserving ripple, click and accessibility semantics.
+ * The 0.96 press scale is large enough to feel physical, but the high-stiffness spring returns
+ * immediately so the UI never feels heavy.
+ */
 @Composable
 fun Modifier.pressScaleClickable(
     onClick: () -> Unit,
-    pressedScale: Float = 0.985f,
+    pressedScale: Float = 0.96f,
     role: Role? = null
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
@@ -26,8 +28,8 @@ fun Modifier.pressScaleClickable(
     val scale by animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = 0.88f,
+            stiffness = 700f
         ),
         label = "press-scale"
     )

@@ -286,11 +286,13 @@ fun AccountWalletCard(
                                     scaleY = scale
                                 }
                         ) {
-                            Text(
+                            RollingNumberText(
                                 text = CurrencyUtils.formatAmountHidden(account.balance, hidden),
-                                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp),
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
