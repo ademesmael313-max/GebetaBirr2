@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,8 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import java.text.NumberFormat
-import java.util.Currency
 import java.util.Locale
 
 private val HeroGreen = Color(0xFF1E9E6A)
@@ -53,7 +54,6 @@ fun PropFirmHeroCard(state: PropFirmUiState, modifier: Modifier = Modifier) {
     val net = state.insights.netUsd
     val positive = state.insights.isProfit
     val accent = if (positive) HeroGreen else HeroRed
-    val counted = rememberCountUp(net)
     val ready = state.eligiblePayouts
 
     val headline = when (state.headline) {
@@ -101,11 +101,13 @@ fun PropFirmHeroCard(state: PropFirmUiState, modifier: Modifier = Modifier) {
                 }
 
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    moneyText(counted, signed = true),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
+                GebetaOdometerText(
+                    formattedValue = moneyText(net, signed = true),
+                    isHidden = state.balancesHidden,
+                    hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Black),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    numericValue = net
                 )
                 Text(
                     stringResource(R.string.prop_firm_hero_net_caption),
@@ -116,16 +118,18 @@ fun PropFirmHeroCard(state: PropFirmUiState, modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeroPill(
-                        stringResource(R.string.prop_firm_total_spent),
-                        moneyText(state.summary.spentUsd),
-                        HeroRed.copy(alpha = 0.9f),
-                        Modifier.weight(1f)
+                        label = stringResource(R.string.prop_firm_total_spent),
+                        amount = state.summary.spentUsd,
+                        isHidden = state.balancesHidden,
+                        accent = HeroRed.copy(alpha = 0.9f),
+                        modifier = Modifier.weight(1f)
                     )
                     HeroPill(
-                        stringResource(R.string.prop_firm_total_payouts),
-                        moneyText(state.summary.payoutsUsd),
-                        HeroGreen,
-                        Modifier.weight(1f)
+                        label = stringResource(R.string.prop_firm_total_payouts),
+                        amount = state.summary.payoutsUsd,
+                        isHidden = state.balancesHidden,
+                        accent = HeroGreen,
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
@@ -181,7 +185,13 @@ fun FirmAvatarCluster(firmCodes: List<String>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun HeroPill(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
+private fun HeroPill(
+    label: String,
+    amount: Double,
+    isHidden: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
     Box(
         modifier
             .clip(RoundedCornerShape(14.dp))
@@ -194,11 +204,13 @@ private fun HeroPill(label: String, value: String, accent: Color, modifier: Modi
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = accent
+            GebetaOdometerText(
+                formattedValue = moneyText(amount),
+                isHidden = isHidden,
+                hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = accent,
+                numericValue = amount
             )
         }
     }
@@ -213,7 +225,8 @@ private fun HeroPill(label: String, value: String, accent: Color, modifier: Modi
 @Composable
 fun SpendingCard(
     spending: com.gebetabirr.ethiopia.domain.util.PropFirmSpending,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isHidden: Boolean = false
 ) {
     if (!spending.hasMonths) return
     val accent = HeroRed
@@ -254,62 +267,84 @@ fun SpendingCard(
             Spacer(Modifier.height(12.dp))
             // Newest first: the recent months are what the trader can still act on.
             spending.months.takeLast(6).reversed().forEach { month ->
-                val fraction = rememberGrowFraction(
-                    (month.spentUsd / worstSpend).toFloat()
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        monthLabel(month.monthStart),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.width(62.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                key(month.monthStart) {
+                    val fraction = rememberGrowFraction(
+                        (month.spentUsd / worstSpend).toFloat()
                     )
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(18.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            monthLabel(month.monthStart),
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.width(62.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Box(
                             Modifier
-                                .fillMaxWidth(fraction)
+                                .weight(1f)
                                 .height(18.dp)
                                 .clip(RoundedCornerShape(9.dp))
-                                .background(accent.copy(alpha = 0.75f))
-                        )
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(fraction)
+                                    .height(18.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(accent.copy(alpha = 0.75f))
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            modifier = Modifier.width(78.dp)
+                        ) {
+                            GebetaOdometerText(
+                                formattedValue = moneyText(month.spentUsd),
+                                isHidden = isHidden,
+                                hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = accent,
+                                numericValue = month.spentUsd
+                            )
+                            if (month.payoutsUsd > 0.0) {
+                                GebetaOdometerText(
+                                    formattedValue = "+${moneyText(month.payoutsUsd)}",
+                                    isHidden = isHidden,
+                                    hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = HeroGreen,
+                                    numericValue = month.payoutsUsd
+                                )
+                            } else {
+                                Text(
+                                    stringResource(R.string.prop_firm_spending_nothing_back),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.width(78.dp)) {
+                    if (month.spendIncomplete) {
                         Text(
-                            moneyText(month.spentUsd),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = accent
-                        )
-                        Text(
-                            if (month.payoutsUsd > 0.0) "+" + moneyText(month.payoutsUsd)
-                            else stringResource(R.string.prop_firm_spending_nothing_back),
+                            "  " + stringResource(R.string.prop_firm_spending_incomplete),
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (month.payoutsUsd > 0.0) HeroGreen
-                            else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
                 }
-                if (month.spendIncomplete) {
-                    Text(
-                        "  " + stringResource(R.string.prop_firm_spending_incomplete),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
             }
 
             spending.averageMonthlySpendUsd?.let { average ->
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    stringResource(R.string.prop_firm_spending_average, moneyText(average)),
+                    stringResource(
+                        R.string.prop_firm_spending_average,
+                        if (isHidden) stringResource(R.string.balance_hidden_placeholder)
+                        else moneyText(average)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

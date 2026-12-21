@@ -63,6 +63,7 @@ import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentSource
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
+import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
 import java.text.NumberFormat
@@ -261,10 +262,11 @@ internal fun PhaseBreakdownCard(state: PropFirmUiState) {
                     summary.passedAccounts.toString(),
                     Icons.Default.CheckCircle
                 )
-                MiniStat(
-                    stringResource(R.string.prop_firm_payouts),
-                    summary.payoutsUsd.takeIf { it > 0 }?.let { usd(it) } ?: "—",
-                    Icons.Default.Paid
+                MiniOdometerStat(
+                    label = stringResource(R.string.prop_firm_payouts),
+                    amount = summary.payoutsUsd,
+                    isHidden = state.balancesHidden,
+                    icon = Icons.Default.Paid
                 )
             }
         }
@@ -289,6 +291,39 @@ private fun MiniStat(label: String, value: String, icon: androidx.compose.ui.gra
             )
         }
         Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun MiniOdometerStat(
+    label: String,
+    amount: Double,
+    isHidden: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(13.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        GebetaOdometerText(
+            formattedValue = amount.takeIf { it > 0.0 }?.let { usd(it) } ?: "—",
+            isHidden = isHidden,
+            hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+            numericValue = amount
+        )
     }
 }
 

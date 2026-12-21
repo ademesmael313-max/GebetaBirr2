@@ -206,17 +206,22 @@ private fun LazyListScope.overviewItems(state: PropFirmUiState) {
     item(key = "breakeven") {
         BreakevenCard(
             insights = state.insights,
-            purchasesMissingAmount = state.summary.purchasesMissingAmount
+            purchasesMissingAmount = state.summary.purchasesMissingAmount,
+            isHidden = state.balancesHidden
         )
     }
-    item(key = "equity") { EquityCurveCard(points = state.equityCurve) }
+    item(key = "equity") {
+        EquityCurveCard(points = state.equityCurve, isHidden = state.balancesHidden)
+    }
     item(key = "phases") { PhaseBreakdownCard(state = state) }
 }
 
 // ---------------------------------------------------------------- Firms
 
 private fun LazyListScope.firmItems(state: PropFirmUiState) {
-    item(key = "leaderboard") { FirmLeaderboardCard(firms = state.insights.firms) }
+    item(key = "leaderboard") {
+        FirmLeaderboardCard(firms = state.insights.firms, isHidden = state.balancesHidden)
+    }
     if (state.marketingOnlyFirms.isNotEmpty()) {
         item(key = "marketing-only") { MarketingOnlyCard(firms = state.marketingOnlyFirms) }
     }
@@ -228,7 +233,9 @@ private fun LazyListScope.moneyItems(
     state: PropFirmUiState,
     onSetAmount: (Long, Double?) -> Unit
 ) {
-    item(key = "spending") { SpendingCard(spending = state.spending) }
+    item(key = "spending") {
+        SpendingCard(spending = state.spending, isHidden = state.balancesHidden)
+    }
 
     if (state.purchases.isNotEmpty()) {
         item(key = "purchases-header") { PurchasesHeader(state) }

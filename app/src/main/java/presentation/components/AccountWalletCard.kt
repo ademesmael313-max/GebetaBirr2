@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -286,14 +287,20 @@ fun AccountWalletCard(
                                     scaleY = scale
                                 }
                         ) {
-                            RollingNumberText(
-                                text = CurrencyUtils.formatAmountHidden(account.balance, hidden),
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White
+                            key(account.id) {
+                                GebetaOdometerText(
+                                    formattedValue = CurrencyUtils.formatAmount(account.balance),
+                                    isHidden = hidden,
+                                    hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontSize = 26.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    ),
+                                    color = Color.White,
+                                    numericValue = account.balance
                                 )
-                            )
+                            }
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
@@ -381,14 +388,17 @@ fun AccountListRow(
                 )
             }
         }
-        Text(
-            text = CurrencyUtils.formatAmountHidden(account.balance, hidden),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        key(account.id) {
+            GebetaOdometerText(
+                formattedValue = CurrencyUtils.formatAmount(account.balance),
+                isHidden = hidden,
+                hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.widthIn(max = 120.dp),
+                numericValue = account.balance
+            )
+        }
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,

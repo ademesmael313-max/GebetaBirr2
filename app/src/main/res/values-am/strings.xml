@@ -28,6 +28,9 @@
 
     <string name="show_balances">ቀሪ ሂሳቦችን አሳይ</string>
     <string name="hide_balances">ቀሪ ሂሳቦችን ደብቅ</string>
+    <string name="balance_hidden_placeholder">••••••</string>
+    <string name="monthly_credited">በዚህ ወር የገባ</string>
+    <string name="monthly_debited">በዚህ ወር የወጣ</string>
     <string name="switch_state_on">በርቷል</string>
     <string name="switch_state_off">ጠፍቷል</string>
 
