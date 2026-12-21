@@ -23,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,6 +38,7 @@ fun SectionHeader(
     subtitle: String? = null,
     countLabel: String? = null,
     actionLabel: String? = null,
+    actionContentDescription: String? = null,
     onActionClick: (() -> Unit)? = null
 ) {
     Row(
@@ -90,7 +93,15 @@ fun SectionHeader(
         }
 
         if (actionLabel != null && onActionClick != null) {
-            TextButton(onClick = onActionClick, contentPadding = PaddingValues(horizontal = 8.dp)) {
+            TextButton(
+                onClick = onActionClick,
+                modifier = if (actionContentDescription != null) {
+                    Modifier.semantics { contentDescription = actionContentDescription }
+                } else {
+                    Modifier
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp)
+            ) {
                 Text(
                     text = actionLabel,
                     style = MaterialTheme.typography.labelLarge,

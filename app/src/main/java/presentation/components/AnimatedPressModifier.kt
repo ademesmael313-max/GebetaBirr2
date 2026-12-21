@@ -21,7 +21,8 @@ import androidx.compose.ui.semantics.Role
 fun Modifier.pressScaleClickable(
     onClick: () -> Unit,
     pressedScale: Float = 0.96f,
-    role: Role? = null
+    role: Role? = null,
+    enabled: Boolean = true
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -40,6 +41,7 @@ fun Modifier.pressScaleClickable(
             scaleY = scale
         }
         .clickable(
+            enabled = enabled,
             interactionSource = interactionSource,
             indication = LocalIndication.current,
             role = role,

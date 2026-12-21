@@ -1,8 +1,14 @@
 package com.gebetabirr.ethiopia.presentation.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -65,7 +72,9 @@ fun AccountWalletCard(
     logoSwipeOffset: Float = 0f,
     isSelected: Boolean = false,
     playBalanceReveal: Boolean = false,
-    sharedTransition: SharedCardTransitionContext? = null
+    sharedTransition: SharedCardTransitionContext? = null,
+    deckTransition: SharedCardTransitionContext? = null,
+    clickEnabled: Boolean = true
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val clipboard = LocalClipboardManager.current
@@ -98,19 +107,25 @@ fun AccountWalletCard(
         listOf(lerp(brand, Color.Black, 0.24f), lerp(brand, Color.Black, 0.56f))
     )
     val displayName = when (bankInfo.code) {
-        "CBE" -> "CBE"
-        "TELEBIRR" -> "Telebirr"
-        "MPESA" -> "M-PESA"
-        "CBEBIRR" -> "CBE Birr"
+        "CBE" -> stringResource(R.string.bank_display_cbe)
+        "TELEBIRR" -> stringResource(R.string.bank_display_telebirr)
+        "MPESA" -> stringResource(R.string.bank_display_mpesa)
+        "CBEBIRR" -> stringResource(R.string.bank_display_cbe_birr)
         else -> bankInfo.name
     }
     val displayMask = displayAccountMask(account.accountMask)
-    val cardShape = sharedCardShape(transition = sharedTransition, expanded = false)
+    val cardShape = sharedCardShape(
+        transition = sharedTransition,
+        expanded = false,
+        collapsedCornerRadius = 24.dp
+    )
+    val deckCardShape = RoundedCornerShape(24.dp)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(202.dp)
+            .shadow(elevation = 2.dp, shape = deckCardShape, clip = false)
             .graphicsLayer {
                 rotationY = -normalizedLogoOffset * 6f
                 val pageScale = 1f - abs(normalizedLogoOffset) * 0.025f
@@ -124,9 +139,16 @@ fun AccountWalletCard(
                 clipShape = cardShape,
                 zIndexInOverlay = 0f
             )
-            .clip(cardShape)
+            .sharedBoundsTransition(
+                transition = deckTransition,
+                key = AccountDeckFanOutKeys.card(account.id),
+                clipShape = deckCardShape,
+                zIndexInOverlay = 1f
+            )
+            .clip(deckCardShape)
             .background(gradient)
-            .pressScaleClickable(onClick = onClick)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), deckCardShape)
+            .pressScaleClickable(onClick = onClick, enabled = clickEnabled)
     ) {
         CardSelectionSheen(
             key = account.id,
@@ -350,7 +372,7 @@ fun AccountWalletCard(
                         .clip(RoundedCornerShape(50))
                         .background(Color.White.copy(alpha = 0.18f))
                         .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(50))
-                        .clickable(onClick = onClick)
+                        .clickable(enabled = clickEnabled, onClick = onClick)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -381,23 +403,50 @@ fun AccountListRow(
     hidden: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    sharedTransition: SharedCardTransitionContext? = null
+    sharedTransition: SharedCardTransitionContext? = null,
+    deckTransition: SharedCardTransitionContext? = null,
+    lastUpdatedLabel: String? = null,
+    clickEnabled: Boolean = true
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val visibleMask = displayAccountMask(account.accountMask)
+    val rowShape = RoundedCornerShape(16.dp)
+    val deckShape = if (deckTransition != null) {
+        sharedCardShape(
+            transition = deckTransition,
+            expanded = true,
+            collapsedCornerRadius = 24.dp,
+            expandedCornerRadius = 16.dp
+        )
+    } else {
+        rowShape
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .pressScaleClickable(onClick = onClick)
+            .heightIn(min = 68.dp)
+            .pressScaleClickable(onClick = onClick, enabled = clickEnabled)
             .sharedBoundsTransition(
                 transition = sharedTransition,
                 key = SharedCardKeys.providerCard(account.id),
-                clipShape = RoundedCornerShape(20.dp),
+                clipShape = rowShape,
                 zIndexInOverlay = 0f
             )
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .sharedBoundsTransition(
+                transition = deckTransition,
+                key = AccountDeckFanOutKeys.card(account.id),
+                clipShape = deckShape,
+                zIndexInOverlay = 1f
+            )
+            .clip(deckShape)
+            .background(MaterialTheme.colorScheme.surface, deckShape)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                shape = deckShape
+            )
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         BankLogoImage(
@@ -432,6 +481,29 @@ fun AccountListRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            AnimatedContent(
+                targetState = lastUpdatedLabel,
+                transitionSpec = {
+                    (
+                        fadeIn(animationSpec = tween(170)) +
+                            slideInVertically(animationSpec = tween(180)) { height -> height / 2 }
+                    ) togetherWith (
+                        fadeOut(animationSpec = tween(120)) +
+                            slideOutVertically(animationSpec = tween(150)) { height -> -height / 2 }
+                    )
+                },
+                label = "account-last-updated-${account.id}"
+            ) { updatedLabel ->
+                if (updatedLabel != null) {
+                    Text(
+                        text = updatedLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
         key(account.id) {
