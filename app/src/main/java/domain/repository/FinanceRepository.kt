@@ -45,6 +45,9 @@ interface FinanceRepository {
 
     suspend fun dismissReviewedSms(reviewId: Long)
 
+    /** Reverses the most recent approval or dismissal for this review item while Undo is available. */
+    suspend fun undoLastSmsReviewAction(reviewId: Long)
+
     suspend fun updateTransaction(transaction: BankTransaction)
 
     suspend fun processParsedSms(parsed: ParsedSms)

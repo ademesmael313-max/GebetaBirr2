@@ -27,6 +27,9 @@ interface SmsReviewDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: SmsReviewEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun restore(item: SmsReviewEntity): Long
+
     @Query("DELETE FROM sms_review WHERE id = :id")
     suspend fun deleteById(id: Long)
 

@@ -40,6 +40,19 @@ class FinanceRepositoryImpl @Inject constructor(
     private val ownMaskSeen = ConcurrentHashMap<String, MutableSet<String>>()
     private val counterpartyMaskSeen = ConcurrentHashMap<String, MutableSet<String>>()
     private val transactionInsertMutex = Mutex()
+    private var latestSmsReviewUndo: SmsReviewUndoSnapshot? = null
+
+    private sealed interface SmsReviewUndoSnapshot {
+        val review: SmsReviewEntity
+
+        data class Dismissed(override val review: SmsReviewEntity) : SmsReviewUndoSnapshot
+
+        data class Imported(
+            override val review: SmsReviewEntity,
+            val previousTransaction: TransactionEntity?,
+            val insertedTransactionId: Long?
+        ) : SmsReviewUndoSnapshot
+    }
 
     override fun getAllAccounts(): Flow<List<BankAccount>> =
         accountDao.getAllAccounts().map { rows ->
@@ -115,22 +128,23 @@ class FinanceRepositoryImpl @Inject constructor(
         counterpartyName: String?,
         counterpartyMask: String?
     ) {
-        val pending = smsReviewDao.getById(reviewId) ?: return
-        if (BankRegistry.shouldIgnoreSmsSender(pending.sender)) {
-            smsReviewDao.deleteById(reviewId)
-            return
-        }
-        val canonical = chooseCanonicalAccount(accountDao.getAccountsByBankOnce(bankCode))
-        val description = pending.body.replace(Regex("\\s+"), " ").trim().take(80)
-        val cleanedName = counterpartyName?.trim()?.takeIf { it.isNotEmpty() }
-        val cleanedMask = counterpartyMask?.trim()?.takeIf { it.isNotEmpty() }
-        val accountHolderName = smsParser.extractAccountHolderName(pending.body)
-
         transactionInsertMutex.withLock {
+            val pending = smsReviewDao.getById(reviewId) ?: return@withLock
+            if (BankRegistry.shouldIgnoreSmsSender(pending.sender)) {
+                smsReviewDao.deleteById(reviewId)
+                latestSmsReviewUndo = SmsReviewUndoSnapshot.Dismissed(pending)
+                return@withLock
+            }
+            val canonical = chooseCanonicalAccount(accountDao.getAccountsByBankOnce(bankCode))
+            val description = pending.body.replace(Regex("\\s+"), " ").trim().take(80)
+            val cleanedName = counterpartyName?.trim()?.takeIf { it.isNotEmpty() }
+            val cleanedMask = counterpartyMask?.trim()?.takeIf { it.isNotEmpty() }
+            val accountHolderName = smsParser.extractAccountHolderName(pending.body)
             val existing = transactionDao.findBySmsMessage(pending.body, pending.timestamp)
             val accountMask = canonical?.accountMask
                 ?: if (existing?.bankCode == bankCode) existing.accountMask else UNKNOWN_MASK
-            if (existing != null) {
+
+            val insertedTransactionId = if (existing != null) {
                 transactionDao.updateCorrection(
                     id = existing.id,
                     bankCode = bankCode,
@@ -142,6 +156,7 @@ class FinanceRepositoryImpl @Inject constructor(
                     counterpartyMask = cleanedMask,
                     accountHolderName = accountHolderName
                 )
+                null
             } else {
                 transactionDao.insert(
                     TransactionEntity(
@@ -159,12 +174,40 @@ class FinanceRepositoryImpl @Inject constructor(
                     )
                 )
             }
+            smsReviewDao.deleteById(reviewId)
+            latestSmsReviewUndo = SmsReviewUndoSnapshot.Imported(
+                review = pending,
+                previousTransaction = existing,
+                insertedTransactionId = insertedTransactionId
+            )
         }
-        smsReviewDao.deleteById(reviewId)
     }
 
     override suspend fun dismissReviewedSms(reviewId: Long) {
-        smsReviewDao.deleteById(reviewId)
+        transactionInsertMutex.withLock {
+            val pending = smsReviewDao.getById(reviewId) ?: return@withLock
+            smsReviewDao.deleteById(reviewId)
+            latestSmsReviewUndo = SmsReviewUndoSnapshot.Dismissed(pending)
+        }
+    }
+
+    override suspend fun undoLastSmsReviewAction(reviewId: Long) {
+        transactionInsertMutex.withLock {
+            val undo = latestSmsReviewUndo?.takeIf { it.review.id == reviewId } ?: return@withLock
+            when (undo) {
+                is SmsReviewUndoSnapshot.Dismissed -> smsReviewDao.restore(undo.review)
+                is SmsReviewUndoSnapshot.Imported -> {
+                    val previousTransaction = undo.previousTransaction
+                    if (previousTransaction != null) {
+                        transactionDao.insert(previousTransaction)
+                    } else {
+                        undo.insertedTransactionId?.let { transactionDao.deleteById(it) }
+                    }
+                    smsReviewDao.restore(undo.review)
+                }
+            }
+            latestSmsReviewUndo = null
+        }
     }
 
     override suspend fun updateTransaction(transaction: BankTransaction) {
