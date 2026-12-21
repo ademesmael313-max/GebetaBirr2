@@ -135,7 +135,7 @@ fun Modifier.sharedElementTransition(
 
     return with(transition.sharedTransitionScope) {
         this@sharedElementTransition.sharedElement(
-            sharedContentState = rememberSharedContentState(key),
+            state = rememberSharedContentState(key),
             animatedVisibilityScope = transition.animatedVisibilityScope,
             boundsTransform = { _, _ ->
                 spring(dampingRatio = 0.88f, stiffness = 440f)
