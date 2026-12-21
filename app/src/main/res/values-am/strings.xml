@@ -16,6 +16,7 @@
     <string name="no_accounts_title">ገና ምንም ሂሳብ የለም</string>
     <string name="no_accounts_subtitle">የሂሳብ ቀሪ ሂሳቦችን ለማግኘት የባንክ ኤስኤምኤሶችን ይቃኙ። የክሪፕቶ ቀሪ ሂሳቦች በተለየ ክትትል ይታያሉ።</string>
     <string name="scan_sms">ኤስኤምኤስ ይቃኙ</string>
+    <string name="scanning_sms">በመቃኘት ላይ</string>
     <string name="tab_all">ሁሉም</string>
     <string name="tab_banks">ባንኮች</string>
 

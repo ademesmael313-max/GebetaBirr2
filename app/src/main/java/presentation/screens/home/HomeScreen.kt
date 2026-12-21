@@ -1,15 +1,16 @@
 package com.gebetabirr.ethiopia.presentation.screens.home
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,9 +60,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
@@ -106,29 +110,11 @@ fun HomeScreen(
         }
     }
 
-    // Keep the scan animation idle unless a scan is actually running.
-    val rotation = if (state.isScanning) {
-        val infiniteTransition = rememberInfiniteTransition(label = "scan")
-        val angle by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "rotation"
-        )
-        angle
-    } else {
-        0f
-    }
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             DashboardTopBar(
                 isScanning = state.isScanning,
-                rotation = rotation,
                 balancesHidden = state.hidden,
                 onToggleHidden = viewModel::toggleHidden,
                 onScan = viewModel::scanInbox
@@ -303,6 +289,7 @@ fun HomeScreen(
             onContinueToEntry = {
                 manualEntryType = TransactionType.DEBIT
                 manualEntryDescription = "Receipt"
+                showReceiptCapture = false
                 showManualEntry = true
             },
             onDismiss = { showReceiptCapture = false }
@@ -326,7 +313,6 @@ fun HomeScreen(
 @Composable
 private fun DashboardTopBar(
     isScanning: Boolean,
-    rotation: Float,
     balancesHidden: Boolean,
     onToggleHidden: () -> Unit,
     onScan: () -> Unit
@@ -345,12 +331,16 @@ private fun DashboardTopBar(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = stringResource(R.string.dashboard_title),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             IconButton(onClick = onToggleHidden) {
@@ -366,22 +356,65 @@ private fun DashboardTopBar(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            val scanButtonWidth by animateDpAsState(
+                targetValue = if (isScanning) 108.dp else 44.dp,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 480f),
+                label = "scan-button-width"
+            )
+            val scanButtonCorner by animateDpAsState(
+                targetValue = if (isScanning) 22.dp else 15.dp,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 560f),
+                label = "scan-button-corner"
+            )
+            val scanDescription = stringResource(
+                if (isScanning) R.string.scanning_sms else R.string.scan_sms
+            )
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(15.dp))
+                    .width(scanButtonWidth)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(scanButtonCorner))
                     .background(MaterialTheme.colorScheme.primaryContainer)
-                    .clickable(enabled = !isScanning, onClick = onScan),
+                    .clickable(enabled = !isScanning, onClick = onScan)
+                    .semantics { contentDescription = scanDescription },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = stringResource(R.string.scan_sms),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .then(if (isScanning) Modifier.rotate(rotation) else Modifier)
-                )
+                AnimatedContent(
+                    targetState = isScanning,
+                    contentAlignment = Alignment.Center,
+                    transitionSpec = {
+                        (fadeIn(tween(140)) + scaleIn(initialScale = 0.78f, animationSpec = tween(180))) togetherWith
+                            (fadeOut(tween(110)) + scaleOut(targetScale = 0.84f, animationSpec = tween(140)))
+                    },
+                    label = "scan-button-progress-morph"
+                ) { scanning ->
+                    if (scanning) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                strokeWidth = 2.dp
+                            )
+                            Text(
+                                text = stringResource(R.string.scanning_sms),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
         }
     }

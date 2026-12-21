@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.rotate
@@ -72,14 +73,22 @@ fun ContextualActionDial(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .offset(x = offsetX, y = offsetY),
-                enter = fadeIn(tween(180, delayMillis = index * 65)) +
-                    scaleIn(tween(220, delayMillis = index * 65)) +
+                enter = fadeIn(tween(180, delayMillis = index * 26)) +
+                    scaleIn(
+                        animationSpec = tween(220, delayMillis = index * 26),
+                        initialScale = 0.78f,
+                        transformOrigin = TransformOrigin(1f, 1f)
+                    ) +
                     slideInVertically(
-                        animationSpec = tween(220, delayMillis = index * 65),
+                        animationSpec = tween(220, delayMillis = index * 26),
                         initialOffsetY = { it / 2 }
                     ),
-                exit = fadeOut(tween(110)) + scaleOut(tween(110)) +
-                    slideOutVertically(tween(110), targetOffsetY = { it / 3 })
+                exit = fadeOut(tween(110)) +
+                    scaleOut(
+                        animationSpec = tween(110),
+                        targetScale = 0.82f,
+                        transformOrigin = TransformOrigin(1f, 1f)
+                    ) + slideOutVertically(tween(110), targetOffsetY = { it / 3 })
             ) {
                 Surface(
                     onClick = {

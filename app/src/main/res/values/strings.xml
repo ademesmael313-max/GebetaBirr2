@@ -18,6 +18,7 @@
     <string name="no_accounts_title">No Accounts Yet</string>
     <string name="no_accounts_subtitle">Scan your bank SMS to find account balances. Crypto balances stay in their own tracker.</string>
     <string name="scan_sms">Scan SMS Inbox</string>
+    <string name="scanning_sms">Scanning</string>
     <string name="tab_all">All</string>
     <string name="tab_banks">Banks</string>
 
