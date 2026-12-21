@@ -120,6 +120,18 @@
     <string name="statement_export_description">Create a polished statement with this provider’s logo, account balance, and transaction history. It is generated from SMS records saved on this phone, not issued by the provider.</string>
     <string name="save_statement_pdf">Save as PDF</string>
     <string name="save_statement_excel">Save as Excel (.xlsx)</string>
+    <string name="statement_export_filename_base">%1$s_statement_%2$s</string>
+    <string name="export_preview_filename">sample.pdf</string>
+    <string name="exporting">Exporting…</string>
+    <string name="export_saved_to_device">Saved to device</string>
+    <string name="export_saved_accessibility">Saved to device: %1$s</string>
+    <string name="export_open">Open</string>
+    <string name="export_share">Share</string>
+    <string name="export_retry">Retry</string>
+    <string name="export_failed">Export failed. Please try again.</string>
+    <string name="export_open_unavailable">No app is available to open this file.</string>
+    <string name="export_share_unavailable">Could not share this file. Please try again.</string>
+    <string name="export_share_chooser_title">Share exported file</string>
     <string name="statement_creating">Creating statement</string>
     <string name="statement_please_wait">Preparing your file…</string>
     <string name="statement_saved">Statement saved.</string>
@@ -248,6 +260,7 @@
     <string name="rescan_sms">Rescan SMS Inbox</string>
     <string name="export_csv">Export CSV</string>
     <string name="export_csv_desc">Download transaction history</string>
+    <string name="csv_export_filename">gebeta_birr_export.csv</string>
     <string name="load_demo">Load Demo Data</string>
     <string name="load_demo_desc">Add sample Ethiopian bank data</string>
     <string name="clear_data">Clear All Data</string>

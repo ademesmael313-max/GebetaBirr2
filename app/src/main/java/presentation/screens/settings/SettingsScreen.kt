@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,7 +52,6 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContactMail
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OpenInNew
@@ -97,10 +97,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.presentation.components.ExportUiState
+import com.gebetabirr.ethiopia.presentation.components.GebetaExportStatusButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
+import com.gebetabirr.ethiopia.util.ExportFileActions
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -108,6 +111,7 @@ private const val INSTAGRAM_URL = "https://www.instagram.com/adem_44474"
 private const val INSTAGRAM_HANDLE = "@adem_44474"
 private const val GITHUB_URL = "https://github.com/ademesmael313-max"
 private const val GITHUB_HANDLE = "ademesmael313-max"
+private const val CSV_EXPORT_MIME_TYPE = "text/csv"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -136,10 +140,56 @@ fun SettingsScreen(
         }
     }
 
+    val csvExportSuggestedName = stringResource(R.string.csv_export_filename)
+    var csvExportState by remember { mutableStateOf<ExportUiState>(ExportUiState.Idle) }
+    var csvExportUri by remember { mutableStateOf<Uri?>(null) }
+    var csvExportFileName by remember(csvExportSuggestedName) {
+        mutableStateOf(csvExportSuggestedName)
+    }
     val csvLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv")
+        contract = ActivityResultContracts.CreateDocument(CSV_EXPORT_MIME_TYPE)
     ) { uri ->
-        uri?.let { viewModel.exportCsv(it) }
+        uri?.let { selectedUri ->
+            csvExportUri = null
+            csvExportState = ExportUiState.Exporting
+            viewModel.exportCsv(selectedUri, csvExportSuggestedName) { result ->
+                result.fold(
+                    onSuccess = { fileName ->
+                        csvExportFileName = fileName
+                        csvExportUri = selectedUri
+                        csvExportState = ExportUiState.Success(
+                            csvExportFileName,
+                            CSV_EXPORT_MIME_TYPE
+                        )
+                    },
+                    onFailure = { error ->
+                        Log.e("SettingsScreen", "Could not export CSV", error)
+                        csvExportState = ExportUiState.Error(R.string.export_failed)
+                    }
+                )
+            }
+        }
+    }
+
+    fun launchCsvPicker() {
+        csvLauncher.launch(csvExportSuggestedName)
+    }
+
+    fun openSavedCsv() {
+        val success = csvExportState as? ExportUiState.Success ?: return
+        val uri = csvExportUri ?: return
+        if (!ExportFileActions.open(context, uri, success.mimeType)) {
+            Toast.makeText(context, R.string.export_open_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun shareSavedCsv() {
+        val success = csvExportState as? ExportUiState.Success ?: return
+        val uri = csvExportUri ?: return
+        val chooserTitle = context.getString(R.string.export_share_chooser_title)
+        if (!ExportFileActions.share(context, uri, success.mimeType, chooserTitle)) {
+            Toast.makeText(context, R.string.export_share_unavailable, Toast.LENGTH_SHORT).show()
+        }
     }
     var notificationAccessGranted by remember(context) {
         mutableStateOf(
@@ -341,11 +391,17 @@ fun SettingsScreen(
                             subtitle = "${state.accountCount} accounts, ${state.transactionCount} transactions",
                             onClick = { viewModel.rescanInbox() }
                         )
-                        SettingsRow(
-                            icon = Icons.Default.Download,
-                            title = stringResource(R.string.export_csv),
-                            subtitle = stringResource(R.string.export_csv_desc),
-                            onClick = { csvLauncher.launch("gebeta_birr_export.csv") }
+                        GebetaExportStatusButton(
+                            state = csvExportState,
+                            exportLabel = stringResource(R.string.export_csv),
+                            supportingText = stringResource(R.string.export_csv_desc),
+                            onExportClick = ::launchCsvPicker,
+                            onOpenClick = ::openSavedCsv,
+                            onShareClick = ::shareSavedCsv,
+                            onRetryClick = ::launchCsvPicker,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                         SettingsRow(
                             icon = Icons.Default.Science,

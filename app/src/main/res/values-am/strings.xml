@@ -116,6 +116,18 @@
     <string name="statement_export_description">የአገልግሎት ሰጪውን አርማ፣ ቀሪ ሂሳብና የግብይት ታሪክ የያዘ ቆንጆ መግለጫ ይፍጠሩ። ይህ በስልኩ ላይ ከተቀመጡ የኤስኤምኤስ መዝገቦች የተዘጋጀ ነው፤ በአገልግሎት ሰጪው የተሰጠ አይደለም።</string>
     <string name="save_statement_pdf">እንደ PDF ያስቀምጡ</string>
     <string name="save_statement_excel">እንደ Excel (.xlsx) ያስቀምጡ</string>
+    <string name="statement_export_filename_base">%1$s_መግለጫ_%2$s</string>
+    <string name="export_preview_filename">sample.pdf</string>
+    <string name="exporting">ወደ ውጭ በመላክ ላይ…</string>
+    <string name="export_saved_to_device">ወደ መሣሪያ ተቀምጧል</string>
+    <string name="export_saved_accessibility">%1$s ወደ መሣሪያ ተቀምጧል</string>
+    <string name="export_open">ክፈት</string>
+    <string name="export_share">አጋራ</string>
+    <string name="export_retry">እንደገና ሞክር</string>
+    <string name="export_failed">ወደ ውጭ ማስቀመጥ አልተሳካም። እንደገና ይሞክሩ።</string>
+    <string name="export_open_unavailable">ይህን ፋይል ለመክፈት የሚችል መተግበሪያ አልተገኘም።</string>
+    <string name="export_share_unavailable">ይህን ፋይል ማጋራት አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="export_share_chooser_title">ወደ ውጭ የተላከውን ፋይል አጋራ</string>
     <string name="statement_creating">መግለጫ በመፍጠር ላይ</string>
     <string name="statement_please_wait">ፋይሉ እስኪዘጋጅ ይጠብቁ…</string>
     <string name="statement_saved">መግለጫው ተቀምጧል።</string>
@@ -240,6 +252,7 @@
     <string name="rescan_sms">ኤስኤምኤስ እንደገና ይቃኙ</string>
     <string name="export_csv">CSV ወደ ውጭ ላኩ</string>
     <string name="export_csv_desc">የግብይት ታሪክ ያውርዱ</string>
+    <string name="csv_export_filename">gebeta_birr_export.csv</string>
     <string name="load_demo">ናሙና መረጃ ጫኑ</string>
     <string name="load_demo_desc">የናሙና የኢትዮጵያ ባንክ መረጃ ያክሉ</string>
     <string name="clear_data">ሁሉንም መረጃ ያጽዱ</string>

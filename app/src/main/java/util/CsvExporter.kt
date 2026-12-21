@@ -4,13 +4,16 @@ import android.content.Context
 import android.net.Uri
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import java.io.IOException
 import java.io.OutputStreamWriter
 
 object CsvExporter {
 
     fun exportToUri(context: Context, uri: Uri, transactions: List<BankTransaction>) {
-        context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-            val writer = OutputStreamWriter(outputStream)
+        val outputStream = context.contentResolver.openOutputStream(uri)
+            ?: throw IOException("Could not open the selected CSV destination")
+        outputStream.use { stream ->
+            val writer = OutputStreamWriter(stream)
             writer.write("Date,Bank,Account,Type,Amount,Description,Balance\n")
             for (tx in transactions) {
                 val bankName = BankRegistry.findByCode(tx.bankCode)?.name ?: tx.bankCode
