@@ -268,6 +268,11 @@
 
     <string name="enter_pin">ፒን ያስገቡ</string>
     <string name="incorrect_pin">ስህተት ፒን። እንደገና ይሞክሩ።</string>
+    <string name="unlocking">በመክፈት ላይ…</string>
+    <string name="pin_progress_accessibility">ከ4 የፒን አሃዞች %1$d ገብተዋል</string>
+    <string name="pin_digit_accessibility">አሃዝ %1$d</string>
+    <string name="delete_pin_digit">የመጨረሻውን የፒን አሃዝ ሰርዝ</string>
+    <string name="use_biometric">የባዮሜትሪክ ማረጋገጫን ይጠቀሙ</string>
     <string name="change_pin">ፒን ያዘጋጁ ወይም ይቀይሩ</string>
     <string name="pin_is_set">ባለአራት አሃዝ ፒን ተዘጋጅቷል</string>
     <string name="pin_not_set">የመተግበሪያ ቁልፍን ከማብራትዎ በፊት ባለአራት አሃዝ ፒን ያዘጋጁ</string>
