@@ -37,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.presentation.components.BankLogoImage
+import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
@@ -160,11 +162,18 @@ fun BankDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = CurrencyUtils.formatBalance(account.balance, state.hidden),
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    key(account.id) {
+                        GebetaOdometerText(
+                            formattedValue = "${stringResource(R.string.currency_etb_code)} ${CurrencyUtils.formatAmount(account.balance)}",
+                            isHidden = state.hidden,
+                            hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            numericValue = account.balance
+                        )
+                    }
                 }
             }
 
@@ -202,12 +211,18 @@ fun BankDetailScreen(
                         colors = CardDefaults.cardColors(containerColor = CreditGreen.copy(alpha = 0.1f))
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Credited", style = MaterialTheme.typography.labelSmall, color = CreditGreen)
                             Text(
-                                "+${CurrencyUtils.formatAmount(state.monthCredit)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                stringResource(R.string.monthly_credited),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = CreditGreen
+                            )
+                            GebetaOdometerText(
+                                formattedValue = "+${CurrencyUtils.formatAmount(state.monthCredit)}",
+                                isHidden = state.hidden,
+                                hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = CreditGreen,
+                                numericValue = state.monthCredit
                             )
                         }
                     }
@@ -217,12 +232,18 @@ fun BankDetailScreen(
                         colors = CardDefaults.cardColors(containerColor = DebitRed.copy(alpha = 0.1f))
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Debited", style = MaterialTheme.typography.labelSmall, color = DebitRed)
                             Text(
-                                "-${CurrencyUtils.formatAmount(state.monthDebit)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                stringResource(R.string.monthly_debited),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = DebitRed
+                            )
+                            GebetaOdometerText(
+                                formattedValue = "-${CurrencyUtils.formatAmount(state.monthDebit)}",
+                                isHidden = state.hidden,
+                                hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = DebitRed,
+                                numericValue = state.monthDebit
                             )
                         }
                     }

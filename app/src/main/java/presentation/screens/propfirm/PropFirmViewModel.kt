@@ -45,6 +45,7 @@ enum class PropFirmHeadline {
 data class PropFirmUiState(
     val consentGranted: Boolean = false,
     val lastImportAt: Long = 0L,
+    val balancesHidden: Boolean = false,
     val accounts: List<PropFirmAccount> = emptyList(),
     val payments: List<PropFirmPayment> = emptyList(),
     val events: List<PropFirmEvent> = emptyList(),
@@ -137,7 +138,8 @@ class PropFirmViewModel @Inject constructor(
                 repository.observePayments(),
                 repository.observeEvents(),
                 repository.observeSummary(),
-                repository.observeInsights()
+                repository.observeInsights(),
+                prefs.areBalancesHidden
             ) { values ->
                 @Suppress("UNCHECKED_CAST")
                 val consent = values[0] as Boolean
@@ -147,9 +149,11 @@ class PropFirmViewModel @Inject constructor(
                 val events = values[4] as List<PropFirmEvent>
                 val summary = values[5] as PropFirmSummary
                 val insights = values[6] as PropFirmInsights
+                val balancesHidden = values[7] as Boolean
                 _uiState.value.copy(
                     consentGranted = consent,
                     lastImportAt = lastImport,
+                    balancesHidden = balancesHidden,
                     accounts = accounts,
                     payments = payments,
                     events = events,

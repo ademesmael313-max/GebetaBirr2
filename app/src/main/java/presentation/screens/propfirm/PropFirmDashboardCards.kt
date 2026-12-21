@@ -25,6 +25,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import com.gebetabirr.ethiopia.domain.util.PayoutStanding
 import com.gebetabirr.ethiopia.domain.util.PropFirmEquityPoint
 import com.gebetabirr.ethiopia.domain.util.PropFirmFirmResult
@@ -64,7 +66,12 @@ private val RED = Color(0xFFC62828)
  * beat one expensive one - so it is shown even when it is not flattering.
  */
 @Composable
-fun BreakevenCard(insights: PropFirmInsights, purchasesMissingAmount: Int) {
+fun BreakevenCard(
+    insights: PropFirmInsights,
+    purchasesMissingAmount: Int,
+    isHidden: Boolean = false
+) {
+    val hiddenAmount = stringResource(R.string.balance_hidden_placeholder)
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
@@ -94,9 +101,15 @@ fun BreakevenCard(insights: PropFirmInsights, purchasesMissingAmount: Int) {
             Spacer(Modifier.height(6.dp))
             Text(
                 if (insights.isProfit) {
-                    stringResource(R.string.prop_firm_breakeven_ahead, money(insights.netUsd))
+                    stringResource(
+                        R.string.prop_firm_breakeven_ahead,
+                        if (isHidden) hiddenAmount else money(insights.netUsd)
+                    )
                 } else {
-                    stringResource(R.string.prop_firm_breakeven_behind, money(-insights.netUsd))
+                    stringResource(
+                        R.string.prop_firm_breakeven_behind,
+                        if (isHidden) hiddenAmount else money(-insights.netUsd)
+                    )
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -106,7 +119,10 @@ fun BreakevenCard(insights: PropFirmInsights, purchasesMissingAmount: Int) {
             insights.costPerFundedAccount?.let { cost ->
                 Spacer(Modifier.height(10.dp))
                 InfoLine(
-                    stringResource(R.string.prop_firm_cost_per_funded, money(cost))
+                    stringResource(
+                        R.string.prop_firm_cost_per_funded,
+                        if (isHidden) hiddenAmount else money(cost)
+                    )
                 )
             }
             if (insights.accountsInPlay > 0) {
@@ -124,7 +140,7 @@ fun BreakevenCard(insights: PropFirmInsights, purchasesMissingAmount: Int) {
                         InfoLine(
                             stringResource(
                                 R.string.prop_firm_best_payout,
-                                money(best),
+                                if (isHidden) hiddenAmount else money(best),
                                 PropFirmRegistry.displayName(firm)
                             )
                         )
@@ -157,7 +173,7 @@ private fun InfoLine(text: String) {
  * from has paid you nothing in six attempts".
  */
 @Composable
-fun FirmLeaderboardCard(firms: List<PropFirmFirmResult>) {
+fun FirmLeaderboardCard(firms: List<PropFirmFirmResult>, isHidden: Boolean = false) {
     if (firms.isEmpty()) return
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -191,16 +207,19 @@ fun FirmLeaderboardCard(firms: List<PropFirmFirmResult>) {
             Spacer(Modifier.height(12.dp))
 
             firms.forEachIndexed { index, firm ->
-                FirmRow(firm = firm, rank = index + 1)
-                if (index != firms.lastIndex) Spacer(Modifier.height(10.dp))
+                key(firm.firmCode) {
+                    FirmRow(firm = firm, rank = index + 1, isHidden = isHidden)
+                    if (index != firms.lastIndex) Spacer(Modifier.height(10.dp))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun FirmRow(firm: PropFirmFirmResult, rank: Int) {
+private fun FirmRow(firm: PropFirmFirmResult, rank: Int, isHidden: Boolean) {
     val color = if (firm.isProfit) GREEN else RED
+    val hiddenAmount = stringResource(R.string.balance_hidden_placeholder)
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -229,17 +248,19 @@ private fun FirmRow(firm: PropFirmFirmResult, rank: Int) {
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    signed(firm.netUsd),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = color
+                GebetaOdometerText(
+                    formattedValue = signed(firm.netUsd),
+                    isHidden = isHidden,
+                    hiddenPlaceholder = hiddenAmount,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = color,
+                    numericValue = firm.netUsd
                 )
                 Text(
                     stringResource(
                         R.string.prop_firm_leaderboard_inout,
-                        money(firm.spentUsd),
-                        money(firm.payoutsUsd)
+                        if (isHidden) hiddenAmount else money(firm.spentUsd),
+                        if (isHidden) hiddenAmount else money(firm.payoutsUsd)
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -268,7 +289,7 @@ private fun FirmRow(firm: PropFirmFirmResult, rank: Int) {
  * story: a line that only turns up in month five says more than any total.
  */
 @Composable
-fun EquityCurveCard(points: List<PropFirmEquityPoint>) {
+fun EquityCurveCard(points: List<PropFirmEquityPoint>, isHidden: Boolean = false) {
     if (points.size < 2) return
     val lineColor = if (points.last().cumulativeUsd >= 0) GREEN else RED
     val zeroColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
@@ -361,11 +382,13 @@ fun EquityCurveCard(points: List<PropFirmEquityPoint>) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    signed(points.last().cumulativeUsd),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = lineColor
+                GebetaOdometerText(
+                    formattedValue = signed(points.last().cumulativeUsd),
+                    isHidden = isHidden,
+                    hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = lineColor,
+                    numericValue = points.last().cumulativeUsd
                 )
                 Text(
                     formatDate(points.last().at),
