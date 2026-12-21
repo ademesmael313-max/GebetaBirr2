@@ -16,15 +16,17 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,12 +39,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 
 /** Page-specific action rendered in the expanding quick-action dial. */
 data class QuickDialAction(
@@ -52,9 +59,55 @@ data class QuickDialAction(
 )
 
 @Composable
+fun GebetaEntryActionPill(
+    action: QuickDialAction,
+    onClick: () -> Unit,
+    sharedTransition: SharedCardTransitionContext? = null,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.sharedBoundsTransition(
+            transition = sharedTransition,
+            key = MorphingEntrySheetKeys.forAction(action.key),
+            clipShape = RectangleShape,
+            boundsDampingRatio = 0.78f,
+            boundsStiffness = 360f
+        ),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
+    ) {
+        Row(
+            modifier = Modifier
+                .widthIn(min = 132.dp, max = 160.dp)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Icon(
+                imageVector = action.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(19.dp)
+            )
+            Text(
+                text = action.label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 fun ContextualActionDial(
     actions: List<QuickDialAction>,
-    onAction: (String) -> Unit
+    onAction: (String) -> Unit,
+    sharedTransition: SharedCardTransitionContext? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     val iconRotation by animateFloatAsState(
@@ -98,37 +151,21 @@ fun ContextualActionDial(
                         transformOrigin = TransformOrigin(1f, 1f)
                     ) + slideOutVertically(tween(110), targetOffsetY = { it / 3 })
             ) {
-                Surface(
+                val sourceTransition = sharedTransition?.let { transition ->
+                    SharedCardTransitionContext(
+                        sharedTransitionScope = transition.sharedTransitionScope,
+                        animatedVisibilityScope = this,
+                        keyNamespace = transition.keyNamespace
+                    )
+                }
+                GebetaEntryActionPill(
+                    action = action,
+                    sharedTransition = sourceTransition,
                     onClick = {
                         expanded = false
                         onAction(action.key)
-                    },
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .widthIn(min = 132.dp, max = 160.dp)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        Icon(
-                            imageVector = action.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(19.dp)
-                        )
-                        Text(
-                            text = action.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1
-                        )
                     }
-                }
+                )
             }
         }
 
@@ -163,9 +200,30 @@ fun ContextualActionDial(
         ) {
             Icon(
                 imageVector = if (expanded) Icons.Rounded.Close else Icons.Rounded.Add,
-                contentDescription = if (expanded) "Close quick actions" else "Open quick actions",
+                contentDescription = stringResource(
+                    if (expanded) R.string.close_quick_actions else R.string.open_quick_actions
+                ),
                 modifier = Modifier.rotate(iconRotation)
             )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Entry action pill · Collapsed")
+@Composable
+private fun CollapsedEntryActionPillPreview() {
+    GebetaBirrTheme(themeMode = "light") {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Box(modifier = Modifier.padding(24.dp)) {
+                GebetaEntryActionPill(
+                    action = QuickDialAction(
+                        key = MorphingEntryActionTypes.MANUAL,
+                        label = stringResource(R.string.add_manual_entry),
+                        icon = Icons.Rounded.Edit
+                    ),
+                    onClick = {}
+                )
+            }
         }
     }
 }

@@ -22,7 +22,11 @@ object VoiceEntryParser {
         "ተቀበልኩ", "ተቀበለ", "ገባ", "ገቢ", "ተቀመጠ"
     )
 
-    fun parse(text: String, now: Long = System.currentTimeMillis()): VoiceEntryDraft? {
+    fun parse(
+        text: String,
+        now: Long = System.currentTimeMillis(),
+        fallbackDescription: String = ""
+    ): VoiceEntryDraft? {
         val normalized = text.trim().lowercase()
         val amount = amountPattern.find(normalized)?.groupValues?.getOrNull(1)
             ?.replace(",", "")?.toDoubleOrNull()
@@ -43,7 +47,7 @@ object VoiceEntryParser {
             .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-            .ifBlank { "Voice entry" }
+            .ifBlank { fallbackDescription }
 
         val calendar = Calendar.getInstance().apply { timeInMillis = now }
         if (normalized.contains("yesterday") || normalized.contains("ትላንት")) {

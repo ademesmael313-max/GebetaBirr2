@@ -77,6 +77,7 @@ import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
+import com.gebetabirr.ethiopia.presentation.components.MorphingEntryActionTypes
 import com.gebetabirr.ethiopia.presentation.components.PendingSmsBanner
 import com.gebetabirr.ethiopia.presentation.components.QuickDialAction
 import com.gebetabirr.ethiopia.presentation.components.ReceiptCaptureDialog
@@ -103,6 +104,9 @@ fun HomeScreen(
     var showReceiptCapture by remember { mutableStateOf(false) }
     var manualEntryType by remember { mutableStateOf(TransactionType.DEBIT) }
     var manualEntryDescription by remember { mutableStateOf("") }
+    var manualEntryActionType by rememberSaveable {
+        mutableStateOf(MorphingEntryActionTypes.MANUAL)
+    }
     val transferEntryDescription = stringResource(R.string.manual_transfer_description)
     val receiptEntryDescription = stringResource(R.string.manual_receipt_description)
 
@@ -119,25 +123,31 @@ fun HomeScreen(
         floatingActionButton = {
             ContextualActionDial(
                 actions = listOf(
-                    QuickDialAction("transfer", stringResource(R.string.quick_transfer), Icons.Rounded.SwapHoriz),
-                    QuickDialAction("receipt", stringResource(R.string.scan_receipt), Icons.Rounded.ReceiptLong),
-                    QuickDialAction("manual", stringResource(R.string.add_manual_entry), Icons.Rounded.Edit)
+                    QuickDialAction(MorphingEntryActionTypes.TRANSFER, stringResource(R.string.quick_transfer), Icons.Rounded.SwapHoriz),
+                    QuickDialAction(MorphingEntryActionTypes.RECEIPT, stringResource(R.string.scan_receipt), Icons.Rounded.ReceiptLong),
+                    QuickDialAction(MorphingEntryActionTypes.MANUAL, stringResource(R.string.add_manual_entry), Icons.Rounded.Edit)
                 ),
                 onAction = { action ->
                     when (action) {
-                        "transfer" -> {
+                        MorphingEntryActionTypes.TRANSFER -> {
+                            manualEntryActionType = MorphingEntryActionTypes.TRANSFER
                             manualEntryType = TransactionType.DEBIT
                             manualEntryDescription = transferEntryDescription
                             showManualEntry = true
                         }
-                        "receipt" -> showReceiptCapture = true
-                        "manual" -> {
+                        MorphingEntryActionTypes.RECEIPT -> {
+                            manualEntryActionType = MorphingEntryActionTypes.RECEIPT
+                            showReceiptCapture = true
+                        }
+                        MorphingEntryActionTypes.MANUAL -> {
+                            manualEntryActionType = MorphingEntryActionTypes.MANUAL
                             manualEntryType = TransactionType.DEBIT
                             manualEntryDescription = ""
                             showManualEntry = true
                         }
                     }
-                }
+                },
+                sharedTransition = sharedTransition
             )
         }
     ) { padding ->
@@ -241,6 +251,7 @@ fun HomeScreen(
     if (showReceiptCapture) {
         ReceiptCaptureDialog(
             onContinueToEntry = {
+                manualEntryActionType = MorphingEntryActionTypes.RECEIPT
                 manualEntryType = TransactionType.DEBIT
                 manualEntryDescription = receiptEntryDescription
                 showReceiptCapture = false
@@ -249,19 +260,20 @@ fun HomeScreen(
             onDismiss = { showReceiptCapture = false }
         )
     }
-    if (showManualEntry) {
-        ManualTransactionDialog(
-            accounts = state.accounts,
-            initialType = manualEntryType,
-            initialDescription = manualEntryDescription,
-            onSave = { bankCode, type, amount, description, timestamp, counterparty ->
-                viewModel.addManualTransaction(bankCode, type, amount, description, timestamp, counterparty)
-                showManualEntry = false
-                showReceiptCapture = false
-            },
-            onDismiss = { showManualEntry = false }
-        )
-    }
+    ManualTransactionDialog(
+        visible = showManualEntry,
+        accounts = state.accounts,
+        initialType = manualEntryType,
+        initialDescription = manualEntryDescription,
+        actionType = manualEntryActionType,
+        sharedTransition = sharedTransition,
+        onSave = { bankCode, type, amount, description, timestamp, counterparty ->
+            viewModel.addManualTransaction(bankCode, type, amount, description, timestamp, counterparty)
+            showManualEntry = false
+            showReceiptCapture = false
+        },
+        onDismiss = { showManualEntry = false }
+    )
 }
 
 @Composable

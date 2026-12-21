@@ -100,7 +100,9 @@ fun Modifier.sharedBoundsTransition(
     transition: SharedCardTransitionContext?,
     key: Any,
     clipShape: Shape = RectangleShape,
-    zIndexInOverlay: Float = 1f
+    zIndexInOverlay: Float = 1f,
+    boundsDampingRatio: Float = 0.86f,
+    boundsStiffness: Float = 400f
 ): Modifier {
     if (transition == null) return this
 
@@ -111,7 +113,7 @@ fun Modifier.sharedBoundsTransition(
             enter = fadeIn(animationSpec = tween(durationMillis = 150)),
             exit = fadeOut(animationSpec = tween(durationMillis = 110)),
             boundsTransform = { _, _ ->
-                spring(dampingRatio = 0.86f, stiffness = 400f)
+                spring(dampingRatio = boundsDampingRatio, stiffness = boundsStiffness)
             },
             zIndexInOverlay = zIndexInOverlay,
             clipInOverlayDuringTransition = OverlayClip(clipShape)
