@@ -10,13 +10,18 @@ import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.util.CsvExporter
+import com.gebetabirr.ethiopia.util.ExportFileActions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class SettingsUiState(
@@ -114,15 +119,25 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun exportCsv(uri: Uri) {
+    fun exportCsv(
+        uri: Uri,
+        fallbackFileName: String,
+        onResult: (Result<String>) -> Unit
+    ) {
         viewModelScope.launch {
-            val transactions = mutableListOf<com.gebetabirr.ethiopia.domain.model.BankTransaction>()
-            repository.getAllTransactions().collect { txs ->
-                transactions.clear()
-                transactions.addAll(txs)
-                CsvExporter.exportToUri(context, uri, transactions)
-                return@collect
+            val result = try {
+                val transactions = repository.getAllTransactions().first()
+                val fileName = withContext(Dispatchers.IO) {
+                    CsvExporter.exportToUri(context, uri, transactions)
+                    ExportFileActions.displayName(context, uri, fallbackFileName)
+                }
+                Result.success(fileName)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
             }
+            onResult(result)
         }
     }
 }

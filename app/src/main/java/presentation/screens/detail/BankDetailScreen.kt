@@ -23,11 +23,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -65,8 +63,9 @@ import com.gebetabirr.ethiopia.presentation.components.displayAccountMask
 import com.gebetabirr.ethiopia.presentation.components.sharedBoundsTransition
 import com.gebetabirr.ethiopia.presentation.components.sharedCardShape
 import com.gebetabirr.ethiopia.presentation.components.sharedElementTransition
+import com.gebetabirr.ethiopia.presentation.components.ExportUiState
+import com.gebetabirr.ethiopia.presentation.components.GebetaExportStatusButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
-import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
@@ -74,6 +73,7 @@ import com.gebetabirr.ethiopia.presentation.theme.DebitRed
 import com.gebetabirr.ethiopia.util.BankStatementExcelExporter
 import com.gebetabirr.ethiopia.util.BankStatementPdfExporter
 import com.gebetabirr.ethiopia.util.CurrencyUtils
+import com.gebetabirr.ethiopia.util.ExportFileActions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,17 +96,28 @@ fun BankDetailScreen(
     val coroutineScope = rememberCoroutineScope()
 
     var showStatementOptions by remember { mutableStateOf(false) }
-    var statementInProgress by remember { mutableStateOf(false) }
+    var exportUiState by remember { mutableStateOf<ExportUiState>(ExportUiState.Idle) }
+    var exportedStatementUri by remember { mutableStateOf<Uri?>(null) }
+    var retryAsPdf by remember { mutableStateOf(true) }
     val fileDate = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
-    val statementFileBase = "${bankInfo.code.lowercase(Locale.US)}_statement_$fileDate"
+    val statementFileBase = stringResource(
+        R.string.statement_export_filename_base,
+        bankInfo.code.lowercase(Locale.US),
+        fileDate
+    )
+    val pdfMimeType = "application/pdf"
+    val excelMimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
     fun saveStatement(uri: Uri?, asPdf: Boolean) {
         if (uri == null) return
         val statementTransactions = state.transactions.toList()
-        statementInProgress = true
+        val mimeType = if (asPdf) pdfMimeType else excelMimeType
+        val suggestedFileName = "$statementFileBase.${if (asPdf) "pdf" else "xlsx"}"
+        exportedStatementUri = null
+        exportUiState = ExportUiState.Exporting
         coroutineScope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                val fileName = withContext(Dispatchers.IO) {
                     if (asPdf) {
                         BankStatementPdfExporter.exportToUri(
                             context,
@@ -124,27 +135,52 @@ fun BankDetailScreen(
                             statementTransactions
                         )
                     }
+                    ExportFileActions.displayName(context, uri, suggestedFileName)
                 }
-                Toast.makeText(context, R.string.statement_saved, Toast.LENGTH_SHORT).show()
+                exportedStatementUri = uri
+                exportUiState = ExportUiState.Success(fileName, mimeType)
             } catch (cancelled: CancellationException) {
+                exportUiState = ExportUiState.Idle
                 throw cancelled
             } catch (error: Exception) {
                 Log.e("BankDetailScreen", "Could not save statement", error)
-                Toast.makeText(context, R.string.statement_save_failed, Toast.LENGTH_SHORT).show()
-            } finally {
-                statementInProgress = false
+                exportUiState = ExportUiState.Error(R.string.export_failed)
             }
         }
     }
 
     val pdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/pdf")
+        contract = ActivityResultContracts.CreateDocument(pdfMimeType)
     ) { uri -> saveStatement(uri, asPdf = true) }
     val excelLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        )
+        contract = ActivityResultContracts.CreateDocument(excelMimeType)
     ) { uri -> saveStatement(uri, asPdf = false) }
+
+    fun launchStatementPicker(asPdf: Boolean) {
+        retryAsPdf = asPdf
+        if (asPdf) {
+            pdfLauncher.launch("$statementFileBase.pdf")
+        } else {
+            excelLauncher.launch("$statementFileBase.xlsx")
+        }
+    }
+
+    fun openSavedStatement() {
+        val success = exportUiState as? ExportUiState.Success ?: return
+        val uri = exportedStatementUri ?: return
+        if (!ExportFileActions.open(context, uri, success.mimeType)) {
+            Toast.makeText(context, R.string.export_open_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun shareSavedStatement() {
+        val success = exportUiState as? ExportUiState.Success ?: return
+        val uri = exportedStatementUri ?: return
+        val chooserTitle = context.getString(R.string.export_share_chooser_title)
+        if (!ExportFileActions.share(context, uri, success.mimeType, chooserTitle)) {
+            Toast.makeText(context, R.string.export_share_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -186,24 +222,18 @@ fun BankDetailScreen(
             }
 
             item {
-                PrimaryGlowingButton(
-                    onClick = { showStatementOptions = true },
-                    enabled = !statementInProgress,
+                GebetaExportStatusButton(
+                    state = exportUiState,
+                    exportLabel = stringResource(R.string.save_statement),
+                    supportingText = stringResource(R.string.statement_export_hint),
+                    onExportClick = { showStatementOptions = true },
+                    onOpenClick = ::openSavedStatement,
+                    onShareClick = ::shareSavedStatement,
+                    onRetryClick = { launchStatementPicker(retryAsPdf) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    cornerRadius = 16.dp
-                ) {
-                    Icon(Icons.Default.Download, contentDescription = null)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(horizontalAlignment = Alignment.Start) {
-                        Text(stringResource(R.string.save_statement), fontWeight = FontWeight.Bold)
-                        Text(
-                            stringResource(R.string.statement_export_hint),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
+                        .padding(horizontal = 16.dp)
+                )
             }
 
             item {
@@ -295,20 +325,20 @@ fun BankDetailScreen(
                     FilledTonalButton(
                         onClick = {
                             showStatementOptions = false
-                            pdfLauncher.launch("$statementFileBase.pdf")
+                            launchStatementPicker(asPdf = true)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !statementInProgress
+                        enabled = exportUiState !is ExportUiState.Exporting
                     ) {
                         Text(stringResource(R.string.save_statement_pdf))
                     }
                     FilledTonalButton(
                         onClick = {
                             showStatementOptions = false
-                            excelLauncher.launch("$statementFileBase.xlsx")
+                            launchStatementPicker(asPdf = false)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !statementInProgress
+                        enabled = exportUiState !is ExportUiState.Exporting
                     ) {
                         Text(stringResource(R.string.save_statement_excel))
                     }
@@ -322,20 +352,6 @@ fun BankDetailScreen(
         )
     }
 
-    if (statementInProgress) {
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.statement_creating)) },
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(stringResource(R.string.statement_please_wait))
-                }
-            },
-            confirmButton = {}
-        )
-    }
 }
 
 @Composable
