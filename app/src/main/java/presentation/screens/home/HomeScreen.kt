@@ -186,8 +186,13 @@ fun HomeScreen(
                             isBalanceHidden = state.hidden,
                             selectedIndex = selectedAccountIndex,
                             onToggleExpanded = { showAllAccounts = !showAllAccounts },
-                            onAccountClick = { account ->
-                                onAccountClick(account.id, account.bankCode, state.hidden)
+                            onAccountClick = { accountId ->
+                                val account = state.accounts.firstOrNull {
+                                    it.id.toString() == accountId
+                                }
+                                if (account != null) {
+                                    onAccountClick(account.id, account.bankCode, state.hidden)
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             onSelectedIndexChange = { selectedAccountIndex = it },
