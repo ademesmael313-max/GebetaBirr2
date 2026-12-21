@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -474,6 +475,13 @@ private fun GlidingNavigationPill(
                 .padding(top = 12.dp)
                 .offset(x = pillOffset)
                 .size(width = pillWidth, height = 32.dp)
+                .shadow(
+                    elevation = 4.dp,
+                    shape = RoundedCornerShape(50),
+                    clip = false,
+                    ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
+                )
                 .clip(RoundedCornerShape(50))
                 .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f))
         )

@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +49,7 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
+import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeLogoBadge
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
@@ -441,7 +441,7 @@ private fun CryptoActivityHeader(
                 color = MaterialTheme.colorScheme.error
             )
             if (isBinanceConnected) {
-                Button(
+                PrimaryGlowingButton(
                     onClick = onRefresh,
                     enabled = !isBusy,
                     modifier = Modifier.fillMaxWidth()

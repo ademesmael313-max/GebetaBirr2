@@ -26,8 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.WifiOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
+import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaLockupCard
 import com.gebetabirr.ethiopia.presentation.components.MiniBankLogo
 import kotlinx.coroutines.launch
@@ -122,7 +121,7 @@ fun OnboardingScreen(
         }
 
         if (pagerState.currentPage == 2) {
-            Button(
+            PrimaryGlowingButton(
                 onClick = {
                     permissionLauncher.launch(
                         arrayOf(
@@ -134,7 +133,7 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(12.dp)
+                cornerRadius = 12.dp
             ) {
                 Text(stringResource(R.string.grant_permissions), fontWeight = FontWeight.Bold)
             }
@@ -154,12 +153,12 @@ fun OnboardingScreen(
                 Text(stringResource(R.string.try_demo_data))
             }
         } else {
-            Button(
+            PrimaryGlowingButton(
                 onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(12.dp)
+                cornerRadius = 12.dp
             ) {
                 Text(stringResource(R.string.next), fontWeight = FontWeight.Bold)
             }

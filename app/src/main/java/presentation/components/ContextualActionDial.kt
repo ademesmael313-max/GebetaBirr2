@@ -7,7 +7,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 
 /** Page-specific action rendered in the expanding quick-action dial. */
@@ -58,6 +61,11 @@ fun ContextualActionDial(
         targetValue = if (expanded) 45f else 0f,
         animationSpec = tween(180),
         label = "action-dial-rotation"
+    )
+    val fabGlowElevation by animateDpAsState(
+        targetValue = if (expanded) 11.dp else 7.dp,
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = 520f),
+        label = "action-dial-glow"
     )
     val arcOffsets = listOf(
         (-150).dp to (-58).dp,
@@ -128,6 +136,13 @@ fun ContextualActionDial(
             onClick = { expanded = !expanded },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .shadow(
+                    elevation = fabGlowElevation,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+                )
                 .pointerInput(Unit) {
                     var dragDistance = 0f
                     detectVerticalDragGestures(

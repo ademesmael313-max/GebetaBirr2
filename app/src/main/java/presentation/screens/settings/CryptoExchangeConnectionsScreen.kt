@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,6 +57,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.crypto.CryptoApiCredentials
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
+import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeLogoBadge
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoBalancesViewModel
 
@@ -253,7 +253,7 @@ private fun CryptoApiConnectionCard(
                         Text(stringResource(R.string.crypto_disconnect))
                     }
                 }
-                Button(onClick = onConnect, enabled = !isBusy) {
+                PrimaryGlowingButton(onClick = onConnect, enabled = !isBusy) {
                     Text(
                         stringResource(
                             if (isConnected) R.string.crypto_replace_api_key
