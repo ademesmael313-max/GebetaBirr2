@@ -74,7 +74,8 @@ fun AccountWalletCard(
     playBalanceReveal: Boolean = false,
     sharedTransition: SharedCardTransitionContext? = null,
     deckTransition: SharedCardTransitionContext? = null,
-    clickEnabled: Boolean = true
+    clickEnabled: Boolean = true,
+    staggerIndex: Int = 0
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val clipboard = LocalClipboardManager.current
@@ -348,7 +349,8 @@ fun AccountWalletCard(
                                         color = Color.White
                                     ),
                                     color = Color.White,
-                                    numericValue = account.balance
+                                    numericValue = account.balance,
+                                    staggerIndex = staggerIndex
                                 )
                             }
                         }
@@ -406,7 +408,8 @@ fun AccountListRow(
     sharedTransition: SharedCardTransitionContext? = null,
     deckTransition: SharedCardTransitionContext? = null,
     lastUpdatedLabel: String? = null,
-    clickEnabled: Boolean = true
+    clickEnabled: Boolean = true,
+    staggerIndex: Int = 0
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val visibleMask = displayAccountMask(account.accountMask)
@@ -519,7 +522,8 @@ fun AccountListRow(
                     ),
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
-                numericValue = account.balance
+                numericValue = account.balance,
+                staggerIndex = staggerIndex
             )
         }
         Icon(

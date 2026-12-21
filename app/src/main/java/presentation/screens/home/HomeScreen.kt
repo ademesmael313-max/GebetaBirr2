@@ -339,7 +339,9 @@ private fun DashboardTopBar(
             GebetaLiquidSwitch(
                 checked = balancesHidden,
                 onCheckedChange = onBalancesHiddenChange,
-                contentDescription = stringResource(R.string.hide_balances)
+                contentDescription = stringResource(
+                    if (balancesHidden) R.string.show_balances else R.string.hide_balances
+                )
             )
             val scanButtonWidth by animateDpAsState(
                 targetValue = if (isScanning) 108.dp else 44.dp,

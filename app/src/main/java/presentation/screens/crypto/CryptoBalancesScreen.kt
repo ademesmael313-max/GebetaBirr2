@@ -584,7 +584,7 @@ private fun ExchangeBalanceCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                balances.sortedBy { it.asset }.forEach { balance ->
+                balances.sortedBy { it.asset }.forEachIndexed { balanceIndex, balance ->
                     key(balance.asset) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -612,7 +612,8 @@ private fun ExchangeBalanceCard(
                                     fontWeight = FontWeight.Medium
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                numericValue = balance.amount.toDoubleOrNull()
+                                numericValue = balance.amount.toDoubleOrNull(),
+                                staggerIndex = balanceIndex
                             )
                         }
                     }

@@ -2,7 +2,6 @@ package com.gebetabirr.ethiopia.presentation.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -17,19 +16,14 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,12 +39,9 @@ enum class OdometerDirection {
 }
 
 /**
- * Displays a formatted number as individually rolling, tabular digit slots.
- *
- * Punctuation and currency characters remain static. When hidden, the digit subtree is removed
- * immediately and only the masked placeholder is faded in, so an outgoing animation can never
- * expose the previous balance. [numericValue] and [previousNumericValue] make the roll direction
- * reliable even when the formatted string contains localized currency text.
+ * A privacy-curtained balance value that preserves the app's rolling-digit treatment while
+ * applying the same blur, mask, shimmer, semantics, and stagger behavior as
+ * [GebetaPrivacyBalanceText]. The real digit subtree is not composed in the hidden state.
  */
 @Composable
 fun GebetaOdometerText(
@@ -62,7 +53,8 @@ fun GebetaOdometerText(
     color: Color = Color.Unspecified,
     numericValue: Double? = null,
     previousNumericValue: Double? = null,
-    directionHint: OdometerDirection? = null
+    directionHint: OdometerDirection? = null,
+    staggerIndex: Int = 0
 ) {
     val onSurface = MaterialTheme.colorScheme.onSurface
     val resolvedColor = when {
@@ -98,29 +90,20 @@ fun GebetaOdometerText(
         }
     }
 
-    val placeholderAlpha by animateFloatAsState(
-        targetValue = if (isHidden) 1f else 0f,
-        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
-        label = "odometer-hidden-placeholder"
-    )
-
-    Row(
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = if (isHidden) hiddenPlaceholder else formattedValue
-        },
-        verticalAlignment = Alignment.Bottom
-    ) {
-        if (isHidden) {
-            Text(
-                text = hiddenPlaceholder,
-                style = tabularStyle,
-                color = resolvedColor,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier.graphicsLayer { alpha = placeholderAlpha }
-            )
-        } else {
+    PrivacyBalanceCurtainFrame(
+        text = formattedValue,
+        isHidden = isHidden,
+        hiddenPlaceholder = hiddenPlaceholder,
+        style = tabularStyle,
+        color = resolvedColor,
+        staggerIndex = staggerIndex,
+        modifier = modifier,
+        measureAsSeparateCharacters = true
+    ) { revealedModifier ->
+        Row(
+            modifier = revealedModifier,
+            verticalAlignment = Alignment.Bottom
+        ) {
             formattedValue.forEachIndexed { index, character ->
                 if (character.isDigit()) {
                     Box(modifier = Modifier.clipToBounds()) {
@@ -188,7 +171,7 @@ private fun OdometerCharacter(
     style: TextStyle,
     color: Color
 ) {
-    Text(
+    androidx.compose.material3.Text(
         text = character.toString(),
         style = style,
         color = color,

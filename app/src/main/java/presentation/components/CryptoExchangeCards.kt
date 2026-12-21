@@ -259,7 +259,7 @@ private fun CryptoExchangePortfolioCard(
                     overflow = TextOverflow.Ellipsis
                 )
             } else {
-                assetBalances.take(2).forEach { snapshot ->
+                assetBalances.take(2).forEachIndexed { assetIndex, snapshot ->
                     key(snapshot.asset) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -288,7 +288,8 @@ private fun CryptoExchangePortfolioCard(
                                     fontWeight = FontWeight.SemiBold
                                 ),
                                 color = Color.White,
-                                numericValue = snapshot.amount.toDoubleOrNull()
+                                numericValue = snapshot.amount.toDoubleOrNull(),
+                                staggerIndex = assetIndex
                             )
                         }
                     }

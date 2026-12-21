@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
+import com.gebetabirr.ethiopia.presentation.components.GebetaPrivacyBalanceText
 import com.gebetabirr.ethiopia.domain.util.PayoutStanding
 import com.gebetabirr.ethiopia.domain.util.PropFirmEquityPoint
 import com.gebetabirr.ethiopia.domain.util.PropFirmFirmResult
@@ -99,30 +100,33 @@ fun BreakevenCard(
                 )
             }
             Spacer(Modifier.height(6.dp))
-            Text(
-                if (insights.isProfit) {
-                    stringResource(
-                        R.string.prop_firm_breakeven_ahead,
-                        if (isHidden) hiddenAmount else money(insights.netUsd)
-                    )
-                } else {
-                    stringResource(
-                        R.string.prop_firm_breakeven_behind,
-                        if (isHidden) hiddenAmount else money(-insights.netUsd)
-                    )
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (insights.isProfit) GREEN else RED
+            val verdictString = if (insights.isProfit) {
+                R.string.prop_firm_breakeven_ahead
+            } else {
+                R.string.prop_firm_breakeven_behind
+            }
+            val verdictAmount = if (insights.isProfit) insights.netUsd else -insights.netUsd
+            GebetaPrivacyBalanceText(
+                text = stringResource(verdictString, money(verdictAmount)),
+                isHidden = isHidden,
+                hiddenPlaceholder = stringResource(verdictString, hiddenAmount),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = if (insights.isProfit) GREEN else RED,
+                staggerIndex = 0
             )
 
             insights.costPerFundedAccount?.let { cost ->
                 Spacer(Modifier.height(10.dp))
-                InfoLine(
-                    stringResource(
+                GebetaPrivacyBalanceText(
+                    text = stringResource(R.string.prop_firm_cost_per_funded, money(cost)),
+                    isHidden = isHidden,
+                    hiddenPlaceholder = stringResource(
                         R.string.prop_firm_cost_per_funded,
-                        if (isHidden) hiddenAmount else money(cost)
-                    )
+                        hiddenAmount
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    staggerIndex = 1
                 )
             }
             if (insights.accountsInPlay > 0) {
@@ -137,12 +141,21 @@ fun BreakevenCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FirmLogo(firmCode = firm, size = 22.dp)
                         Spacer(Modifier.width(7.dp))
-                        InfoLine(
-                            stringResource(
+                        GebetaPrivacyBalanceText(
+                            text = stringResource(
                                 R.string.prop_firm_best_payout,
-                                if (isHidden) hiddenAmount else money(best),
+                                money(best),
                                 PropFirmRegistry.displayName(firm)
-                            )
+                            ),
+                            isHidden = isHidden,
+                            hiddenPlaceholder = stringResource(
+                                R.string.prop_firm_best_payout,
+                                hiddenAmount,
+                                PropFirmRegistry.displayName(firm)
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            staggerIndex = 2
                         )
                     }
                 }
@@ -208,7 +221,12 @@ fun FirmLeaderboardCard(firms: List<PropFirmFirmResult>, isHidden: Boolean = fal
 
             firms.forEachIndexed { index, firm ->
                 key(firm.firmCode) {
-                    FirmRow(firm = firm, rank = index + 1, isHidden = isHidden)
+                    FirmRow(
+                        firm = firm,
+                        rank = index + 1,
+                        isHidden = isHidden,
+                        staggerIndex = index * 2
+                    )
                     if (index != firms.lastIndex) Spacer(Modifier.height(10.dp))
                 }
             }
@@ -217,7 +235,12 @@ fun FirmLeaderboardCard(firms: List<PropFirmFirmResult>, isHidden: Boolean = fal
 }
 
 @Composable
-private fun FirmRow(firm: PropFirmFirmResult, rank: Int, isHidden: Boolean) {
+private fun FirmRow(
+    firm: PropFirmFirmResult,
+    rank: Int,
+    isHidden: Boolean,
+    staggerIndex: Int
+) {
     val color = if (firm.isProfit) GREEN else RED
     val hiddenAmount = stringResource(R.string.balance_hidden_placeholder)
     Column {
@@ -254,16 +277,24 @@ private fun FirmRow(firm: PropFirmFirmResult, rank: Int, isHidden: Boolean) {
                     hiddenPlaceholder = hiddenAmount,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = color,
-                    numericValue = firm.netUsd
+                    numericValue = firm.netUsd,
+                    staggerIndex = staggerIndex
                 )
-                Text(
-                    stringResource(
+                GebetaPrivacyBalanceText(
+                    text = stringResource(
                         R.string.prop_firm_leaderboard_inout,
-                        if (isHidden) hiddenAmount else money(firm.spentUsd),
-                        if (isHidden) hiddenAmount else money(firm.payoutsUsd)
+                        money(firm.spentUsd),
+                        money(firm.payoutsUsd)
+                    ),
+                    isHidden = isHidden,
+                    hiddenPlaceholder = stringResource(
+                        R.string.prop_firm_leaderboard_inout,
+                        hiddenAmount,
+                        hiddenAmount
                     ),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    staggerIndex = staggerIndex + 1
                 )
             }
         }
