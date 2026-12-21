@@ -24,7 +24,8 @@ import androidx.compose.foundation.Image
 fun BankLogoImage(
     bankInfo: BankInfo,
     size: Dp = 40.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    imageModifier: Modifier = Modifier
 ) {
     val brandColor = try {
         Color(android.graphics.Color.parseColor(bankInfo.brandColorHex))
@@ -51,6 +52,7 @@ fun BankLogoImage(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(size * 0.09f)
+                .then(imageModifier)
         )
     }
 }

@@ -1,6 +1,8 @@
 package com.gebetabirr.ethiopia.presentation.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -10,6 +12,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -50,6 +53,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
+import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
+import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionNamespaces
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailViewModel
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoBalancesScreen
@@ -81,11 +86,17 @@ sealed class Screen(
         Icons.Outlined.AccountBalanceWallet
     )
     data object CryptoExchangeDetail : Screen(
-        "crypto_exchange/{exchangeCode}",
+        "crypto_exchange/{exchangeCode}?balancesHidden={balancesHidden}&source={source}",
         R.string.crypto_balances,
         Icons.Filled.AccountBalanceWallet,
         Icons.Outlined.AccountBalanceWallet
-    )
+    ) {
+        fun createRoute(
+            exchange: CryptoExchange,
+            balancesHidden: Boolean,
+            source: String
+        ): String = "crypto_exchange/${exchange.code}?balancesHidden=$balancesHidden&source=$source"
+    }
     data object CryptoApiConnections : Screen(
         "crypto_api_connections",
         R.string.crypto_api_connections,
@@ -105,10 +116,19 @@ sealed class Screen(
         Icons.Outlined.AccountBalance
     )
     data object Settings : Screen("settings", R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
-    data object Detail : Screen("detail/{bankCode}", R.string.tab_banks, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance)
+    data object Detail : Screen(
+        "detail/{bankCode}?accountId={accountId}&balancesHidden={balancesHidden}",
+        R.string.tab_banks,
+        Icons.Filled.AccountBalance,
+        Icons.Outlined.AccountBalance
+    ) {
+        fun createRoute(bankCode: String, accountId: Long, balancesHidden: Boolean): String =
+            "detail/$bankCode?accountId=$accountId&balancesHidden=$balancesHidden"
+    }
     data object ReviewSms : Screen("review_sms", R.string.review_sms, Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong)
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppNavGraph(
     cryptoEnabled: Boolean,
@@ -235,162 +255,232 @@ fun AppNavGraph(
             }
         }
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = Screen.Home.route,
-            modifier = Modifier.padding(innerPadding),
-            enterTransition = {
-                fadeIn(animationSpec = tween(220)) +
-                    scaleIn(
-                        initialScale = 0.965f,
-                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f)
-                    ) + slideIntoContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                        animationSpec = tween(300),
-                        initialOffset = { fullSlide -> fullSlide / 7 }
-                    )
-            },
-            exitTransition = {
-                fadeOut(animationSpec = tween(180)) +
-                    scaleOut(
-                        targetScale = 0.975f,
-                        animationSpec = tween(260)
-                    ) + slideOutOfContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                        animationSpec = tween(260),
-                        targetOffset = { fullSlide -> fullSlide / 9 }
-                    )
-            },
-            popEnterTransition = {
-                fadeIn(animationSpec = tween(220)) +
-                    scaleIn(
-                        initialScale = 0.975f,
-                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f)
-                    ) + slideIntoContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = tween(300),
-                        initialOffset = { fullSlide -> fullSlide / 7 }
-                    )
-            },
-            popExitTransition = {
-                fadeOut(animationSpec = tween(180)) +
-                    scaleOut(
-                        targetScale = 0.965f,
-                        animationSpec = tween(260)
-                    ) + slideOutOfContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = tween(260),
-                        targetOffset = { fullSlide -> fullSlide / 9 }
-                    )
-            }
+        SharedTransitionLayout(
+            modifier = Modifier.fillMaxSize().padding(innerPadding)
         ) {
-            composable(Screen.Home.route) {
-                val viewModel: HomeViewModel = hiltViewModel()
-                HomeScreen(
-                    viewModel = viewModel,
-                    cryptoEnabled = cryptoEnabled,
-                    onCryptoClick = {
-                        if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
-                    },
-                    onCryptoExchangeClick = { exchange ->
-                        if (cryptoEnabled) navController.navigate("crypto_exchange/${exchange.code}")
-                    },
-                    playLaunchMotion = playLaunchMotion,
-                    onAccountClick = { _, bankCode ->
-                        navController.navigate("detail/$bankCode")
-                    },
-                    onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
-                )
-            }
+            val sharedTransitionScope = this
+            NavHost(
+                navController = navController,
+                startDestination = Screen.Home.route,
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = {
+                    fadeIn(animationSpec = tween(220)) +
+                        scaleIn(
+                            initialScale = 0.965f,
+                            animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f)
+                        ) + slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(300),
+                            initialOffset = { fullSlide -> fullSlide / 7 }
+                        )
+                },
+                exitTransition = {
+                    fadeOut(animationSpec = tween(180)) +
+                        scaleOut(
+                            targetScale = 0.975f,
+                            animationSpec = tween(260)
+                        ) + slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(260),
+                            targetOffset = { fullSlide -> fullSlide / 9 }
+                        )
+                },
+                popEnterTransition = {
+                    fadeIn(animationSpec = tween(220)) +
+                        scaleIn(
+                            initialScale = 0.975f,
+                            animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f)
+                        ) + slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = tween(300),
+                            initialOffset = { fullSlide -> fullSlide / 7 }
+                        )
+                },
+                popExitTransition = {
+                    fadeOut(animationSpec = tween(180)) +
+                        scaleOut(
+                            targetScale = 0.965f,
+                            animationSpec = tween(260)
+                        ) + slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = tween(260),
+                            targetOffset = { fullSlide -> fullSlide / 9 }
+                        )
+                }
+            ) {
+                composable(Screen.Home.route) {
+                    val viewModel: HomeViewModel = hiltViewModel()
+                    val sharedTransition = SharedCardTransitionContext(
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = this,
+                        keyNamespace = SharedCardTransitionNamespaces.HOME
+                    )
+                    HomeScreen(
+                        sharedTransition = sharedTransition,
+                        viewModel = viewModel,
+                        cryptoEnabled = cryptoEnabled,
+                        onCryptoClick = {
+                            if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
+                        },
+                        onCryptoExchangeClick = { exchange, balancesHidden ->
+                            if (cryptoEnabled) {
+                                navController.navigate(
+                                    Screen.CryptoExchangeDetail.createRoute(
+                                        exchange,
+                                        balancesHidden,
+                                        SharedCardTransitionNamespaces.HOME
+                                    )
+                                )
+                            }
+                        },
+                        playLaunchMotion = playLaunchMotion,
+                        onAccountClick = { accountId, bankCode, balancesHidden ->
+                            navController.navigate(
+                                Screen.Detail.createRoute(bankCode, accountId, balancesHidden)
+                            )
+                        },
+                        onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
+                    )
+                }
 
-            composable(Screen.Transactions.route) {
-                val viewModel: TransactionsViewModel = hiltViewModel()
-                TransactionsScreen(
-                    viewModel = viewModel,
-                    onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
-                )
-            }
+                composable(Screen.Transactions.route) {
+                    val viewModel: TransactionsViewModel = hiltViewModel()
+                    TransactionsScreen(
+                        viewModel = viewModel,
+                        onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
+                    )
+                }
 
-            composable(Screen.ReviewSms.route) {
-                val viewModel: ReviewSmsViewModel = hiltViewModel()
-                ReviewSmsScreen(
-                    viewModel = viewModel,
-                    onBack = { navController.popBackStack() }
-                )
-            }
+                composable(Screen.ReviewSms.route) {
+                    val viewModel: ReviewSmsViewModel = hiltViewModel()
+                    ReviewSmsScreen(
+                        viewModel = viewModel,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
 
-            composable(Screen.CryptoBalances.route) {
-                if (cryptoEnabled) {
-                    CryptoBalancesScreen(
-                        onExchangeClick = { exchange ->
-                            navController.navigate("crypto_exchange/${exchange.code}")
+                composable(Screen.CryptoBalances.route) {
+                    if (cryptoEnabled) {
+                        val sharedTransition = SharedCardTransitionContext(
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = this,
+                            keyNamespace = SharedCardTransitionNamespaces.CRYPTO_BALANCES
+                        )
+                        CryptoBalancesScreen(
+                            sharedTransition = sharedTransition,
+                            onExchangeClick = { exchange, balancesHidden ->
+                                navController.navigate(
+                                    Screen.CryptoExchangeDetail.createRoute(
+                                        exchange,
+                                        balancesHidden,
+                                        SharedCardTransitionNamespaces.CRYPTO_BALANCES
+                                    )
+                                )
+                            }
+                        )
+                    }
+                }
+
+                composable(
+                    route = Screen.CryptoExchangeDetail.route,
+                    arguments = listOf(
+                        navArgument("exchangeCode") { type = NavType.StringType },
+                        navArgument("balancesHidden") {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        },
+                        navArgument("source") {
+                            type = NavType.StringType
+                            defaultValue = SharedCardTransitionNamespaces.HOME
+                        }
+                    )
+                ) { entry ->
+                    val exchangeCode = entry.arguments?.getString("exchangeCode")
+                    val sourceNamespace = entry.arguments?.getString("source")
+                        ?.takeIf {
+                            it == SharedCardTransitionNamespaces.HOME ||
+                                it == SharedCardTransitionNamespaces.CRYPTO_BALANCES
+                        }
+                        ?: SharedCardTransitionNamespaces.HOME
+                    val exchange = CryptoExchange.entries.firstOrNull { it.code == exchangeCode }
+                    if (cryptoEnabled && exchange != null) {
+                        val sharedTransition = SharedCardTransitionContext(
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = this,
+                            keyNamespace = sourceNamespace
+                        )
+                        CryptoExchangeDetailScreen(
+                            exchange = exchange,
+                            sharedTransition = sharedTransition,
+                            onBack = { navController.popBackStack() },
+                            onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) }
+                        )
+                    } else {
+                        LaunchedEffect(exchangeCode, cryptoEnabled) {
+                            navController.popBackStack()
+                        }
+                    }
+                }
+
+                composable(Screen.CryptoApiConnections.route) {
+                    CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
+                }
+
+                composable(Screen.PropFirm.route) {
+                    PropFirmScreen(
+                        onOpenImport = { navController.navigate(Screen.PropFirmImport.route) }
+                    )
+                }
+
+                composable(Screen.PropFirmImport.route) {
+                    PropFirmImportScreen(
+                        onBack = { navController.popBackStack() },
+                        onViewDashboard = {
+                            // Back from the import screen returns to the Prop firm tab.
+                            navController.popBackStack()
                         }
                     )
                 }
-            }
 
-            composable(
-                route = Screen.CryptoExchangeDetail.route,
-                arguments = listOf(navArgument("exchangeCode") { type = NavType.StringType })
-            ) { entry ->
-                val exchangeCode = entry.arguments?.getString("exchangeCode")
-                val exchange = CryptoExchange.entries.firstOrNull { it.code == exchangeCode }
-                if (cryptoEnabled && exchange != null) {
-                    CryptoExchangeDetailScreen(
-                        exchange = exchange,
+                composable(Screen.Settings.route) {
+                    val viewModel: SettingsViewModel = hiltViewModel()
+                    SettingsScreen(
+                        viewModel = viewModel,
                         onBack = { navController.popBackStack() },
-                        onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) }
+                        onOpenCrypto = {
+                            if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
+                        },
+                        onManageCryptoConnections = {
+                            navController.navigate(Screen.CryptoApiConnections.route)
+                        }
                     )
-                } else {
-                    LaunchedEffect(exchangeCode, cryptoEnabled) {
-                        navController.popBackStack()
-                    }
                 }
-            }
 
-            composable(Screen.CryptoApiConnections.route) {
-                CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
-            }
-
-            composable(Screen.PropFirm.route) {
-                PropFirmScreen(
-                    onOpenImport = { navController.navigate(Screen.PropFirmImport.route) }
-                )
-            }
-
-            composable(Screen.PropFirmImport.route) {
-                PropFirmImportScreen(
-                    onBack = { navController.popBackStack() },
-                    onViewDashboard = {
-                        // Back from the import screen returns to the Prop firm tab.
-                        navController.popBackStack()
-                    }
-                )
-            }
-
-            composable(Screen.Settings.route) {
-                val viewModel: SettingsViewModel = hiltViewModel()
-                SettingsScreen(
-                    viewModel = viewModel,
-                    onBack = { navController.popBackStack() },
-                    onOpenCrypto = {
-                        if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
-                    },
-                    onManageCryptoConnections = {
-                        navController.navigate(Screen.CryptoApiConnections.route)
-                    }
-                )
-            }
-
-            composable(
-                route = Screen.Detail.route,
-                arguments = listOf(navArgument("bankCode") { type = NavType.StringType })
-            ) {
-                val viewModel: BankDetailViewModel = hiltViewModel()
-                BankDetailScreen(
-                    viewModel = viewModel,
-                    onBack = { navController.popBackStack() }
-                )
+                composable(
+                    route = Screen.Detail.route,
+                    arguments = listOf(
+                        navArgument("bankCode") { type = NavType.StringType },
+                        navArgument("accountId") {
+                            type = NavType.LongType
+                            defaultValue = -1L
+                        },
+                        navArgument("balancesHidden") {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        }
+                    )
+                ) {
+                    val viewModel: BankDetailViewModel = hiltViewModel()
+                    val sharedTransition = SharedCardTransitionContext(
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = this
+                    )
+                    BankDetailScreen(
+                        viewModel = viewModel,
+                        onBack = { navController.popBackStack() },
+                        sharedTransition = sharedTransition
+                    )
+                }
             }
         }
     }

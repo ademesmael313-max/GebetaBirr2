@@ -53,10 +53,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +81,7 @@ import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
+import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
 import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
 import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
 import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
@@ -90,22 +94,25 @@ import com.gebetabirr.ethiopia.presentation.components.QuickDialAction
 import com.gebetabirr.ethiopia.presentation.components.ReceiptCaptureDialog
 import com.gebetabirr.ethiopia.presentation.components.SectionHeader
 import com.gebetabirr.ethiopia.presentation.components.SoftDivider
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onAccountClick: (Long, String) -> Unit,
+    onAccountClick: (Long, String, Boolean) -> Unit,
     playLaunchMotion: Boolean = false,
     onReviewSms: () -> Unit = {},
     cryptoEnabled: Boolean = true,
     onCryptoClick: () -> Unit = {},
-    onCryptoExchangeClick: (CryptoExchange) -> Unit = {}
+    onCryptoExchangeClick: (CryptoExchange, Boolean) -> Unit = { _, _ -> },
+    sharedTransition: SharedCardTransitionContext? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val smsPermissionGranted = rememberReadSmsPermission()
     val accountCardCount = state.accounts.size
     val pagerState = rememberPagerState(pageCount = { accountCardCount.coerceAtLeast(1) })
+    val coroutineScope = rememberCoroutineScope()
 
     var showAllAccounts by rememberSaveable { mutableStateOf(false) }
     var showManualEntry by remember { mutableStateOf(false) }
@@ -212,21 +219,37 @@ fun HomeScreen(
                     item(key = "home-bank-cards") {
                         HorizontalPager(
                             state = pagerState,
+                            key = { page -> state.accounts.getOrNull(page)?.id ?: page },
                             contentPadding = PaddingValues(horizontal = 28.dp),
                             pageSpacing = 10.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) { page ->
                             state.accounts.getOrNull(page)?.let { account ->
+                                val isCurrentPage = page == pagerState.currentPage
                                 val logoSwipeOffset = (
                                     pagerState.currentPage - page + pagerState.currentPageOffsetFraction
                                 ).coerceIn(-1f, 1f)
+                                val openAccount = {
+                                    onAccountClick(account.id, account.bankCode, state.hidden)
+                                }
                                 AccountWalletCard(
                                     account = account,
                                     hidden = state.hidden,
-                                    onClick = { onAccountClick(account.id, account.bankCode) },
+                                    onClick = {
+                                        if (isCurrentPage) {
+                                            openAccount()
+                                        } else {
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(page)
+                                                withFrameNanos { }
+                                                openAccount()
+                                            }
+                                        }
+                                    },
                                     logoSwipeOffset = logoSwipeOffset,
-                                    isSelected = page == pagerState.currentPage,
-                                    playBalanceReveal = playLaunchMotion && page == pagerState.currentPage
+                                    isSelected = isCurrentPage,
+                                    playBalanceReveal = playLaunchMotion && isCurrentPage,
+                                    sharedTransition = sharedTransition.takeIf { !showAllAccounts }
                                 )
                             }
                         }
@@ -264,13 +287,18 @@ fun HomeScreen(
                             ) {
                                 Column {
                                     state.accounts.forEachIndexed { index, account ->
-                                        AccountListRow(
-                                            account = account,
-                                            hidden = state.hidden,
-                                            onClick = { onAccountClick(account.id, account.bankCode) }
-                                        )
-                                        if (index < state.accounts.lastIndex) {
-                                            SoftDivider(modifier = Modifier.padding(start = 68.dp))
+                                        key(account.id) {
+                                            AccountListRow(
+                                                account = account,
+                                                hidden = state.hidden,
+                                                onClick = {
+                                                    onAccountClick(account.id, account.bankCode, state.hidden)
+                                                },
+                                                sharedTransition = sharedTransition.takeIf { showAllAccounts }
+                                            )
+                                            if (index < state.accounts.lastIndex) {
+                                                SoftDivider(modifier = Modifier.padding(start = 68.dp))
+                                            }
                                         }
                                     }
                                 }
@@ -292,8 +320,11 @@ fun HomeScreen(
                         CryptoExchangeCards(
                             balances = state.cryptoBalances,
                             hidden = state.hidden,
-                            onExchangeClick = onCryptoExchangeClick,
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            onExchangeClick = { exchange ->
+                                onCryptoExchangeClick(exchange, state.hidden)
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            sharedTransition = sharedTransition
                         )
                     }
                 }

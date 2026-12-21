@@ -5,6 +5,9 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,14 +51,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
+import com.gebetabirr.ethiopia.domain.model.BankAccount
+import com.gebetabirr.ethiopia.domain.model.BankInfo
+import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
 import com.gebetabirr.ethiopia.presentation.components.BankLogoImage
+import com.gebetabirr.ethiopia.presentation.components.SharedCardKeys
+import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
+import com.gebetabirr.ethiopia.presentation.components.displayAccountMask
+import com.gebetabirr.ethiopia.presentation.components.sharedBoundsTransition
+import com.gebetabirr.ethiopia.presentation.components.sharedCardShape
+import com.gebetabirr.ethiopia.presentation.components.sharedElementTransition
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
+import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import com.gebetabirr.ethiopia.presentation.theme.DebitRed
 import com.gebetabirr.ethiopia.util.BankStatementExcelExporter
 import com.gebetabirr.ethiopia.util.BankStatementPdfExporter
@@ -71,7 +86,8 @@ import java.util.Locale
 @Composable
 fun BankDetailScreen(
     viewModel: BankDetailViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    sharedTransition: SharedCardTransitionContext? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val account = state.selectedAccount ?: return
@@ -133,10 +149,22 @@ fun BankDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(bankInfo.name, fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        text = bankInfo.name,
+                        modifier = Modifier.sharedBoundsTransition(
+                            transition = sharedTransition,
+                            key = SharedCardKeys.providerName(account.id)
+                        ),
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back)
+                        )
                     }
                 }
             )
@@ -147,34 +175,14 @@ fun BankDetailScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    BankLogoImage(bankInfo = bankInfo, size = 72.dp)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = account.accountMask,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    key(account.id) {
-                        GebetaOdometerText(
-                            formattedValue = "${stringResource(R.string.currency_etb_code)} ${CurrencyUtils.formatAmount(account.balance)}",
-                            isHidden = state.hidden,
-                            hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            numericValue = account.balance
-                        )
-                    }
-                }
+            item(key = "provider-header-${account.id}") {
+                BankDetailSharedHeader(
+                    account = account,
+                    bankInfo = bankInfo,
+                    hidden = state.hidden,
+                    sharedTransition = sharedTransition,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
 
             item {
@@ -326,4 +334,173 @@ fun BankDetailScreen(
             confirmButton = {}
         )
     }
+}
+
+@Composable
+internal fun BankDetailSharedHeader(
+    account: BankAccount,
+    bankInfo: BankInfo,
+    hidden: Boolean,
+    sharedTransition: SharedCardTransitionContext?,
+    modifier: Modifier = Modifier
+) {
+    val cardShape = sharedCardShape(transition = sharedTransition, expanded = true)
+    val displayMask = displayAccountMask(account.accountMask)
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .sharedBoundsTransition(
+                transition = sharedTransition,
+                key = SharedCardKeys.providerCard(account.id),
+                clipShape = cardShape,
+                zIndexInOverlay = 0f
+            ),
+        shape = cardShape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            BankLogoImage(
+                bankInfo = bankInfo,
+                size = 72.dp,
+                imageModifier = Modifier.sharedElementTransition(
+                    transition = sharedTransition,
+                    key = SharedCardKeys.providerLogo(account.id)
+                )
+            )
+            Spacer(Modifier.height(12.dp))
+            if (displayMask != null) {
+                Surface(
+                    modifier = Modifier.sharedBoundsTransition(
+                        transition = sharedTransition,
+                        key = SharedCardKeys.providerMask(account.id),
+                        clipShape = RoundedCornerShape(50)
+                    ),
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Text(
+                        text = displayMask,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                key(account.id) {
+                    GebetaOdometerText(
+                        formattedValue = CurrencyUtils.formatAmount(account.balance),
+                        isHidden = hidden,
+                        hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                        modifier = Modifier.sharedBoundsTransition(
+                            transition = sharedTransition,
+                            key = SharedCardKeys.providerBalance(account.id)
+                        ),
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        numericValue = account.balance
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.currency_etb_code),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun ProviderSharedTransitionPreview(
+    themeMode: String,
+    initiallyExpanded: Boolean
+) {
+    val bankInfo = remember { BankRegistry.findByCode("CBE") } ?: return
+    val account = remember {
+        BankAccount(
+            id = 42L,
+            bankCode = bankInfo.code,
+            accountMask = "****1234",
+            balance = 12450.0
+        )
+    }
+    GebetaBirrTheme(themeMode = themeMode) {
+        var expanded by remember { mutableStateOf(initiallyExpanded) }
+        SharedTransitionLayout(modifier = Modifier.fillMaxWidth()) {
+            val sharedTransitionScope = this
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(stringResource(if (expanded) R.string.back else R.string.view_detail))
+                }
+                AnimatedContent(
+                    targetState = expanded,
+                    label = "provider-card-expansion-preview"
+                ) { isExpanded ->
+                    val transition = SharedCardTransitionContext(
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = this
+                    )
+                    if (isExpanded) {
+                        BankDetailSharedHeader(
+                            account = account,
+                            bankInfo = bankInfo,
+                            hidden = false,
+                            sharedTransition = transition,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        AccountWalletCard(
+                            account = account,
+                            hidden = false,
+                            onClick = { expanded = true },
+                            isSelected = true,
+                            sharedTransition = transition
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Provider card · collapsed · light", showBackground = true)
+@Composable
+private fun ProviderCardCollapsedLightPreview() {
+    ProviderSharedTransitionPreview(themeMode = "light", initiallyExpanded = false)
+}
+
+@Preview(name = "Provider card · expanded · light", showBackground = true)
+@Composable
+private fun ProviderCardExpandedLightPreview() {
+    ProviderSharedTransitionPreview(themeMode = "light", initiallyExpanded = true)
+}
+
+@Preview(name = "Provider card · collapsed · dark", showBackground = true)
+@Composable
+private fun ProviderCardCollapsedDarkPreview() {
+    ProviderSharedTransitionPreview(themeMode = "dark", initiallyExpanded = false)
+}
+
+@Preview(name = "Provider card · expanded · dark", showBackground = true)
+@Composable
+private fun ProviderCardExpandedDarkPreview() {
+    ProviderSharedTransitionPreview(themeMode = "dark", initiallyExpanded = true)
 }

@@ -26,6 +26,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +46,37 @@ import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import java.math.BigDecimal
 import kotlin.math.abs
+import kotlinx.coroutines.launch
+
+internal data class CryptoAssetSnapshot(
+    val asset: String,
+    val amount: String,
+    val asOfEpochMs: Long
+)
+
+/** The collapsed card and expanded exchange detail must format the same snapshot identically. */
+internal fun summarizeCryptoBalances(
+    balances: List<CryptoBalance>,
+    exchange: CryptoExchange
+): List<CryptoAssetSnapshot> = balances
+    .asSequence()
+    .filter { it.exchangeCode.equals(exchange.code, ignoreCase = true) }
+    .groupBy { it.asset }
+    .mapNotNull { (asset, snapshots) ->
+        val total = snapshots
+            .mapNotNull { it.amount.toBigDecimalOrNull() }
+            .fold(BigDecimal.ZERO) { sum, amount -> sum + amount }
+        if (total.signum() <= 0) {
+            null
+        } else {
+            CryptoAssetSnapshot(
+                asset = asset,
+                amount = total.stripTrailingZeros().toPlainString(),
+                asOfEpochMs = snapshots.maxOf { it.asOfEpochMs }
+            )
+        }
+    }
+    .sortedBy { it.asset }
 
 /** A swipeable exchange-card carousel, styled to pair with the bank-account cards. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -53,10 +86,12 @@ fun CryptoExchangeCards(
     hidden: Boolean,
     onExchangeClick: (CryptoExchange) -> Unit,
     modifier: Modifier = Modifier,
-    connectedExchanges: Set<CryptoExchange> = emptySet()
+    connectedExchanges: Set<CryptoExchange> = emptySet(),
+    sharedTransition: SharedCardTransitionContext? = null
 ) {
     val exchanges = remember { CryptoExchange.entries.sortedBy { it.displayName } }
     val pagerState = rememberPagerState(pageCount = { exchanges.size })
+    val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current.density
 
     Column(
@@ -65,11 +100,13 @@ fun CryptoExchangeCards(
     ) {
         HorizontalPager(
             state = pagerState,
+            key = { page -> exchanges.getOrNull(page)?.code ?: page },
             contentPadding = PaddingValues(horizontal = 12.dp),
             pageSpacing = 10.dp,
             modifier = Modifier.fillMaxWidth()
         ) { page ->
             exchanges.getOrNull(page)?.let { exchange ->
+                val isCurrentPage = page == pagerState.currentPage
                 val pageTransform = Modifier.graphicsLayer {
                     val pageOffset = (
                         pagerState.currentPage - page + pagerState.currentPageOffsetFraction
@@ -85,9 +122,20 @@ fun CryptoExchangeCards(
                     balances = balances,
                     hidden = hidden,
                     connectedExchanges = connectedExchanges,
-                    isSelected = page == pagerState.currentPage,
+                    isSelected = isCurrentPage,
                     modifier = pageTransform,
-                    onClick = { onExchangeClick(exchange) }
+                    sharedTransition = sharedTransition,
+                    onClick = {
+                        if (isCurrentPage) {
+                            onExchangeClick(exchange)
+                        } else {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(page)
+                                withFrameNanos { }
+                                onExchangeClick(exchange)
+                            }
+                        }
+                    }
                 )
             }
         }
@@ -107,29 +155,29 @@ private fun CryptoExchangePortfolioCard(
     connectedExchanges: Set<CryptoExchange>,
     isSelected: Boolean,
     modifier: Modifier = Modifier,
+    sharedTransition: SharedCardTransitionContext? = null,
     onClick: () -> Unit
 ) {
     val assetBalances = remember(balances, exchange) {
-        balances
-            .asSequence()
-            .filter { it.exchangeCode.equals(exchange.code, ignoreCase = true) }
-            .groupBy { it.asset }
-            .mapNotNull { (asset, snapshots) ->
-                val total = snapshots
-                    .mapNotNull { it.amount.toBigDecimalOrNull() }
-                    .fold(BigDecimal.ZERO) { sum, amount -> sum + amount }
-                if (total.signum() <= 0) null
-                else asset to total.stripTrailingZeros().toPlainString()
-            }
-            .sortedBy { it.first }
+        summarizeCryptoBalances(balances, exchange)
     }
     val logoBounce = rememberCardLogoBounce(exchange, isSelected)
+    val cardShape = sharedCardShape(transition = sharedTransition, expanded = false)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(202.dp)
-            .clip(RoundedCornerShape(26.dp))
+            .sharedBoundsTransition(
+                transition = sharedTransition,
+                key = SharedCardKeys.exchangeCard(
+                    exchange.code,
+                    sharedTransition?.keyNamespace ?: SharedCardTransitionNamespaces.DEFAULT
+                ),
+                clipShape = cardShape,
+                zIndexInOverlay = 0f
+            )
+            .clip(cardShape)
             .background(exchangeGradient(exchange))
             .pressScaleClickable(onClick = onClick)
     ) {
@@ -143,6 +191,13 @@ private fun CryptoExchangePortfolioCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = exchange.displayName,
+                        modifier = Modifier.sharedBoundsTransition(
+                            transition = sharedTransition,
+                            key = SharedCardKeys.exchangeName(
+                                exchange.code,
+                                sharedTransition?.keyNamespace ?: SharedCardTransitionNamespaces.DEFAULT
+                            )
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -175,7 +230,14 @@ private fun CryptoExchangePortfolioCard(
                             scaleX = bounce
                             scaleY = bounce
                             rotationZ = (1f - bounce) * 5f
-                        }
+                        },
+                    logoModifier = Modifier.sharedElementTransition(
+                        transition = sharedTransition,
+                        key = SharedCardKeys.exchangeLogo(
+                            exchange.code,
+                            sharedTransition?.keyNamespace ?: SharedCardTransitionNamespaces.DEFAULT
+                        )
+                    )
                 )
             }
 
@@ -197,28 +259,36 @@ private fun CryptoExchangePortfolioCard(
                     overflow = TextOverflow.Ellipsis
                 )
             } else {
-                assetBalances.take(2).forEach { (asset, amount) ->
-                    key(asset) {
+                assetBalances.take(2).forEach { snapshot ->
+                    key(snapshot.asset) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = asset,
+                                text = snapshot.asset,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White
                             )
                             Spacer(Modifier.weight(1f))
                             GebetaOdometerText(
-                                formattedValue = amount,
+                                formattedValue = snapshot.amount,
                                 isHidden = hidden,
                                 hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                                modifier = Modifier.sharedBoundsTransition(
+                                    transition = sharedTransition,
+                                    key = SharedCardKeys.exchangeBalance(
+                                        exchange.code,
+                                        snapshot.asset,
+                                        sharedTransition?.keyNamespace ?: SharedCardTransitionNamespaces.DEFAULT
+                                    )
+                                ),
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.SemiBold
                                 ),
                                 color = Color.White,
-                                numericValue = amount.toDoubleOrNull()
+                                numericValue = snapshot.amount.toDoubleOrNull()
                             )
                         }
                     }
@@ -259,7 +329,8 @@ private fun CryptoExchangePortfolioCard(
 @Composable
 fun CryptoExchangeLogoBadge(
     exchange: CryptoExchange,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    logoModifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(16.dp)
     Box(
@@ -273,7 +344,7 @@ fun CryptoExchangeLogoBadge(
             painter = painterResource(id = exchangeLogoRes(exchange)),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().padding(4.dp)
+            modifier = Modifier.fillMaxSize().padding(4.dp).then(logoModifier)
         )
     }
 }
