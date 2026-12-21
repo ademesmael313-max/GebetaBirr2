@@ -42,6 +42,18 @@
     <string name="view_detail">ዝርዝር ይመልከቱ</string>
     <string name="view_all">ሁሉንም ይመልከቱ</string>
     <string name="show_less">ያነሰ አሳይ</string>
+    <string name="expand_all_accounts">ሁሉንም ሂሳቦች ዘርጋ</string>
+    <string name="collapse_to_cards">ወደ ካርዶች መልስ</string>
+    <string name="account_last_updated">የመጨረሻ ዝማኔ፦ %1$s</string>
+    <string name="account_page_count">%1$d/%2$d</string>
+    <string name="account_deck_pager_description">የሂሳብ ካርዶች። ለማሰስ በአግድም ያንሸራትቱ።</string>
+    <string name="account_deck_list_description">የተዘረጋ የሂሳብ ዝርዝር፤ የተመረጠው ሂሳብ መጀመሪያ ላይ ነው።</string>
+    <string name="bank_display_cbe">CBE</string>
+    <string name="bank_display_telebirr">Telebirr</string>
+    <string name="bank_display_mpesa">M-PESA</string>
+    <string name="bank_display_cbe_birr">CBE Birr</string>
+    <string name="manual_transfer_description">ዝውውር</string>
+    <string name="manual_receipt_description">ደረሰኝ</string>
     <string name="via_sms">በኤስኤምኤስ</string>
 
     <string name="tx_spotlight_tap_message">ሙሉውን የመጀመሪያ መልዕክት ለማየት ግብይቱን ይንኩ።</string>

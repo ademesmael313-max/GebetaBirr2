@@ -44,6 +44,18 @@
     <string name="view_detail">View Detail</string>
     <string name="view_all">View All</string>
     <string name="show_less">Show less</string>
+    <string name="expand_all_accounts">Expand all accounts</string>
+    <string name="collapse_to_cards">Collapse to cards</string>
+    <string name="account_last_updated">Updated %1$s</string>
+    <string name="account_page_count">%1$d/%2$d</string>
+    <string name="account_deck_pager_description">Account cards. Swipe horizontally to browse.</string>
+    <string name="account_deck_list_description">Expanded account list, with the selected account first.</string>
+    <string name="bank_display_cbe">CBE</string>
+    <string name="bank_display_telebirr">Telebirr</string>
+    <string name="bank_display_mpesa">M-PESA</string>
+    <string name="bank_display_cbe_birr">CBE Birr</string>
+    <string name="manual_transfer_description">Transfer</string>
+    <string name="manual_receipt_description">Receipt</string>
     <string name="via_sms">via SMS</string>
 
     <string name="tx_spotlight_tap_message">Tap the transaction to open the full original message.</string>

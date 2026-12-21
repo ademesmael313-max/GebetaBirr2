@@ -4,18 +4,14 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,8 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
@@ -50,16 +44,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,8 +69,7 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
-import com.gebetabirr.ethiopia.presentation.components.AccountListRow
-import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
+import com.gebetabirr.ethiopia.presentation.components.AccountDeckFanOut
 import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
 import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
 import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
@@ -88,15 +77,11 @@ import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
-import com.gebetabirr.ethiopia.presentation.components.PageIndicator
 import com.gebetabirr.ethiopia.presentation.components.PendingSmsBanner
 import com.gebetabirr.ethiopia.presentation.components.QuickDialAction
 import com.gebetabirr.ethiopia.presentation.components.ReceiptCaptureDialog
 import com.gebetabirr.ethiopia.presentation.components.SectionHeader
-import com.gebetabirr.ethiopia.presentation.components.SoftDivider
-import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
@@ -111,21 +96,15 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsState()
     val smsPermissionGranted = rememberReadSmsPermission()
     val accountCardCount = state.accounts.size
-    val pagerState = rememberPagerState(pageCount = { accountCardCount.coerceAtLeast(1) })
-    val coroutineScope = rememberCoroutineScope()
 
     var showAllAccounts by rememberSaveable { mutableStateOf(false) }
+    var selectedAccountIndex by rememberSaveable { mutableStateOf(0) }
     var showManualEntry by remember { mutableStateOf(false) }
     var showReceiptCapture by remember { mutableStateOf(false) }
     var manualEntryType by remember { mutableStateOf(TransactionType.DEBIT) }
     var manualEntryDescription by remember { mutableStateOf("") }
-
-    // Keep the account carousel on a valid page if an account is removed.
-    LaunchedEffect(accountCardCount) {
-        if (accountCardCount > 0 && pagerState.currentPage >= accountCardCount) {
-            pagerState.scrollToPage(accountCardCount - 1)
-        }
-    }
+    val transferEntryDescription = stringResource(R.string.manual_transfer_description)
+    val receiptEntryDescription = stringResource(R.string.manual_receipt_description)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -148,7 +127,7 @@ fun HomeScreen(
                     when (action) {
                         "transfer" -> {
                             manualEntryType = TransactionType.DEBIT
-                            manualEntryDescription = "Transfer"
+                            manualEntryDescription = transferEntryDescription
                             showManualEntry = true
                         }
                         "receipt" -> showReceiptCapture = true
@@ -189,26 +168,10 @@ fun HomeScreen(
                     }
                 }
 
-                item(key = "home-bank-heading") {
-                    SectionHeader(
-                        title = stringResource(R.string.accounts_and_wallets),
-                        countLabel = accountCardCount.takeIf { it > 0 }?.let {
-                            "${pagerState.currentPage + 1}/$it"
-                        },
-                        actionLabel = if (accountCardCount > 0) {
-                            stringResource(if (showAllAccounts) R.string.show_less else R.string.view_all)
-                        } else {
-                            null
-                        },
-                        onActionClick = if (accountCardCount > 0) {
-                            { showAllAccounts = !showAllAccounts }
-                        } else {
-                            null
-                        }
-                    )
-                }
-
                 if (state.accounts.isEmpty()) {
+                    item(key = "home-bank-heading") {
+                        SectionHeader(title = stringResource(R.string.accounts_and_wallets))
+                    }
                     item(key = "home-bank-empty") {
                         EmptyBankTrackerCard(
                             onScan = viewModel::scanInbox,
@@ -216,94 +179,32 @@ fun HomeScreen(
                         )
                     }
                 } else {
-                    item(key = "home-bank-cards") {
-                        HorizontalPager(
-                            state = pagerState,
-                            key = { page -> state.accounts.getOrNull(page)?.id ?: page },
-                            contentPadding = PaddingValues(horizontal = 28.dp),
-                            pageSpacing = 10.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { page ->
-                            state.accounts.getOrNull(page)?.let { account ->
-                                val isCurrentPage = page == pagerState.currentPage
-                                val logoSwipeOffset = (
-                                    pagerState.currentPage - page + pagerState.currentPageOffsetFraction
-                                ).coerceIn(-1f, 1f)
-                                val openAccount = {
-                                    onAccountClick(account.id, account.bankCode, state.hidden)
-                                }
-                                AccountWalletCard(
-                                    account = account,
-                                    hidden = state.hidden,
-                                    onClick = {
-                                        if (isCurrentPage) {
-                                            openAccount()
-                                        } else {
-                                            coroutineScope.launch {
-                                                pagerState.animateScrollToPage(page)
-                                                withFrameNanos { }
-                                                openAccount()
-                                            }
-                                        }
-                                    },
-                                    logoSwipeOffset = logoSwipeOffset,
-                                    isSelected = isCurrentPage,
-                                    playBalanceReveal = playLaunchMotion && isCurrentPage,
-                                    sharedTransition = sharedTransition.takeIf { !showAllAccounts }
+                    item(key = "home-bank-deck") {
+                        AccountDeckFanOut(
+                            accounts = state.accounts,
+                            isExpanded = showAllAccounts,
+                            isBalanceHidden = state.hidden,
+                            selectedIndex = selectedAccountIndex,
+                            onToggleExpanded = { showAllAccounts = !showAllAccounts },
+                            onAccountClick = { account ->
+                                onAccountClick(account.id, account.bankCode, state.hidden)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            onSelectedIndexChange = { selectedAccountIndex = it },
+                            sharedTransition = sharedTransition,
+                            playBalanceReveal = playLaunchMotion,
+                            headerContent = { toggleMode, toggleDescription, countLabel ->
+                                SectionHeader(
+                                    title = stringResource(R.string.accounts_and_wallets),
+                                    countLabel = countLabel,
+                                    actionLabel = stringResource(
+                                        if (showAllAccounts) R.string.show_less else R.string.view_all
+                                    ),
+                                    actionContentDescription = toggleDescription,
+                                    onActionClick = toggleMode
                                 )
                             }
-                        }
-                    }
-
-                    item(key = "home-bank-page-indicator") {
-                        PageIndicator(
-                            pageCount = accountCardCount,
-                            currentPage = pagerState.currentPage,
-                            modifier = Modifier.fillMaxWidth()
                         )
-                    }
-
-                    item(key = "home-expanded-accounts") {
-                        AnimatedVisibility(
-                            visible = showAllAccounts,
-                            enter = expandVertically(
-                                expandFrom = Alignment.Top,
-                                animationSpec = tween(260)
-                            ) + fadeIn(animationSpec = tween(180)),
-                            exit = shrinkVertically(
-                                shrinkTowards = Alignment.Top,
-                                animationSpec = tween(220)
-                            ) + fadeOut(animationSpec = tween(140))
-                        ) {
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                                shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                            ) {
-                                Column {
-                                    state.accounts.forEachIndexed { index, account ->
-                                        key(account.id) {
-                                            AccountListRow(
-                                                account = account,
-                                                hidden = state.hidden,
-                                                onClick = {
-                                                    onAccountClick(account.id, account.bankCode, state.hidden)
-                                                },
-                                                sharedTransition = sharedTransition.takeIf { showAllAccounts }
-                                            )
-                                            if (index < state.accounts.lastIndex) {
-                                                SoftDivider(modifier = Modifier.padding(start = 68.dp))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -336,7 +237,7 @@ fun HomeScreen(
         ReceiptCaptureDialog(
             onContinueToEntry = {
                 manualEntryType = TransactionType.DEBIT
-                manualEntryDescription = "Receipt"
+                manualEntryDescription = receiptEntryDescription
                 showReceiptCapture = false
                 showManualEntry = true
             },
