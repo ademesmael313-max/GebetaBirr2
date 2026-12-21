@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.sp
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
 
@@ -92,6 +94,35 @@ fun FirmLogo(
             maxLines = 1
         )
     }
+}
+
+/** Brand monogram with a short fade-and-rise entrance for ranked and recent-item lists. */
+@Composable
+fun GebetaFirmMonogramTile(
+    firmCode: String,
+    staggerIndex: Int = 0,
+    size: Dp = 40.dp,
+    modifier: Modifier = Modifier
+) {
+    val delayMillis = (staggerIndex.coerceAtLeast(0) * 36).coerceAtMost(300)
+    val entrance = remember(firmCode, staggerIndex) { Animatable(0f) }
+    LaunchedEffect(firmCode, staggerIndex) {
+        entrance.snapTo(0f)
+        kotlinx.coroutines.delay(delayMillis.toLong())
+        entrance.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+        )
+    }
+    val entranceProgress = entrance.value
+    FirmLogo(
+        firmCode = firmCode,
+        size = size,
+        modifier = modifier
+            .alpha(entranceProgress)
+            .offset(y = 10.dp * (1f - entranceProgress))
+            .scale(0.96f + 0.04f * entranceProgress)
+    )
 }
 
 /** A 1.6x FTMO needs a smaller font than a 2-letter mark to fit the same tile. */

@@ -458,9 +458,22 @@
     <string name="prop_firm_hero_net_caption">የተጣራ ውጤት፣ ከሁሉም ግዢና ክፍያ በኋላ</string>
     <string name="prop_firm_hero_ready_detail">%1$d መስኮት አሁን በ%2$s ተከፍቷል</string>
     <string name="prop_firm_spending_title">በየወሩ ምን ያስወጣዎታል</string>
-    <string name="prop_firm_spending_subtitle">ከላይ ወጪ፣ ከታች ክፍያ። አሞሌዎቹ የወጣውን መጠን ያሳያሉ።</string>
-    <string name="prop_firm_spending_nothing_back">ምንም አልተመለሰም</string>
+    <string name="prop_firm_spending_subtitle">የታወቀ ወጪ ከላይ፣ የተረጋገጡ ክፍያዎች ከታች። አሞሌዎቹ በታወቀው ወጪ ብቻ ይመጣጠናሉ።</string>
+    <string name="prop_firm_spending_nothing_back">የተረጋገጠ ክፍያ የለም</string>
     <string name="prop_firm_spending_incomplete">የዚህ ወር ደረሰኞች ጎድተዋል፣ ስለዚህ ድምሩ ዝቅተኛው መጠን ነው።</string>
-    <string name="prop_firm_spending_no_payout_streak">%1$d ተከታታይ ወራት ምንም ክፍያ የለም።</string>
+    <string name="prop_firm_spending_no_payout_streak">%1$d ተከታታይ ወራት የተረጋገጠ ክፍያ አልተገኘም።</string>
     <string name="prop_firm_spending_average">አማካይ ወር %1$s ያስከፍላል</string>
+    <string name="prop_firm_equity_trend_up">እየጨመረ ነው</string>
+    <string name="prop_firm_equity_trend_down">እየቀነሰ ነው</string>
+    <string name="prop_firm_equity_trend_steady">ቋሚ ነው</string>
+    <string name="prop_firm_equity_accessibility">%1$d የተመዘገቡ የገንዘብ እንቅስቃሴዎች። የተጣራ እኩልነት %2$s ላይ ይጀምራል እና %3$s ላይ ያበቃል፤ አጠቃላይ አዝማሚያው %4$s ነው።</string>
+    <string name="prop_firm_equity_accessibility_details">%1$d የግዢ መጠኖች እና %2$d ይፋ የተደረጉ ክፍያዎች በዚህ ዋጋ የተገለጸና የተረጋገጠ ኩርባ ውስጥ አልተካተቱም።</string>
+    <string name="prop_firm_equity_accessibility_with_details">%1$s %2$s</string>
+    <string name="prop_firm_equity_previous_point">ያለፈውን የመረጃ ነጥብ ይምረጡ</string>
+    <string name="prop_firm_equity_next_point">ቀጣዩን የመረጃ ነጥብ ይምረጡ</string>
+    <string name="prop_firm_equity_selected_point">%1$s፣ የተጣራ %2$s</string>
+    <string name="prop_firm_spending_chart_accessibility">%1$d ወራት ታይተዋል። የታወቀው ጠቅላላ ወጪ %2$s ነው፤ በ%3$d ወር(ወራት) የግዢ መጠኑ ያልታወቀ ወይም ያልተሟላ ነው።</string>
+    <string name="prop_firm_spending_known_amount">የታወቀው %1$s</string>
+    <string name="prop_firm_spending_unknown_amount">ያልታወቀ</string>
+    <string name="prop_firm_spending_month_incomplete_accessibility">በዚህ ወር ዋጋው ያልታወቀ ግዢ አለ። የሚታየው መጠን ያልተሟላ ነው።</string>
 </resources>
