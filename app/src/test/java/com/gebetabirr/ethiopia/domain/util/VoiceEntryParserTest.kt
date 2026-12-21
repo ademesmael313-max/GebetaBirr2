@@ -28,6 +28,17 @@ class VoiceEntryParserTest {
     }
 
     @Test
+    fun acceptsLocalizedFallbackWhenNoDescriptionWasSpoken() {
+        val draft = VoiceEntryParser.parse(
+            text = "Spent 100 birr",
+            now = NOW,
+            fallbackDescription = "Localized voice entry"
+        )
+
+        assertEquals("Localized voice entry", draft?.description)
+    }
+
+    @Test
     fun rejectsMissingAmountAndConflictingDirection() {
         assertNull(VoiceEntryParser.parse("Paid the shop", NOW))
         assertNull(VoiceEntryParser.parse("Spent and received 500 birr", NOW))

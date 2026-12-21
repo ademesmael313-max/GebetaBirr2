@@ -284,13 +284,23 @@
     <string name="add_manual_entry">Add manual entry</string>
     <string name="quick_transfer">Quick transfer</string>
     <string name="scan_receipt">Scan receipt</string>
+    <string name="open_quick_actions">Open quick actions</string>
+    <string name="close_quick_actions">Close quick actions</string>
+    <string name="dismiss_entry_sheet">Close transaction entry</string>
+    <string name="transfer_ledger_only_hint">Manual ledger entry only · does not send money.</string>
+    <string name="voice_start_listening">Start voice entry</string>
+    <string name="voice_stop_listening">Stop voice entry</string>
+    <string name="voice_unavailable_button">Voice entry unavailable</string>
+    <string name="voice_stopped">Voice entry stopped. You can continue typing.</string>
+    <string name="voice_entry_fallback">Voice entry</string>
+    <string name="entry_transaction_date_label">%1$s: %2$s</string>
 
     <string name="uncategorized_item_detected">Transaction needs review</string>
     <string name="sms_banner_swipe_hint">Swipe right to approve • swipe left to dismiss</string>
     <string name="sms_local_processing">Message parsing stays on this device.</string>
     <string name="tap_to_review">Tap to review the full message and details</string>
 
-    <string name="voice_entry_title">Press and hold to speak</string>
+    <string name="voice_entry_title">Voice entry</string>
     <string name="voice_entry_privacy">On-device voice recognition only; review the draft before saving.</string>
     <string name="voice_listening">Listening…</string>
     <string name="voice_processing">Preparing a draft…</string>
