@@ -40,13 +40,10 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -83,6 +80,7 @@ import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
 import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
 import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
+import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
@@ -128,7 +126,7 @@ fun HomeScreen(
             DashboardTopBar(
                 isScanning = state.isScanning,
                 balancesHidden = state.hidden,
-                onToggleHidden = viewModel::toggleHidden,
+                onBalancesHiddenChange = viewModel::setBalancesHidden,
                 onScan = viewModel::scanInbox
             )
         },
@@ -360,7 +358,7 @@ private fun hasReadSmsPermission(context: Context): Boolean =
 private fun DashboardTopBar(
     isScanning: Boolean,
     balancesHidden: Boolean,
-    onToggleHidden: () -> Unit,
+    onBalancesHiddenChange: (Boolean) -> Unit,
     onScan: () -> Unit
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
@@ -389,19 +387,11 @@ private fun DashboardTopBar(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(onClick = onToggleHidden) {
-                Icon(
-                    imageVector = if (balancesHidden) {
-                        Icons.Rounded.VisibilityOff
-                    } else {
-                        Icons.Rounded.Visibility
-                    },
-                    contentDescription = stringResource(
-                        if (balancesHidden) R.string.show_balances else R.string.hide_balances
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            GebetaLiquidSwitch(
+                checked = balancesHidden,
+                onCheckedChange = onBalancesHiddenChange,
+                contentDescription = stringResource(R.string.hide_balances)
+            )
             val scanButtonWidth by animateDpAsState(
                 targetValue = if (isScanning) 108.dp else 44.dp,
                 animationSpec = spring(dampingRatio = 0.82f, stiffness = 480f),

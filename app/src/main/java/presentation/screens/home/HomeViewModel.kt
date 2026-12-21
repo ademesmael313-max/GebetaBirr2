@@ -83,10 +83,14 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun toggleHidden() {
+    fun setBalancesHidden(hidden: Boolean) {
         viewModelScope.launch {
-            prefs.setBalancesHidden(!_uiState.value.hidden)
+            prefs.setBalancesHidden(hidden)
         }
+    }
+
+    fun toggleHidden() {
+        setBalancesHidden(!_uiState.value.hidden)
     }
 
     fun scanInbox() {

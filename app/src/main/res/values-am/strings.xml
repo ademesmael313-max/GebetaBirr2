@@ -28,6 +28,8 @@
 
     <string name="show_balances">ቀሪ ሂሳቦችን አሳይ</string>
     <string name="hide_balances">ቀሪ ሂሳቦችን ደብቅ</string>
+    <string name="switch_state_on">በርቷል</string>
+    <string name="switch_state_off">ጠፍቷል</string>
 
     <string name="currency_etb_code">ብር</string>
     <string name="accounts_and_wallets">ባንክ እና የሞባይል ቦርሳዎች</string>

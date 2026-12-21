@@ -30,6 +30,8 @@
 
     <string name="show_balances">Show balances</string>
     <string name="hide_balances">Hide balances</string>
+    <string name="switch_state_on">On</string>
+    <string name="switch_state_off">Off</string>
 
     <string name="currency_etb_code">ETB</string>
     <string name="accounts_and_wallets">Bank &amp; Mobile Wallets</string>
