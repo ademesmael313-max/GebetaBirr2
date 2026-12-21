@@ -17,6 +17,8 @@
     <string name="no_accounts_subtitle">የሂሳብ ቀሪ ሂሳቦችን ለማግኘት የባንክ ኤስኤምኤሶችን ይቃኙ። የክሪፕቶ ቀሪ ሂሳቦች በተለየ ክትትል ይታያሉ።</string>
     <string name="scan_sms">ኤስኤምኤስ ይቃኙ</string>
     <string name="scanning_sms">በመቃኘት ላይ</string>
+    <string name="pull_to_refresh">ለማደስ ወደ ታች ይጎትቱ</string>
+    <string name="refreshing">በማደስ ላይ</string>
     <string name="tab_all">ሁሉም</string>
     <string name="tab_banks">ባንኮች</string>
 
@@ -148,6 +150,7 @@
     <string name="crypto_activity_to">ወደ %1$s</string>
     <string name="crypto_connect_exchange">ልውውጥ አገናኝ</string>
     <string name="crypto_refresh_balances">ቀሪ ሂሳቦችን አድስ</string>
+    <string name="crypto_pull_refresh_failed">የክሪፕቶ ውሂብ ማደስ አልተቻለም። ግንኙነትዎን እና የAPI ቁልፍ ፈቃዶችን ያረጋግጡ።</string>
     <string name="crypto_exchange_label">ልውውጥ</string>
     <string name="crypto_api_key">የAPI ቁልፍ</string>
     <string name="crypto_api_secret">የAPI ሚስጥር</string>

@@ -28,6 +28,7 @@ data class CryptoBalancesUiState(
     val connectedExchanges: Set<CryptoExchange> = emptySet(),
     val isSyncing: Boolean = false,
     val isRefreshingActivity: Boolean = false,
+    val pullRefreshFailed: Boolean = false,
     val connectedExchange: CryptoExchange? = null,
     val connectedBalanceCount: Int? = null,
     val refreshSummary: RefreshSummary? = null,
@@ -76,7 +77,8 @@ class CryptoBalancesViewModel @Inject constructor(
                     connectedExchange = null,
                     connectedBalanceCount = null,
                     refreshSummary = null,
-                    errorMessage = null
+                    errorMessage = null,
+                    pullRefreshFailed = false
                 )
             }
             try {
@@ -113,7 +115,8 @@ class CryptoBalancesViewModel @Inject constructor(
                     connectedExchange = null,
                     connectedBalanceCount = null,
                     refreshSummary = null,
-                    errorMessage = null
+                    errorMessage = null,
+                    pullRefreshFailed = false
                 )
             }
             try {
@@ -139,6 +142,65 @@ class CryptoBalancesViewModel @Inject constructor(
         }
     }
 
+    fun refreshForPullToRefresh() {
+        if (_uiState.value.isSyncing) return
+        val shouldRefreshBinanceActivity = CryptoExchange.BINANCE in repository.connectedExchanges()
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isSyncing = true,
+                    isRefreshingActivity = false,
+                    connectedExchange = null,
+                    connectedBalanceCount = null,
+                    refreshSummary = null,
+                    activityRefreshResult = null,
+                    errorMessage = null,
+                    pullRefreshFailed = false
+                )
+            }
+
+            var summary: RefreshSummary? = null
+            var activityResult: CryptoActivityFetchResult? = null
+            var refreshFailed = false
+
+            try {
+                summary = repository.refreshConnectedExchanges()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: CryptoApiException) {
+                refreshFailed = true
+            } catch (_: Exception) {
+                refreshFailed = true
+            }
+
+            if (shouldRefreshBinanceActivity) {
+                _uiState.update { it.copy(isRefreshingActivity = true) }
+                try {
+                    activityResult = repository.refreshBinanceTransactions()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: CryptoApiException) {
+                    refreshFailed = true
+                } catch (_: Exception) {
+                    refreshFailed = true
+                }
+            }
+
+            _uiState.update {
+                it.copy(
+                    isSyncing = false,
+                    isRefreshingActivity = false,
+                    connectedExchanges = repository.connectedExchanges(),
+                    refreshSummary = summary,
+                    activityRefreshResult = activityResult,
+                    errorMessage = null,
+                    pullRefreshFailed = refreshFailed || summary?.failures?.isNotEmpty() == true
+                )
+            }
+        }
+    }
+
     fun refreshBinanceActivity() {
         if (_uiState.value.isSyncing) return
         viewModelScope.launch {
@@ -147,7 +209,8 @@ class CryptoBalancesViewModel @Inject constructor(
                     isSyncing = true,
                     isRefreshingActivity = true,
                     activityRefreshResult = null,
-                    errorMessage = null
+                    errorMessage = null,
+                    pullRefreshFailed = false
                 )
             }
             try {
@@ -200,7 +263,8 @@ class CryptoBalancesViewModel @Inject constructor(
                     refreshSummary = null,
                     isRefreshingActivity = false,
                     activityRefreshResult = null,
-                    errorMessage = null
+                    errorMessage = null,
+                    pullRefreshFailed = false
                 )
             }
         }

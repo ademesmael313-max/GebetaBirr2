@@ -1,5 +1,8 @@
 package com.gebetabirr.ethiopia.presentation.screens.home
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -49,6 +52,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +71,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -73,6 +82,7 @@ import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
 import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
+import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
@@ -95,6 +105,7 @@ fun HomeScreen(
     onCryptoExchangeClick: (CryptoExchange) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+    val smsPermissionGranted = rememberReadSmsPermission()
     val accountCardCount = state.accounts.size
     val pagerState = rememberPagerState(pageCount = { accountCardCount.coerceAtLeast(1) })
 
@@ -146,140 +157,147 @@ fun HomeScreen(
             )
         }
     ) { padding ->
-        LazyColumn(
+        GebetaElasticRefreshBox(
+            isRefreshing = state.isScanning,
+            onRefresh = viewModel::scanInbox,
+            enabled = smsPermissionGranted,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(top = 10.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(padding)
         ) {
-            state.pendingSmsReviews.firstOrNull()?.let { review ->
-                item(key = "pending-sms-${review.id}") {
-                    PendingSmsBanner(
-                        item = review,
-                        onApprove = {
-                            if (!viewModel.approveSuggestedSms(review)) onReviewSms()
-                        },
-                        onDismiss = { viewModel.dismissSmsReview(review.id) },
-                        onReview = onReviewSms,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
-            }
-
-            item(key = "home-bank-heading") {
-                SectionHeader(
-                    title = stringResource(R.string.accounts_and_wallets),
-                    countLabel = accountCardCount.takeIf { it > 0 }?.let {
-                        "${pagerState.currentPage + 1}/$it"
-                    },
-                    actionLabel = if (accountCardCount > 0) {
-                        stringResource(if (showAllAccounts) R.string.show_less else R.string.view_all)
-                    } else {
-                        null
-                    },
-                    onActionClick = if (accountCardCount > 0) {
-                        { showAllAccounts = !showAllAccounts }
-                    } else {
-                        null
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 10.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                state.pendingSmsReviews.firstOrNull()?.let { review ->
+                    item(key = "pending-sms-${review.id}") {
+                        PendingSmsBanner(
+                            item = review,
+                            onApprove = {
+                                if (!viewModel.approveSuggestedSms(review)) onReviewSms()
+                            },
+                            onDismiss = { viewModel.dismissSmsReview(review.id) },
+                            onReview = onReviewSms,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
                     }
-                )
-            }
+                }
 
-            if (state.accounts.isEmpty()) {
-                item(key = "home-bank-empty") {
-                    EmptyBankTrackerCard(
-                        onScan = viewModel::scanInbox,
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                item(key = "home-bank-heading") {
+                    SectionHeader(
+                        title = stringResource(R.string.accounts_and_wallets),
+                        countLabel = accountCardCount.takeIf { it > 0 }?.let {
+                            "${pagerState.currentPage + 1}/$it"
+                        },
+                        actionLabel = if (accountCardCount > 0) {
+                            stringResource(if (showAllAccounts) R.string.show_less else R.string.view_all)
+                        } else {
+                            null
+                        },
+                        onActionClick = if (accountCardCount > 0) {
+                            { showAllAccounts = !showAllAccounts }
+                        } else {
+                            null
+                        }
                     )
                 }
-            } else {
-                item(key = "home-bank-cards") {
-                    HorizontalPager(
-                        state = pagerState,
-                        contentPadding = PaddingValues(horizontal = 28.dp),
-                        pageSpacing = 10.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { page ->
-                        state.accounts.getOrNull(page)?.let { account ->
-                            val logoSwipeOffset = (
-                                pagerState.currentPage - page + pagerState.currentPageOffsetFraction
-                            ).coerceIn(-1f, 1f)
-                            AccountWalletCard(
-                                account = account,
-                                hidden = state.hidden,
-                                onClick = { onAccountClick(account.id, account.bankCode) },
-                                logoSwipeOffset = logoSwipeOffset,
-                                isSelected = page == pagerState.currentPage,
-                                playBalanceReveal = playLaunchMotion && page == pagerState.currentPage
-                            )
+
+                if (state.accounts.isEmpty()) {
+                    item(key = "home-bank-empty") {
+                        EmptyBankTrackerCard(
+                            onScan = viewModel::scanInbox,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                } else {
+                    item(key = "home-bank-cards") {
+                        HorizontalPager(
+                            state = pagerState,
+                            contentPadding = PaddingValues(horizontal = 28.dp),
+                            pageSpacing = 10.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { page ->
+                            state.accounts.getOrNull(page)?.let { account ->
+                                val logoSwipeOffset = (
+                                    pagerState.currentPage - page + pagerState.currentPageOffsetFraction
+                                ).coerceIn(-1f, 1f)
+                                AccountWalletCard(
+                                    account = account,
+                                    hidden = state.hidden,
+                                    onClick = { onAccountClick(account.id, account.bankCode) },
+                                    logoSwipeOffset = logoSwipeOffset,
+                                    isSelected = page == pagerState.currentPage,
+                                    playBalanceReveal = playLaunchMotion && page == pagerState.currentPage
+                                )
+                            }
                         }
                     }
-                }
 
-                item(key = "home-bank-page-indicator") {
-                    PageIndicator(
-                        pageCount = accountCardCount,
-                        currentPage = pagerState.currentPage,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                    item(key = "home-bank-page-indicator") {
+                        PageIndicator(
+                            pageCount = accountCardCount,
+                            currentPage = pagerState.currentPage,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
-                item(key = "home-expanded-accounts") {
-                    AnimatedVisibility(
-                        visible = showAllAccounts,
-                        enter = expandVertically(
-                            expandFrom = Alignment.Top,
-                            animationSpec = tween(260)
-                        ) + fadeIn(animationSpec = tween(180)),
-                        exit = shrinkVertically(
-                            shrinkTowards = Alignment.Top,
-                            animationSpec = tween(220)
-                        ) + fadeOut(animationSpec = tween(140))
-                    ) {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    item(key = "home-expanded-accounts") {
+                        AnimatedVisibility(
+                            visible = showAllAccounts,
+                            enter = expandVertically(
+                                expandFrom = Alignment.Top,
+                                animationSpec = tween(260)
+                            ) + fadeIn(animationSpec = tween(180)),
+                            exit = shrinkVertically(
+                                shrinkTowards = Alignment.Top,
+                                animationSpec = tween(220)
+                            ) + fadeOut(animationSpec = tween(140))
                         ) {
-                            Column {
-                                state.accounts.forEachIndexed { index, account ->
-                                    AccountListRow(
-                                        account = account,
-                                        hidden = state.hidden,
-                                        onClick = { onAccountClick(account.id, account.bankCode) }
-                                    )
-                                    if (index < state.accounts.lastIndex) {
-                                        SoftDivider(modifier = Modifier.padding(start = 68.dp))
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                ),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                            ) {
+                                Column {
+                                    state.accounts.forEachIndexed { index, account ->
+                                        AccountListRow(
+                                            account = account,
+                                            hidden = state.hidden,
+                                            onClick = { onAccountClick(account.id, account.bankCode) }
+                                        )
+                                        if (index < state.accounts.lastIndex) {
+                                            SoftDivider(modifier = Modifier.padding(start = 68.dp))
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            if (cryptoEnabled) {
-                item(key = "home-crypto-wallet-header") {
-                    SectionHeader(
-                        title = stringResource(R.string.crypto_home_wallet_heading),
-                        subtitle = stringResource(R.string.crypto_home_wallet_subtitle),
-                        actionLabel = stringResource(R.string.view_all),
-                        onActionClick = onCryptoClick
-                    )
-                }
-                item(key = "home-crypto-wallet-card") {
-                    CryptoExchangeCards(
-                        balances = state.cryptoBalances,
-                        hidden = state.hidden,
-                        onExchangeClick = onCryptoExchangeClick,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                if (cryptoEnabled) {
+                    item(key = "home-crypto-wallet-header") {
+                        SectionHeader(
+                            title = stringResource(R.string.crypto_home_wallet_heading),
+                            subtitle = stringResource(R.string.crypto_home_wallet_subtitle),
+                            actionLabel = stringResource(R.string.view_all),
+                            onActionClick = onCryptoClick
+                        )
+                    }
+                    item(key = "home-crypto-wallet-card") {
+                        CryptoExchangeCards(
+                            balances = state.cryptoBalances,
+                            hidden = state.hidden,
+                            onExchangeClick = onCryptoExchangeClick,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
                 }
             }
         }
@@ -310,6 +328,33 @@ fun HomeScreen(
         )
     }
 }
+
+@Composable
+private fun rememberReadSmsPermission(): Boolean {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var permissionGranted by remember(context) {
+        mutableStateOf(hasReadSmsPermission(context))
+    }
+
+    DisposableEffect(context, lifecycleOwner) {
+        val refreshPermissionState = {
+            permissionGranted = hasReadSmsPermission(context)
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshPermissionState()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        refreshPermissionState()
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    return permissionGranted
+}
+
+private fun hasReadSmsPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
+        PackageManager.PERMISSION_GRANTED
 
 @Composable
 private fun DashboardTopBar(

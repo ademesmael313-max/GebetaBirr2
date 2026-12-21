@@ -19,6 +19,8 @@
     <string name="no_accounts_subtitle">Scan your bank SMS to find account balances. Crypto balances stay in their own tracker.</string>
     <string name="scan_sms">Scan SMS Inbox</string>
     <string name="scanning_sms">Scanning</string>
+    <string name="pull_to_refresh">Pull down to refresh</string>
+    <string name="refreshing">Refreshing</string>
     <string name="tab_all">All</string>
     <string name="tab_banks">Banks</string>
 
@@ -155,6 +157,7 @@
     <string name="crypto_activity_to">To %1$s</string>
     <string name="crypto_connect_exchange">Connect exchange</string>
     <string name="crypto_refresh_balances">Refresh balances</string>
+    <string name="crypto_pull_refresh_failed">Crypto data could not be refreshed. Check your connection and API key permissions.</string>
     <string name="crypto_exchange_label">Exchange</string>
     <string name="crypto_api_key">API key</string>
     <string name="crypto_api_secret">API secret</string>
