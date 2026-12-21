@@ -230,7 +230,8 @@ fun BankDetailScreen(
                                 hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = CreditGreen,
-                                numericValue = state.monthCredit
+                                numericValue = state.monthCredit,
+                                staggerIndex = 0
                             )
                         }
                     }
@@ -251,7 +252,8 @@ fun BankDetailScreen(
                                 hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = DebitRed,
-                                numericValue = state.monthDebit
+                                numericValue = state.monthDebit,
+                                staggerIndex = 1
                             )
                         }
                     }
@@ -407,7 +409,8 @@ internal fun BankDetailSharedHeader(
                             fontWeight = FontWeight.Bold
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
-                        numericValue = account.balance
+                        numericValue = account.balance,
+                        staggerIndex = 0
                     )
                 }
                 Spacer(Modifier.width(6.dp))

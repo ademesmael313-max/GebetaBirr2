@@ -44,6 +44,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -266,7 +267,8 @@ internal fun PhaseBreakdownCard(state: PropFirmUiState) {
                     label = stringResource(R.string.prop_firm_payouts),
                     amount = summary.payoutsUsd,
                     isHidden = state.balancesHidden,
-                    icon = Icons.Default.Paid
+                    icon = Icons.Default.Paid,
+                    staggerIndex = 3
                 )
             }
         }
@@ -299,7 +301,8 @@ private fun MiniOdometerStat(
     label: String,
     amount: Double,
     isHidden: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    staggerIndex: Int = 0
 ) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -322,7 +325,8 @@ private fun MiniOdometerStat(
             hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
-            numericValue = amount
+            numericValue = amount,
+            staggerIndex = staggerIndex
         )
     }
 }
@@ -380,9 +384,14 @@ internal fun SectionTitle(text: String, icon: androidx.compose.ui.graphics.vecto
 @Composable
 internal fun PurchaseRow(
     payment: com.gebetabirr.ethiopia.domain.model.PropFirmPayment,
-    onSetAmount: (Double?) -> Unit
+    onSetAmount: (Double?) -> Unit,
+    isHidden: Boolean = false,
+    staggerIndex: Int = 0
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(isHidden) {
+        if (isHidden) showDialog = false
+    }
     var amountText by remember(payment.amountUsd) {
         mutableStateOf(payment.amountUsd?.let { formatPlain(it) } ?: "")
     }
@@ -391,7 +400,9 @@ internal fun PurchaseRow(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)),
-        modifier = Modifier.pressScaleClickable(onClick = { showDialog = true })
+        modifier = if (isHidden) Modifier else Modifier.pressScaleClickable(
+            onClick = { showDialog = true }
+        )
     ) {
         Row(
             Modifier
@@ -415,13 +426,27 @@ internal fun PurchaseRow(
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    payment.amountUsd?.let { usd(it) } ?: stringResource(R.string.prop_firm_add_price),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (payment.amountUsd == null) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface
-                )
+                val amount = payment.amountUsd
+                if (amount == null) {
+                    Text(
+                        stringResource(R.string.prop_firm_add_price),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    GebetaOdometerText(
+                        formattedValue = usd(amount),
+                        isHidden = isHidden,
+                        hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        numericValue = amount,
+                        staggerIndex = staggerIndex
+                    )
+                }
                 Text(
                     formatDate(payment.occurredAt),
                     style = MaterialTheme.typography.labelSmall,
@@ -442,7 +467,7 @@ internal fun PurchaseRow(
         }
     }
 
-    if (showDialog) {
+    if (showDialog && !isHidden) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
             title = { Text(stringResource(R.string.prop_firm_amount_paid_title)) },
@@ -485,9 +510,14 @@ internal fun PurchaseRow(
 @Composable
 internal fun PayoutRow(
     payment: com.gebetabirr.ethiopia.domain.model.PropFirmPayment,
-    onSetAmount: (Double?) -> Unit
+    onSetAmount: (Double?) -> Unit,
+    isHidden: Boolean = false,
+    staggerIndex: Int = 0
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(isHidden) {
+        if (isHidden) showDialog = false
+    }
     var amountText by remember(payment.amountUsd) {
         mutableStateOf(payment.amountUsd?.let { formatPlain(it) } ?: "")
     }
@@ -496,7 +526,9 @@ internal fun PayoutRow(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, Color(0xFF2E7D32).copy(alpha = 0.28f)),
-        modifier = Modifier.pressScaleClickable(onClick = { showDialog = true })
+        modifier = if (isHidden) Modifier else Modifier.pressScaleClickable(
+            onClick = { showDialog = true }
+        )
     ) {
         Row(
             Modifier
@@ -520,13 +552,27 @@ internal fun PayoutRow(
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    payment.amountUsd?.let { "+" + usd(it) } ?: stringResource(R.string.prop_firm_add_payout_amount),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (payment.amountUsd == null) MaterialTheme.colorScheme.primary
-                    else Color(0xFF2E7D32)
-                )
+                val amount = payment.amountUsd
+                if (amount == null) {
+                    Text(
+                        stringResource(R.string.prop_firm_add_payout_amount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    GebetaOdometerText(
+                        formattedValue = "+${usd(amount)}",
+                        isHidden = isHidden,
+                        hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Color(0xFF2E7D32),
+                        numericValue = amount,
+                        staggerIndex = staggerIndex
+                    )
+                }
                 Text(
                     formatDate(payment.occurredAt),
                     style = MaterialTheme.typography.labelSmall,
@@ -536,7 +582,7 @@ internal fun PayoutRow(
         }
     }
 
-    if (showDialog) {
+    if (showDialog && !isHidden) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
             title = { Text(stringResource(R.string.prop_firm_amount_received_title)) },

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
@@ -239,16 +240,32 @@ private fun LazyListScope.moneyItems(
 
     if (state.purchases.isNotEmpty()) {
         item(key = "purchases-header") { PurchasesHeader(state) }
-        items(state.purchases, key = { "purchase-${it.id}" }) { payment ->
-            PurchaseRow(payment = payment, onSetAmount = { onSetAmount(payment.id, it) })
+        itemsIndexed(
+            state.purchases,
+            key = { _, payment -> "purchase-${payment.id}" }
+        ) { index, payment ->
+            PurchaseRow(
+                payment = payment,
+                isHidden = state.balancesHidden,
+                staggerIndex = index,
+                onSetAmount = { onSetAmount(payment.id, it) }
+            )
         }
     }
     if (state.payouts.isNotEmpty()) {
         item(key = "payouts-header") {
             SectionTitle(stringResource(R.string.prop_firm_payouts), Icons.Default.AccountBalance)
         }
-        items(state.payouts, key = { "payout-${it.id}" }) { payment ->
-            PayoutRow(payment = payment, onSetAmount = { onSetAmount(payment.id, it) })
+        itemsIndexed(
+            state.payouts,
+            key = { _, payment -> "payout-${payment.id}" }
+        ) { index, payment ->
+            PayoutRow(
+                payment = payment,
+                isHidden = state.balancesHidden,
+                staggerIndex = index,
+                onSetAmount = { onSetAmount(payment.id, it) }
+            )
         }
     }
     if (state.unconfirmedPayouts.isNotEmpty()) {
@@ -265,8 +282,16 @@ private fun LazyListScope.moneyItems(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        items(state.unconfirmedPayouts, key = { "unconfirmed-${it.id}" }) { payment ->
-            PayoutRow(payment = payment, onSetAmount = { onSetAmount(payment.id, it) })
+        itemsIndexed(
+            state.unconfirmedPayouts,
+            key = { _, payment -> "unconfirmed-${payment.id}" }
+        ) { index, payment ->
+            PayoutRow(
+                payment = payment,
+                isHidden = state.balancesHidden,
+                staggerIndex = index,
+                onSetAmount = { onSetAmount(payment.id, it) }
+            )
         }
     }
 }

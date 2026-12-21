@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
+import com.gebetabirr.ethiopia.presentation.components.GebetaPrivacyBalanceText
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -107,7 +108,8 @@ fun PropFirmHeroCard(state: PropFirmUiState, modifier: Modifier = Modifier) {
                     hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                     style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Black),
                     color = MaterialTheme.colorScheme.onSurface,
-                    numericValue = net
+                    numericValue = net,
+                    staggerIndex = 0
                 )
                 Text(
                     stringResource(R.string.prop_firm_hero_net_caption),
@@ -122,14 +124,16 @@ fun PropFirmHeroCard(state: PropFirmUiState, modifier: Modifier = Modifier) {
                         amount = state.summary.spentUsd,
                         isHidden = state.balancesHidden,
                         accent = HeroRed.copy(alpha = 0.9f),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        staggerIndex = 1
                     )
                     HeroPill(
                         label = stringResource(R.string.prop_firm_total_payouts),
                         amount = state.summary.payoutsUsd,
                         isHidden = state.balancesHidden,
                         accent = HeroGreen,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        staggerIndex = 2
                     )
                 }
 
@@ -190,7 +194,8 @@ private fun HeroPill(
     amount: Double,
     isHidden: Boolean,
     accent: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    staggerIndex: Int = 0
 ) {
     Box(
         modifier
@@ -210,7 +215,8 @@ private fun HeroPill(
                 hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = accent,
-                numericValue = amount
+                numericValue = amount,
+                staggerIndex = staggerIndex
             )
         }
     }
@@ -266,7 +272,7 @@ fun SpendingCard(
 
             Spacer(Modifier.height(12.dp))
             // Newest first: the recent months are what the trader can still act on.
-            spending.months.takeLast(6).reversed().forEach { month ->
+            spending.months.takeLast(6).reversed().forEachIndexed { monthIndex, month ->
                 key(month.monthStart) {
                     val fraction = rememberGrowFraction(
                         (month.spentUsd / worstSpend).toFloat()
@@ -306,7 +312,8 @@ fun SpendingCard(
                                     fontWeight = FontWeight.Bold
                                 ),
                                 color = accent,
-                                numericValue = month.spentUsd
+                                numericValue = month.spentUsd,
+                                staggerIndex = monthIndex * 2
                             )
                             if (month.payoutsUsd > 0.0) {
                                 GebetaOdometerText(
@@ -315,7 +322,8 @@ fun SpendingCard(
                                     hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = HeroGreen,
-                                    numericValue = month.payoutsUsd
+                                    numericValue = month.payoutsUsd,
+                                    staggerIndex = monthIndex * 2 + 1
                                 )
                             } else {
                                 Text(
@@ -339,14 +347,19 @@ fun SpendingCard(
 
             spending.averageMonthlySpendUsd?.let { average ->
                 Spacer(Modifier.height(2.dp))
-                Text(
-                    stringResource(
+                GebetaPrivacyBalanceText(
+                    text = stringResource(
                         R.string.prop_firm_spending_average,
-                        if (isHidden) stringResource(R.string.balance_hidden_placeholder)
-                        else moneyText(average)
+                        moneyText(average)
+                    ),
+                    isHidden = isHidden,
+                    hiddenPlaceholder = stringResource(
+                        R.string.prop_firm_spending_average,
+                        stringResource(R.string.balance_hidden_placeholder)
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    staggerIndex = 12
                 )
             }
         }

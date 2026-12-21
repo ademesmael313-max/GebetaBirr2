@@ -265,7 +265,8 @@ fun AccountDeckFanOut(
                                         playBalanceReveal = playBalanceReveal && isCurrentPage,
                                         sharedTransition = sharedTransition.takeIf { !isExpanded },
                                         deckTransition = deckTransition.takeIf { isCurrentPage },
-                                        clickEnabled = !isExpanded
+                                        clickEnabled = !isExpanded,
+                                        staggerIndex = (page - pagerState.currentPage).coerceAtLeast(0)
                                     )
                                 }
                             }
@@ -410,7 +411,8 @@ private fun ExpandedAccountRows(
                     sharedTransition = sharedTransition,
                     deckTransition = deckTransition.takeIf { index == 0 },
                     lastUpdatedLabel = lastUpdatedLabel,
-                    clickEnabled = isExpandedTarget && rowEntered
+                    clickEnabled = isExpandedTarget && rowEntered,
+                    staggerIndex = index
                 )
             }
         }
