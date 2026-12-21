@@ -121,6 +121,7 @@ fun GebetaLiquidBottomBar(
                 .fillMaxWidth()
                 .height(80.dp)
         ) {
+            val equalItemContentWidth = maxWidth / itemCount.toFloat()
             val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
             val cellWidthPx = widthPx / itemCount
             val selectedCenter = (selectedIndex + 0.5f) / itemCount
@@ -293,7 +294,7 @@ fun GebetaLiquidBottomBar(
                         val itemPillWidth = with(density) { itemPillWidthPx.toDp() }
                         val animatedContentWidth by animateFloatAsState(
                             targetValue = if (isSelected) itemPillWidth.value
-                            else (maxWidth / itemCount.toFloat()).value,
+                            else equalItemContentWidth.value,
                             animationSpec = spring(
                                 dampingRatio = 0.78f,
                                 stiffness = 520f
