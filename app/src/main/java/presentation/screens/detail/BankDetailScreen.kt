@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.presentation.components.BankLogoImage
+import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
 import com.gebetabirr.ethiopia.presentation.theme.DebitRed
@@ -168,13 +169,13 @@ fun BankDetailScreen(
             }
 
             item {
-                FilledTonalButton(
+                PrimaryGlowingButton(
                     onClick = { showStatementOptions = true },
                     enabled = !statementInProgress,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(16.dp)
+                    cornerRadius = 16.dp
                 ) {
                     Icon(Icons.Default.Download, contentDescription = null)
                     Spacer(modifier = Modifier.width(12.dp))

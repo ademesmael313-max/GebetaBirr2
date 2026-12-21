@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +37,7 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
+import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.TransactionCorrectionDialog
 import com.gebetabirr.ethiopia.util.DateUtils
 
@@ -157,7 +157,7 @@ private fun ReviewSmsCard(
                 overflow = TextOverflow.Ellipsis
             )
             androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onReview) { Text(stringResource(R.string.correct_transaction)) }
+                PrimaryGlowingButton(onClick = onReview) { Text(stringResource(R.string.correct_transaction)) }
                 OutlinedButton(onClick = onIgnore) { Text(stringResource(R.string.ignore_sms)) }
             }
         }

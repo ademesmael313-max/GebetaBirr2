@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -53,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -155,7 +155,7 @@ fun PropFirmImportScreen(
 
             if (state.hasData) {
                 item(key = "view") {
-                    Button(onClick = onViewDashboard, modifier = Modifier.fillMaxWidth()) {
+                    PrimaryGlowingButton(onClick = onViewDashboard, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.prop_firm_open_dashboard))
                     }
                 }
@@ -292,7 +292,7 @@ private fun OptInCard(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                Button(
+                PrimaryGlowingButton(
                     onClick = onGrant,
                     enabled = consentChecked,
                     modifier = Modifier.fillMaxWidth()
@@ -393,7 +393,7 @@ private fun ImportResultCard(
             )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onViewDashboard) { Text(stringResource(R.string.prop_firm_view_dashboard)) }
+                PrimaryGlowingButton(onClick = onViewDashboard) { Text(stringResource(R.string.prop_firm_view_dashboard)) }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.prop_firm_done)) }
             }
         }

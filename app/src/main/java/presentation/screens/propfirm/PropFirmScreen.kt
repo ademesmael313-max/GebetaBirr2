@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +63,7 @@ import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentSource
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
+import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
 import java.text.NumberFormat
 import java.util.Locale
@@ -175,7 +175,7 @@ private fun ConsentCard(onOpenImport: () -> Unit) {
             Bullet(stringResource(R.string.prop_firm_bullet_only_mail))
             Bullet(stringResource(R.string.prop_firm_bullet_clear))
             Spacer(Modifier.height(14.dp))
-            Button(onClick = onOpenImport, modifier = Modifier.fillMaxWidth()) {
+            PrimaryGlowingButton(onClick = onOpenImport, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.prop_firm_review_opt_in))
@@ -224,7 +224,7 @@ private fun EmptyStateCard(lastImportAt: Long, onOpenImport: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(14.dp))
-            Button(onClick = onOpenImport) { Text(stringResource(R.string.prop_firm_import_data)) }
+            PrimaryGlowingButton(onClick = onOpenImport) { Text(stringResource(R.string.prop_firm_import_data)) }
         }
     }
 }

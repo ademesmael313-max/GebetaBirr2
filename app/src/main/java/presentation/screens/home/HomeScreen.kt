@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.TransactionType
+import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.AccountListRow
 import com.gebetabirr.ethiopia.presentation.components.AccountWalletCard
 import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
@@ -366,6 +367,11 @@ private fun DashboardTopBar(
                 animationSpec = spring(dampingRatio = 0.86f, stiffness = 560f),
                 label = "scan-button-corner"
             )
+            val scanButtonGlow by animateDpAsState(
+                targetValue = if (isScanning) 10.dp else 6.dp,
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = 520f),
+                label = "scan-button-glow"
+            )
             val scanDescription = stringResource(
                 if (isScanning) R.string.scanning_sms else R.string.scan_sms
             )
@@ -373,6 +379,13 @@ private fun DashboardTopBar(
                 modifier = Modifier
                     .width(scanButtonWidth)
                     .height(44.dp)
+                    .shadow(
+                        elevation = scanButtonGlow,
+                        shape = RoundedCornerShape(scanButtonCorner),
+                        clip = false,
+                        ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                        spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
+                    )
                     .clip(RoundedCornerShape(scanButtonCorner))
                     .background(MaterialTheme.colorScheme.primaryContainer)
                     .clickable(enabled = !isScanning, onClick = onScan)
@@ -459,10 +472,10 @@ private fun EmptyBankTrackerCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Button(
+            PrimaryGlowingButton(
                 onClick = onScan,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                cornerRadius = 14.dp
             ) {
                 Text(stringResource(R.string.scan_sms), fontWeight = FontWeight.SemiBold)
             }
