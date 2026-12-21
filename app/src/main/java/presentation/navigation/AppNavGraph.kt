@@ -1,9 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,17 +10,11 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -35,25 +26,18 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -134,18 +118,30 @@ fun AppNavGraph(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    val bottomNavItems = buildList<Screen> {
-        add(Screen.Home)
-        add(Screen.Transactions)
-        if (cryptoEnabled) add(Screen.CryptoBalances)
-        add(Screen.PropFirm)
-        add(Screen.Settings)
+    val bottomNavItems = remember(cryptoEnabled) {
+        buildList<Screen> {
+            add(Screen.Home)
+            add(Screen.Transactions)
+            if (cryptoEnabled) add(Screen.CryptoBalances)
+            add(Screen.PropFirm)
+            add(Screen.Settings)
+        }
     }
-
-    val showBottomBar = currentDestination?.route in bottomNavItems.map { it.route }
-    val selectedBottomIndex = bottomNavItems.indexOfFirst { screen ->
+    val bottomBarItems = remember(cryptoEnabled) {
+        bottomNavItems.map { screen ->
+            GebetaBottomBarItem(
+                route = screen.route,
+                labelResId = screen.labelResId,
+                selectedIcon = screen.selectedIcon,
+                unselectedIcon = screen.unselectedIcon
+            )
+        }
+    }
+    val selectedBottomScreen = bottomNavItems.firstOrNull { screen ->
         currentDestination?.hierarchy?.any { it.route == screen.route } == true
-    }.coerceAtLeast(0)
+    } ?: Screen.Home
+
+    val showBottomBar = bottomNavItems.any { it.route == currentDestination?.route }
 
     LaunchedEffect(cryptoEnabled, currentDestination?.route) {
         val disabledCryptoRoute = !cryptoEnabled && (
@@ -181,10 +177,10 @@ fun AppNavGraph(
                             1.dp,
                             Brush.linearGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.72f),
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
                                     MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
                                     MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                                    Color.White.copy(alpha = 0.42f)
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
                                 )
                             )
                         )
@@ -196,76 +192,27 @@ fun AppNavGraph(
                                     .background(
                                         Brush.verticalGradient(
                                             listOf(
-                                                Color.White.copy(alpha = 0.12f),
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.16f),
                                                 MaterialTheme.colorScheme.surface.copy(alpha = 0.02f),
                                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
                                             )
                                         )
                                     )
                             )
-                            // One shared pill glides between destinations instead of the
-                            // selected background popping independently inside each tab.
-                            GlidingNavigationPill(
-                                selectedIndex = selectedBottomIndex,
-                                itemCount = bottomNavItems.size,
-                                modifier = Modifier.matchParentSize()
+                            GebetaLiquidBottomBar(
+                                items = bottomBarItems,
+                                selectedRoute = selectedBottomScreen.route,
+                                onItemClick = { item ->
+                                    navController.navigate(item.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             )
-                            NavigationBar(
-                                containerColor = Color.Transparent,
-                                tonalElevation = 0.dp,
-                                windowInsets = WindowInsets(0, 0, 0, 0)
-                            ) {
-                                bottomNavItems.forEach { screen ->
-                                    val selected =
-                                        currentDestination?.hierarchy?.any { it.route == screen.route } == true
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = {
-                                            navController.navigate(screen.route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
-                                                }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        },
-                                        icon = {
-                                            val iconScale by animateFloatAsState(
-                                                targetValue = if (selected) 1.08f else 1f,
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                                    stiffness = Spring.StiffnessMedium
-                                                ),
-                                                label = "navigation-icon-scale"
-                                            )
-                                            Icon(
-                                                imageVector = if (selected) screen.selectedIcon
-                                                else screen.unselectedIcon,
-                                                contentDescription = stringResource(screen.labelResId),
-                                                modifier = Modifier.graphicsLayer {
-                                                    scaleX = iconScale
-                                                    scaleY = iconScale
-                                                }
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = stringResource(screen.labelResId),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                maxLines = 1
-                                            )
-                                        },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                                            indicatorColor = Color.Transparent
-                                        )
-                                    )
-                                }
-                            }
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
@@ -276,7 +223,7 @@ fun AppNavGraph(
                                         Brush.horizontalGradient(
                                             listOf(
                                                 Color.Transparent,
-                                                Color.White.copy(alpha = 0.7f),
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
                                                 Color.Transparent
                                             )
                                         )
@@ -446,44 +393,5 @@ fun AppNavGraph(
                 )
             }
         }
-    }
-}
-
-
-@Composable
-private fun GlidingNavigationPill(
-    selectedIndex: Int,
-    itemCount: Int,
-    modifier: Modifier = Modifier
-) {
-    BoxWithConstraints(modifier = modifier) {
-        val pillWidth = 58.dp
-        val itemWidth = maxWidth / itemCount.toFloat()
-        val targetOffset = itemWidth * selectedIndex.toFloat() + (itemWidth - pillWidth) / 2f
-        val pillOffset by animateDpAsState(
-            targetValue = targetOffset,
-            animationSpec = spring(
-                dampingRatio = 0.78f,
-                stiffness = 430f
-            ),
-            label = "navigation-pill-glide"
-        )
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 12.dp)
-                .offset(x = pillOffset)
-                .size(width = pillWidth, height = 32.dp)
-                .shadow(
-                    elevation = 4.dp,
-                    shape = RoundedCornerShape(50),
-                    clip = false,
-                    ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
-                )
-                .clip(RoundedCornerShape(50))
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f))
-        )
     }
 }
