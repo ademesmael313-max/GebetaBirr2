@@ -63,6 +63,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/** The app currently uses its domain account model directly as the Home deck's UI model. */
+typealias AccountUiModel = BankAccount
+
 /** Keys for the local pager-to-list morph, isolated from navigation shared-element keys. */
 internal object AccountDeckFanOutKeys {
     fun card(accountId: Long): String = "account_deck_fan_out_card_$accountId"
@@ -74,16 +77,17 @@ internal object AccountDeckFanOutKeys {
  * The selected page remains the pager's source of truth. In list mode that account is pinned first,
  * so the same card is the fan-out anchor and the deck gathers back around the same page on collapse.
  * The inner list is bounded and lazy: only on-screen rows take part in the staggered choreography.
+ * [onAccountClick] receives the stable database account ID as a decimal string.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun AccountDeckFanOut(
-    accounts: List<BankAccount>,
+    accounts: List<AccountUiModel>,
     isExpanded: Boolean,
     isBalanceHidden: Boolean,
     selectedIndex: Int,
     onToggleExpanded: () -> Unit,
-    onAccountClick: (BankAccount) -> Unit,
+    onAccountClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     onSelectedIndexChange: (Int) -> Unit = {},
     sharedTransition: SharedCardTransitionContext? = null,
@@ -247,12 +251,12 @@ fun AccountDeckFanOut(
                                         hidden = isBalanceHidden,
                                         onClick = {
                                             if (isCurrentPage) {
-                                                onAccountClick(account)
+                                                onAccountClick(account.id.toString())
                                             } else {
                                                 coroutineScope.launch {
                                                     pagerState.animateScrollToPage(page)
                                                     withFrameNanos { }
-                                                    onAccountClick(account)
+                                                    onAccountClick(account.id.toString())
                                                 }
                                             }
                                         },
@@ -281,11 +285,11 @@ fun AccountDeckFanOut(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ExpandedAccountRows(
-    accounts: List<BankAccount>,
+    accounts: List<AccountUiModel>,
     isBalanceHidden: Boolean,
     selectedIndex: Int,
     isExpandedTarget: Boolean,
-    onAccountClick: (BankAccount) -> Unit,
+    onAccountClick: (String) -> Unit,
     sharedTransition: SharedCardTransitionContext?,
     deckTransition: SharedCardTransitionContext,
     modifier: Modifier = Modifier
@@ -396,7 +400,7 @@ private fun ExpandedAccountRows(
                 AccountListRow(
                     account = account,
                     hidden = isBalanceHidden,
-                    onClick = { onAccountClick(account) },
+                    onClick = { onAccountClick(account.id.toString()) },
                     modifier = Modifier.graphicsLayer {
                         alpha = rowAlpha
                         scaleX = rowScale
