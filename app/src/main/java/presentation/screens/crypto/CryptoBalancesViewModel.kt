@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.screens.crypto
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.crypto.CryptoActivityFetchResult
@@ -39,10 +40,15 @@ data class CryptoBalancesUiState(
 @HiltViewModel
 class CryptoBalancesViewModel @Inject constructor(
     private val repository: CryptoBalanceRepository,
-    private val userPreferences: UserPreferences
+    private val userPreferences: UserPreferences,
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
+    private val initialBalancesHidden = savedStateHandle.get<Boolean>("balancesHidden") ?: false
     private val _uiState = MutableStateFlow(
-        CryptoBalancesUiState(connectedExchanges = repository.connectedExchanges())
+        CryptoBalancesUiState(
+            connectedExchanges = repository.connectedExchanges(),
+            balancesHidden = initialBalancesHidden
+        )
     )
     val uiState: StateFlow<CryptoBalancesUiState> = _uiState.asStateFlow()
 

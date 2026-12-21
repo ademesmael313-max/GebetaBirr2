@@ -38,8 +38,14 @@ class BankDetailViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val bankCode: String = savedStateHandle["bankCode"] ?: ""
+    private val accountId: Long? = savedStateHandle.get<Long>("accountId")
+        ?.takeIf { it >= 0L }
+    private val balancesHiddenAtOpen: Boolean =
+        savedStateHandle.get<Boolean>("balancesHidden") ?: false
 
-    private val _uiState = MutableStateFlow(DetailUiState())
+    private val _uiState = MutableStateFlow(
+        DetailUiState(hidden = balancesHiddenAtOpen)
+    )
     val uiState: StateFlow<DetailUiState> = _uiState.asStateFlow()
 
     init {
@@ -66,7 +72,9 @@ class BankDetailViewModel @Inject constructor(
 
                 DetailUiState(
                     accounts = accounts,
-                    selectedAccount = accounts.firstOrNull(),
+                    selectedAccount = accountId?.let { selectedId ->
+                        accounts.firstOrNull { it.id == selectedId }
+                    } ?: if (accountId == null) accounts.firstOrNull() else null,
                     transactions = transactions,
                     internalTransferIds = internalTransferIds,
                     monthCredit = credit,

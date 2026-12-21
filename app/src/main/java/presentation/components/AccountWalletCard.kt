@@ -46,6 +46,13 @@ import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import kotlin.math.abs
 
+internal fun displayAccountMask(accountMask: String): String? = when {
+    accountMask == "****0000" -> null
+    accountMask.startsWith("****") && accountMask.length >= 8 ->
+        "•••• ${accountMask.takeLast(4)}"
+    else -> accountMask.takeIf { it.isNotBlank() }
+}
+
 /**
  * Big, colourful wallet card used in the accounts carousel.
  */
@@ -57,7 +64,8 @@ fun AccountWalletCard(
     modifier: Modifier = Modifier,
     logoSwipeOffset: Float = 0f,
     isSelected: Boolean = false,
-    playBalanceReveal: Boolean = false
+    playBalanceReveal: Boolean = false,
+    sharedTransition: SharedCardTransitionContext? = null
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val clipboard = LocalClipboardManager.current
@@ -96,12 +104,8 @@ fun AccountWalletCard(
         "CBEBIRR" -> "CBE Birr"
         else -> bankInfo.name
     }
-    val displayMask = when {
-        account.accountMask == "****0000" -> null
-        account.accountMask.startsWith("****") && account.accountMask.length >= 8 ->
-            "•••• ${account.accountMask.takeLast(4)}"
-        else -> account.accountMask.takeIf { it.isNotBlank() }
-    }
+    val displayMask = displayAccountMask(account.accountMask)
+    val cardShape = sharedCardShape(transition = sharedTransition, expanded = false)
 
     Box(
         modifier = modifier
@@ -114,7 +118,13 @@ fun AccountWalletCard(
                 scaleY = pageScale
                 cameraDistance = 28f * density
             }
-            .clip(RoundedCornerShape(26.dp))
+            .sharedBoundsTransition(
+                transition = sharedTransition,
+                key = SharedCardKeys.providerCard(account.id),
+                clipShape = cardShape,
+                zIndexInOverlay = 0f
+            )
+            .clip(cardShape)
             .background(gradient)
             .pressScaleClickable(onClick = onClick)
     ) {
@@ -128,6 +138,10 @@ fun AccountWalletCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = displayName,
+                        modifier = Modifier.sharedBoundsTransition(
+                            transition = sharedTransition,
+                            key = SharedCardKeys.providerName(account.id)
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -208,6 +222,10 @@ fun AccountWalletCard(
                                 rotationZ = -normalizedLogoOffset * 12f
                                 alpha = 0.62f + logoFocus * 0.38f
                             }
+                            .sharedElementTransition(
+                                transition = sharedTransition,
+                                key = SharedCardKeys.providerLogo(account.id)
+                            )
                     )
                 }
             }
@@ -220,10 +238,16 @@ fun AccountWalletCard(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Color.Black.copy(alpha = 0.18f))
                             .clickable {
                                 clipboard.setText(AnnotatedString(account.accountMask))
                             }
+                            .sharedBoundsTransition(
+                                transition = sharedTransition,
+                                key = SharedCardKeys.providerMask(account.id),
+                                clipShape = RoundedCornerShape(50)
+                            )
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = 0.18f))
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
@@ -292,6 +316,10 @@ fun AccountWalletCard(
                                     formattedValue = CurrencyUtils.formatAmount(account.balance),
                                     isHidden = hidden,
                                     hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                                    modifier = Modifier.sharedBoundsTransition(
+                                        transition = sharedTransition,
+                                        key = SharedCardKeys.providerBalance(account.id)
+                                    ),
                                     style = MaterialTheme.typography.headlineSmall.copy(
                                         fontSize = 26.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -352,28 +380,42 @@ fun AccountListRow(
     account: BankAccount,
     hidden: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sharedTransition: SharedCardTransitionContext? = null
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
-    val visibleMask = when {
-        account.accountMask == "****0000" -> null
-        account.accountMask.startsWith("****") && account.accountMask.length >= 8 ->
-            "•••• ${account.accountMask.takeLast(4)}"
-        else -> account.accountMask.takeIf { it.isNotBlank() }
-    }
+    val visibleMask = displayAccountMask(account.accountMask)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .pressScaleClickable(onClick = onClick)
+            .sharedBoundsTransition(
+                transition = sharedTransition,
+                key = SharedCardKeys.providerCard(account.id),
+                clipShape = RoundedCornerShape(20.dp),
+                zIndexInOverlay = 0f
+            )
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        BankLogoImage(bankInfo = bankInfo, size = 40.dp)
+        BankLogoImage(
+            bankInfo = bankInfo,
+            size = 40.dp,
+            imageModifier = Modifier.sharedElementTransition(
+                transition = sharedTransition,
+                key = SharedCardKeys.providerLogo(account.id)
+            )
+        )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = bankInfo.name,
+                modifier = Modifier.sharedBoundsTransition(
+                    transition = sharedTransition,
+                    key = SharedCardKeys.providerName(account.id)
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -383,6 +425,10 @@ fun AccountListRow(
             if (visibleMask != null) {
                 Text(
                     text = visibleMask,
+                    modifier = Modifier.sharedBoundsTransition(
+                        transition = sharedTransition,
+                        key = SharedCardKeys.providerMask(account.id)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -393,9 +439,14 @@ fun AccountListRow(
                 formattedValue = CurrencyUtils.formatAmount(account.balance),
                 isHidden = hidden,
                 hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                modifier = Modifier
+                    .widthIn(max = 120.dp)
+                    .sharedBoundsTransition(
+                        transition = sharedTransition,
+                        key = SharedCardKeys.providerBalance(account.id)
+                    ),
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.widthIn(max = 120.dp),
                 numericValue = account.balance
             )
         }

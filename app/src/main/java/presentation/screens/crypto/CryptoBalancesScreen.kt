@@ -1,6 +1,10 @@
 package com.gebetabirr.ethiopia.presentation.screens.crypto
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.gebetabirr.ethiopia.R
@@ -54,15 +59,25 @@ import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeLogoBadge
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
+import com.gebetabirr.ethiopia.presentation.components.CryptoAssetSnapshot
 import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
+import com.gebetabirr.ethiopia.presentation.components.SharedCardKeys
+import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
+import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionNamespaces
+import com.gebetabirr.ethiopia.presentation.components.sharedBoundsTransition
+import com.gebetabirr.ethiopia.presentation.components.sharedCardShape
+import com.gebetabirr.ethiopia.presentation.components.sharedElementTransition
+import com.gebetabirr.ethiopia.presentation.components.summarizeCryptoBalances
+import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import com.gebetabirr.ethiopia.util.DateUtils
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CryptoBalancesScreen(
     viewModel: CryptoBalancesViewModel = hiltViewModel(),
-    onExchangeClick: (CryptoExchange) -> Unit = {}
+    onExchangeClick: (CryptoExchange, Boolean) -> Unit = { _, _ -> },
+    sharedTransition: SharedCardTransitionContext? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
@@ -166,8 +181,11 @@ fun CryptoBalancesScreen(
                     CryptoExchangeCards(
                         balances = state.balances,
                         hidden = state.balancesHidden,
-                        onExchangeClick = onExchangeClick,
-                        connectedExchanges = state.connectedExchanges
+                        onExchangeClick = { exchange ->
+                            onExchangeClick(exchange, state.balancesHidden)
+                        },
+                        connectedExchanges = state.connectedExchanges,
+                        sharedTransition = sharedTransition
                     )
                 }
                 item {
@@ -276,7 +294,8 @@ fun CryptoExchangeDetailScreen(
     exchange: CryptoExchange,
     viewModel: CryptoBalancesViewModel = hiltViewModel(),
     onBack: () -> Unit,
-    onManageCrypto: () -> Unit
+    onManageCrypto: () -> Unit,
+    sharedTransition: SharedCardTransitionContext? = null
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -284,7 +303,7 @@ fun CryptoExchangeDetailScreen(
         viewModel.refreshConnectionState()
     }
     val exchangeBalances = remember(state.balances, exchange) {
-        state.balances.filter { it.exchangeCode.equals(exchange.code, ignoreCase = true) }
+        summarizeCryptoBalances(state.balances, exchange)
     }
     val exchangeTransactions = remember(state.transactions, exchange) {
         state.transactions.filter { it.exchangeCode.equals(exchange.code, ignoreCase = true) }
@@ -322,7 +341,8 @@ fun CryptoExchangeDetailScreen(
                     exchange = exchange,
                     balances = exchangeBalances,
                     isConnected = isConnected,
-                    hidden = state.balancesHidden
+                    hidden = state.balancesHidden,
+                    sharedTransition = sharedTransition
                 )
             }
 
@@ -508,23 +528,48 @@ private fun localizedActivitySourceNames(sources: List<String>): String {
 @Composable
 private fun ExchangeBalanceCard(
     exchange: CryptoExchange,
-    balances: List<CryptoBalance>,
+    balances: List<CryptoAssetSnapshot>,
     isConnected: Boolean,
-    hidden: Boolean
+    hidden: Boolean,
+    sharedTransition: SharedCardTransitionContext?
 ) {
+    val cardShape = sharedCardShape(transition = sharedTransition, expanded = true)
     Card(
-        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.sharedBoundsTransition(
+            transition = sharedTransition,
+            key = SharedCardKeys.exchangeCard(
+                exchange.code,
+                sharedTransition?.keyNamespace ?: SharedCardTransitionNamespaces.DEFAULT
+            ),
+            clipShape = cardShape,
+            zIndexInOverlay = 0f
+        ),
+        shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CryptoExchangeLogoBadge(
                     exchange = exchange,
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(56.dp),
+                    logoModifier = Modifier.sharedElementTransition(
+                        transition = sharedTransition,
+                        key = SharedCardKeys.exchangeLogo(
+                            exchange.code,
+                            sharedTransition?.keyNamespace ?: SharedCardTransitionNamespaces.DEFAULT
+                        )
+                    )
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    exchange.displayName,
+                    text = exchange.displayName,
+                    modifier = Modifier.sharedBoundsTransition(
+                        transition = sharedTransition,
+                        key = SharedCardKeys.exchangeName(
+                            exchange.code,
+                            sharedTransition?.keyNamespace ?: SharedCardTransitionNamespaces.DEFAULT
+                        )
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -555,6 +600,14 @@ private fun ExchangeBalanceCard(
                                 formattedValue = balance.amount,
                                 isHidden = hidden,
                                 hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                                modifier = Modifier.sharedBoundsTransition(
+                                    transition = sharedTransition,
+                                    key = SharedCardKeys.exchangeBalance(
+                                        exchange.code,
+                                        balance.asset,
+                                        sharedTransition?.keyNamespace ?: SharedCardTransitionNamespaces.DEFAULT
+                                    )
+                                ),
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontWeight = FontWeight.Medium
                                 ),
@@ -572,4 +625,102 @@ private fun ExchangeBalanceCard(
             }
         }
     }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun CryptoSharedTransitionPreview(
+    themeMode: String,
+    initiallyExpanded: Boolean
+) {
+    val exchange = CryptoExchange.BINANCE
+    val sampleBalances = remember {
+        listOf(
+            CryptoBalance(
+                exchangeCode = exchange.code,
+                exchangeName = exchange.displayName,
+                asset = "BTC",
+                amount = "0.0142",
+                asOfEpochMs = 1_735_689_600_000L
+            ),
+            CryptoBalance(
+                exchangeCode = exchange.code,
+                exchangeName = exchange.displayName,
+                asset = "ETH",
+                amount = "0.825",
+                asOfEpochMs = 1_735_689_600_000L
+            )
+        )
+    }
+
+    GebetaBirrTheme(themeMode = themeMode) {
+        var expanded by remember { mutableStateOf(initiallyExpanded) }
+        SharedTransitionLayout(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            val sharedTransitionScope = this
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(stringResource(if (expanded) R.string.back else R.string.view_detail))
+                }
+                AnimatedContent(
+                    targetState = expanded,
+                    label = "crypto-card-expansion-preview"
+                ) { isExpanded ->
+                    val transition = SharedCardTransitionContext(
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = this
+                    )
+                    if (isExpanded) {
+                        ExchangeBalanceCard(
+                            exchange = exchange,
+                            balances = summarizeCryptoBalances(sampleBalances, exchange),
+                            isConnected = true,
+                            hidden = false,
+                            sharedTransition = transition
+                        )
+                    } else {
+                        CryptoExchangeCards(
+                            balances = sampleBalances,
+                            hidden = false,
+                            onExchangeClick = { expanded = true },
+                            connectedExchanges = setOf(exchange),
+                            sharedTransition = transition
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Exchange card · collapsed · light", showBackground = true)
+@Composable
+private fun ExchangeCardCollapsedLightPreview() {
+    CryptoSharedTransitionPreview(themeMode = "light", initiallyExpanded = false)
+}
+
+@Preview(name = "Exchange card · expanded · light", showBackground = true)
+@Composable
+private fun ExchangeCardExpandedLightPreview() {
+    CryptoSharedTransitionPreview(themeMode = "light", initiallyExpanded = true)
+}
+
+@Preview(name = "Exchange card · collapsed · dark", showBackground = true)
+@Composable
+private fun ExchangeCardCollapsedDarkPreview() {
+    CryptoSharedTransitionPreview(themeMode = "dark", initiallyExpanded = false)
+}
+
+@Preview(name = "Exchange card · expanded · dark", showBackground = true)
+@Composable
+private fun ExchangeCardExpandedDarkPreview() {
+    CryptoSharedTransitionPreview(themeMode = "dark", initiallyExpanded = true)
 }
