@@ -7,6 +7,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,8 +37,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.gebetabirr.ethiopia.data.local.datastore.AppLockSettings
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
+import com.gebetabirr.ethiopia.presentation.components.AppLockUiState
+import com.gebetabirr.ethiopia.presentation.components.GebetaVaultLockScreen
 import com.gebetabirr.ethiopia.presentation.navigation.AppNavGraph
-import com.gebetabirr.ethiopia.presentation.screens.lock.PinLockScreen
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
 import com.gebetabirr.ethiopia.presentation.screens.onboarding.OnboardingScreen
 import com.gebetabirr.ethiopia.presentation.screens.startup.StartupAnimationScreen
@@ -40,6 +47,7 @@ import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -66,22 +74,83 @@ class MainActivity : FragmentActivity() {
             val lockSettings = lockSettingsState.value
 
             var isUnlocked by remember { mutableStateOf(false) }
+            var enteredPin by remember { mutableStateOf("") }
+            var appLockUiState by remember {
+                mutableStateOf<AppLockUiState>(AppLockUiState.EnteringPin(0))
+            }
             val lockedSettings = lockSettings?.takeIf { it.enabled && !isUnlocked }
             var showStartupAnimation by rememberSaveable { mutableStateOf(true) }
             val lifecycleOwner = LocalLifecycleOwner.current
+            val isBiometricAvailable = remember {
+                BiometricManager.from(this@MainActivity).canAuthenticate(
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK
+                ) == BiometricManager.BIOMETRIC_SUCCESS
+            }
 
             LaunchedEffect(lockSettings?.enabled) {
-                lockSettings?.let { isUnlocked = !it.enabled }
+                lockSettings?.let { settings ->
+                    isUnlocked = !settings.enabled
+                    enteredPin = ""
+                    appLockUiState = AppLockUiState.EnteringPin(0)
+                }
+            }
+
+            LaunchedEffect(appLockUiState) {
+                if (appLockUiState == AppLockUiState.IncorrectPin) {
+                    delay(420)
+                    if (appLockUiState == AppLockUiState.IncorrectPin) {
+                        enteredPin = ""
+                        appLockUiState = AppLockUiState.EnteringPin(0)
+                    }
+                }
+            }
+
+            fun completeUnlock() {
+                enteredPin = ""
+                appLockUiState = AppLockUiState.Unlocking
+                isUnlocked = true
+            }
+
+            fun handlePinDigit(digit: Int) {
+                if (appLockUiState !is AppLockUiState.EnteringPin || enteredPin.length >= 4) return
+                val nextPin = enteredPin + digit
+                enteredPin = nextPin
+                if (nextPin.length == 4) {
+                    if (nextPin == lockSettings?.pinCode) {
+                        completeUnlock()
+                    } else {
+                        appLockUiState = AppLockUiState.IncorrectPin
+                    }
+                } else {
+                    appLockUiState = AppLockUiState.EnteringPin(nextPin.length)
+                }
+            }
+
+            fun handlePinBackspace() {
+                if (appLockUiState !is AppLockUiState.EnteringPin || enteredPin.isEmpty()) return
+                val shortenedPin = enteredPin.dropLast(1)
+                enteredPin = shortenedPin
+                appLockUiState = AppLockUiState.EnteringPin(shortenedPin.length)
             }
 
             DisposableEffect(lifecycleOwner, lockSettings?.enabled) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_STOP && lockSettings?.enabled == true) {
                         isUnlocked = false
+                        enteredPin = ""
+                        appLockUiState = AppLockUiState.EnteringPin(0)
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            val rootContentTarget = when {
+                lockSettings == null -> RootContentTarget.LOADING
+                lockedSettings != null && !lockedSettings.hasValidPin() -> RootContentTarget.PIN_RECOVERY
+                lockedSettings != null -> RootContentTarget.LOCK
+                !onboardingDone -> RootContentTarget.ONBOARDING
+                else -> RootContentTarget.HOME
             }
 
             GebetaBirrTheme(themeMode = themeMode) {
@@ -94,11 +163,32 @@ class MainActivity : FragmentActivity() {
                             showStartupAnimation = false
                         })
                     } else {
-                        Box(Modifier.fillMaxSize()) {
-                            when {
-                                // Do not render the app behind the lock until DataStore has emitted the
-                                // persisted setting. This avoids a brief unlocked frame on cold launch.
-                                lockSettings == null -> {
+                        AnimatedContent(
+                            targetState = rootContentTarget,
+                            modifier = Modifier.fillMaxSize(),
+                            transitionSpec = {
+                                if (
+                                    initialState == RootContentTarget.LOCK &&
+                                    targetState in setOf(
+                                        RootContentTarget.ONBOARDING,
+                                        RootContentTarget.HOME
+                                    )
+                                ) {
+                                    fadeIn(tween(480)) togetherWith (
+                                        fadeOut(tween(480)) + scaleOut(
+                                            targetScale = 1.04f,
+                                            animationSpec = tween(480)
+                                        )
+                                    )
+                                } else {
+                                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                }
+                            },
+                            contentAlignment = Alignment.Center,
+                            label = "vault-unlock-screen-transition"
+                        ) { target ->
+                            when (target) {
+                                RootContentTarget.LOADING -> {
                                     Box(
                                         modifier = Modifier.fillMaxSize(),
                                         contentAlignment = Alignment.Center
@@ -107,41 +197,35 @@ class MainActivity : FragmentActivity() {
                                     }
                                 }
 
-                                lockedSettings != null -> {
-                                    if (!lockedSettings.hasValidPin()) {
-                                        PinSetupDialog(
-                                            dismissible = false,
-                                            recovery = true,
-                                            onDismissRequest = {},
-                                            onPinSaved = ::saveRecoveryPin
-                                        )
-                                    } else {
-                                        PinLockScreen(
-                                            savedPin = lockedSettings.pinCode,
-                                            onUnlocked = { isUnlocked = true },
-                                            onBiometricClick = {
-                                                authenticateWithBiometrics { isUnlocked = true }
-                                            }
-                                        )
+                                RootContentTarget.PIN_RECOVERY -> PinSetupDialog(
+                                    dismissible = false,
+                                    recovery = true,
+                                    onDismissRequest = {},
+                                    onPinSaved = ::saveRecoveryPin
+                                )
+
+                                RootContentTarget.LOCK -> GebetaVaultLockScreen(
+                                    uiState = appLockUiState,
+                                    onDigitClick = { digit -> handlePinDigit(digit) },
+                                    onBackspaceClick = { handlePinBackspace() },
+                                    onBiometricClick = {
+                                        authenticateWithBiometrics { completeUnlock() }
+                                    },
+                                    isBiometricAvailable = isBiometricAvailable
+                                )
+
+                                RootContentTarget.ONBOARDING -> OnboardingScreen(
+                                    onPermissionGranted = { saveOnboardingCompletion() },
+                                    onPermissionDenied = { saveOnboardingCompletion() },
+                                    onLoadDemo = {
+                                        // Demo loading is handled by HomeViewModel
                                     }
-                                }
+                                )
 
-                                !onboardingDone -> {
-                                    OnboardingScreen(
-                                        onPermissionGranted = { saveOnboardingCompletion() },
-                                        onPermissionDenied = { saveOnboardingCompletion() },
-                                        onLoadDemo = {
-                                            // Demo loading is handled by HomeViewModel
-                                        }
-                                    )
-                                }
-
-                                else -> {
-                                    AppNavGraph(
-                                        cryptoEnabled = cryptoEnabled,
-                                        playLaunchMotion = false
-                                    )
-                                }
+                                RootContentTarget.HOME -> AppNavGraph(
+                                    cryptoEnabled = cryptoEnabled,
+                                    playLaunchMotion = false
+                                )
                             }
                         }
                     }
@@ -214,6 +298,14 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+}
+
+private enum class RootContentTarget {
+    LOADING,
+    PIN_RECOVERY,
+    LOCK,
+    ONBOARDING,
+    HOME
 }
 
 private fun AppLockSettings.hasValidPin(): Boolean =

@@ -278,6 +278,11 @@
     <!-- Lock -->
     <string name="enter_pin">Enter PIN</string>
     <string name="incorrect_pin">Incorrect PIN. Try again.</string>
+    <string name="unlocking">Unlocking…</string>
+    <string name="pin_progress_accessibility">%1$d of 4 PIN digits entered</string>
+    <string name="pin_digit_accessibility">Digit %1$d</string>
+    <string name="delete_pin_digit">Delete last PIN digit</string>
+    <string name="use_biometric">Use biometric authentication</string>
     <string name="change_pin">Set or change PIN</string>
     <string name="pin_is_set">A four-digit PIN is set</string>
     <string name="pin_not_set">Set a four-digit PIN before enabling App Lock</string>
