@@ -49,10 +49,18 @@ class PropFirmImporter @Inject constructor(
     suspend fun importTakeout(
         uri: Uri,
         onProgress: (GmailTakeoutReader.Progress) -> Unit = {},
-        isCancelled: () -> Boolean = { false }
+        isCancelled: () -> Boolean = { false },
+        onStage: (GmailTakeoutReader.ImportStage) -> Unit = {},
+        onTemporaryFilesCleaned: (Boolean) -> Unit = {}
     ): PropFirmImportResult = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
-        val workingCopy = copyToCache(uri)
+        onStage(GmailTakeoutReader.ImportStage.READING_ARCHIVE)
+        var cleanupFailed = false
+        val reportTemporaryFilesCleaned: (Boolean) -> Unit = { cleaned ->
+            if (!cleaned) cleanupFailed = true
+            onTemporaryFilesCleaned(!cleanupFailed)
+        }
+        val workingCopy = copyToCache(uri, reportTemporaryFilesCleaned)
         var scannedMessages = 0
 
         try {
@@ -69,7 +77,9 @@ class PropFirmImporter @Inject constructor(
                     scannedMessages = progress.messagesScanned
                     onProgress(progress)
                 },
-                isCancelled = isCancelled
+                isCancelled = isCancelled,
+                onStage = onStage,
+                onTemporaryFilesCleaned = reportTemporaryFilesCleaned
             )
 
             if (isCancelled()) {
@@ -83,6 +93,7 @@ class PropFirmImporter @Inject constructor(
                 )
             }
 
+            onStage(GmailTakeoutReader.ImportStage.DEDUPLICATING)
             val classified = messages.mapNotNull { classifier.classify(it) }
 
             val eventRows = classified.map { event ->
@@ -159,7 +170,7 @@ class PropFirmImporter @Inject constructor(
             Log.e("PropFirmImporter", "Takeout import failed", error)
             throw error
         } finally {
-            workingCopy.delete()
+            reportTemporaryFilesCleaned(!workingCopy.exists() || workingCopy.delete())
         }
     }
 
@@ -280,14 +291,24 @@ class PropFirmImporter @Inject constructor(
         }
     }
 
-    private fun copyToCache(uri: Uri): File {
+    private fun copyToCache(
+        uri: Uri,
+        onTemporaryFilesCleaned: (Boolean) -> Unit
+    ): File {
         val name = queryDisplayName(uri) ?: "takeout-import.zip"
         val safeSuffix = name.substringAfterLast('.', "zip").take(6)
         val target = File(context.cacheDir, "propfirm-import-${System.currentTimeMillis()}.$safeSuffix")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output -> input.copyTo(output, DEFAULT_BUFFER_SIZE) }
-        } ?: throw IllegalStateException("Could not open the selected file")
-        return target
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output, DEFAULT_BUFFER_SIZE) }
+            } ?: throw IllegalStateException("Could not open the selected file")
+            return target
+        } catch (failure: Throwable) {
+            // If copying fails midway, do not leave a partial Takeout archive in app cache.
+            val cleaned = !target.exists() || target.delete()
+            onTemporaryFilesCleaned(cleaned)
+            throw failure
+        }
     }
 
     private fun queryDisplayName(uri: Uri): String? {

@@ -22,11 +22,15 @@ import javax.inject.Singleton
 @Singleton
 class GmailTakeoutReader @Inject constructor() {
 
+    /** High-level stages emitted while the Takeout archive is processed locally. */
+    enum class ImportStage { READING_ARCHIVE, EXTRACTING_RECEIPTS, DEDUPLICATING }
+
     /** Progress for the import screen. [bytesRead] accumulates across all archive entries. */
     data class Progress(
         val bytesRead: Long = 0L,
         val messagesScanned: Int = 0,
         val firmMessagesFound: Int = 0,
+        val receiptsExtracted: Int = 0,
         val currentFile: String = ""
     )
 
@@ -38,7 +42,9 @@ class GmailTakeoutReader @Inject constructor() {
         archive: File,
         acceptDomain: (String) -> Boolean,
         onProgress: (Progress) -> Unit = {},
-        isCancelled: () -> Boolean = { false }
+        isCancelled: () -> Boolean = { false },
+        onStage: (ImportStage) -> Unit = {},
+        onTemporaryFilesCleaned: (Boolean) -> Unit = {}
     ): List<PropFirmMailInput> {
         val results = mutableListOf<PropFirmMailInput>()
         var progress = Progress()
@@ -50,18 +56,52 @@ class GmailTakeoutReader @Inject constructor() {
 
                 when {
                     name.endsWith(".zip", ignoreCase = true) -> {
-                        val nested = zip.readEntryToTempFile()
+                        val nested = zip.readEntryToTempFile(onTemporaryFilesCleaned)
+                        val base = progress
+                        var nestedProgress = Progress()
                         try {
-                            results += readFirmMessages(nested, acceptDomain, onProgress, isCancelled)
+                            results += readFirmMessages(
+                                archive = nested,
+                                acceptDomain = acceptDomain,
+                                onProgress = { inner ->
+                                    nestedProgress = inner
+                                    progress = Progress(
+                                        bytesRead = base.bytesRead + inner.bytesRead,
+                                        messagesScanned = base.messagesScanned + inner.messagesScanned,
+                                        firmMessagesFound = base.firmMessagesFound + inner.firmMessagesFound,
+                                        receiptsExtracted = base.receiptsExtracted + inner.receiptsExtracted,
+                                        currentFile = inner.currentFile
+                                    )
+                                    onProgress(progress)
+                                },
+                                isCancelled = isCancelled,
+                                onStage = onStage,
+                                onTemporaryFilesCleaned = onTemporaryFilesCleaned
+                            )
+                            progress = Progress(
+                                bytesRead = base.bytesRead + nestedProgress.bytesRead,
+                                messagesScanned = base.messagesScanned + nestedProgress.messagesScanned,
+                                firmMessagesFound = base.firmMessagesFound + nestedProgress.firmMessagesFound,
+                                receiptsExtracted = base.receiptsExtracted + nestedProgress.receiptsExtracted,
+                                currentFile = nestedProgress.currentFile
+                            )
                         } finally {
-                            nested.delete()
+                            onTemporaryFilesCleaned(!nested.exists() || nested.delete())
                         }
                     }
 
                     isMboxEntry(name) -> {
                         progress = progress.copy(currentFile = name)
                         onProgress(progress)
-                        progress = streamMbox(zip, acceptDomain, results, progress, onProgress, isCancelled)
+                        progress = streamMbox(
+                            input = zip,
+                            acceptDomain = acceptDomain,
+                            results = results,
+                            startProgress = progress,
+                            onProgress = onProgress,
+                            isCancelled = isCancelled,
+                            onReceiptExtraction = { onStage(ImportStage.EXTRACTING_RECEIPTS) }
+                        )
                     }
 
                     name.endsWith(".eml", ignoreCase = true) -> {
@@ -71,10 +111,15 @@ class GmailTakeoutReader @Inject constructor() {
                                 messagesScanned = progress.messagesScanned + 1,
                                 currentFile = name
                             )
-                            parseMessage(bytes, acceptDomain)?.let {
+                            val parsed = parseMessage(bytes, acceptDomain) {
+                                onStage(ImportStage.EXTRACTING_RECEIPTS)
+                            }
+                            parsed?.let {
                                 results += it
                                 progress = progress.copy(
-                                    firmMessagesFound = progress.firmMessagesFound + 1
+                                    firmMessagesFound = progress.firmMessagesFound + 1,
+                                    receiptsExtracted = progress.receiptsExtracted +
+                                        if (it.receiptText?.isNotBlank() == true) 1 else 0
                                 )
                             }
                             onProgress(progress)
@@ -83,6 +128,7 @@ class GmailTakeoutReader @Inject constructor() {
                 }
             }
         }
+        onProgress(progress)
         return results
     }
 
@@ -98,10 +144,17 @@ class GmailTakeoutReader @Inject constructor() {
         }
     }
 
-    private fun ZipInputStream.readEntryToTempFile(): File {
+    private fun ZipInputStream.readEntryToTempFile(
+        onTemporaryFilesCleaned: (Boolean) -> Unit
+    ): File {
         val temp = File.createTempFile("takeout-nested-", ".zip")
-        temp.outputStream().use { out -> copyTo(out, DEFAULT_BUFFER_SIZE) }
-        return temp
+        try {
+            temp.outputStream().use { out -> copyTo(out, DEFAULT_BUFFER_SIZE) }
+            return temp
+        } catch (failure: Throwable) {
+            onTemporaryFilesCleaned(!temp.exists() || temp.delete())
+            throw failure
+        }
     }
 
     /** Bounded read: refuses to buffer an oversized single message, returning null instead. */
@@ -130,7 +183,8 @@ class GmailTakeoutReader @Inject constructor() {
         results: MutableList<PropFirmMailInput>,
         startProgress: Progress,
         onProgress: (Progress) -> Unit,
-        isCancelled: () -> Boolean
+        isCancelled: () -> Boolean,
+        onReceiptExtraction: () -> Unit
     ): Progress {
         var progress = startProgress
         val message = ByteArrayOutputStream(INITIAL_MESSAGE_BYTES)
@@ -142,9 +196,14 @@ class GmailTakeoutReader @Inject constructor() {
         fun flushMessage() {
             if (message.size() == 0) return
             progress = progress.copy(messagesScanned = progress.messagesScanned + 1)
-            parseMessage(message.toByteArray(), acceptDomain)?.let {
+            val parsed = parseMessage(message.toByteArray(), acceptDomain, onReceiptExtraction)
+            parsed?.let {
                 results += it
-                progress = progress.copy(firmMessagesFound = progress.firmMessagesFound + 1)
+                progress = progress.copy(
+                    firmMessagesFound = progress.firmMessagesFound + 1,
+                    receiptsExtracted = progress.receiptsExtracted +
+                        if (it.receiptText?.isNotBlank() == true) 1 else 0
+                )
             }
             message.reset()
         }
@@ -216,7 +275,16 @@ class GmailTakeoutReader @Inject constructor() {
      * Parses one RFC 822 message. Headers are decoded first, so a message from any other domain
      * costs only its header block rather than a full body decode.
      */
-    fun parseMessage(bytes: ByteArray, acceptDomain: (String) -> Boolean): PropFirmMailInput? {
+    fun parseMessage(
+        bytes: ByteArray,
+        acceptDomain: (String) -> Boolean
+    ): PropFirmMailInput? = parseMessage(bytes, acceptDomain) {}
+
+    private fun parseMessage(
+        bytes: ByteArray,
+        acceptDomain: (String) -> Boolean,
+        onReceiptExtraction: () -> Unit
+    ): PropFirmMailInput? {
         val headerEnd = findHeaderEnd(bytes)
         val headerText = String(bytes, 0, headerEnd, Charsets.ISO_8859_1)
         val headers = parseHeaders(headerText)
@@ -227,6 +295,7 @@ class GmailTakeoutReader @Inject constructor() {
             ?: return null
         val domain = fromAddress.substringAfterLast('@').trim().lowercase(Locale.ROOT)
         if (domain.isEmpty() || !acceptDomain(domain)) return null
+        onReceiptExtraction()
 
         val subject = decodeMimeHeader(headers["subject"] ?: "")
         val date = headers["date"]?.let { parseDate(it) } ?: return null
