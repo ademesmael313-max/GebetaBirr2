@@ -355,7 +355,7 @@ private fun OptInCard(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
                         .shadow(
-                            elevation = (if (consentChecked) 2f else 0f) + pulse * 6f,
+                            elevation = ((if (consentChecked) 2f else 0f) + pulse * 6f).dp,
                             shape = buttonShape
                         )
                         .border(
