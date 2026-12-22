@@ -110,6 +110,17 @@
     <string name="income">Income</string>
     <string name="expense">Expense</string>
     <string name="largest_first">Largest first</string>
+    <string name="transactions_sort_newest_first">Newest first</string>
+    <string name="transactions_sort_amount_high_low">Amount: high to low</string>
+    <string name="transactions_sort_accessibility">Sort order: %1$s</string>
+    <string name="transactions_filter_active">Selected transaction filter: %1$s.</string>
+    <string name="transactions_provider_filter_selected">Selected. Tap to clear this provider filter.</string>
+    <string name="transactions_provider_filter_not_selected">Not selected. Tap to filter by this provider.</string>
+    <string name="transactions_clear_provider_filter">Clear %1$s filter</string>
+    <string name="transactions_clear_search">Clear search</string>
+    <string name="transactions_no_results_title">No matching transactions</string>
+    <string name="transactions_no_results_message">Try a different search or reset your filters.</string>
+    <string name="transactions_reset_filters">Reset filters</string>
     <string name="internal_transfer">Internal transfer</string>
 
     <!-- Bank statements -->

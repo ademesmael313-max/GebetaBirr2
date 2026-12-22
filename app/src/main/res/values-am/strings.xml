@@ -107,6 +107,17 @@
     <string name="income">ገቢ</string>
     <string name="expense">ወጪ</string>
     <string name="largest_first">ትልቁን መጀመሪያ</string>
+    <string name="transactions_sort_newest_first">አዲሶቹን መጀመሪያ</string>
+    <string name="transactions_sort_amount_high_low">መጠን፦ ከትልቅ ወደ ትንሽ</string>
+    <string name="transactions_sort_accessibility">የመደርደር ቅደም ተከተል፦ %1$s</string>
+    <string name="transactions_filter_active">የተመረጠው የግብይት ማጣሪያ፦ %1$s።</string>
+    <string name="transactions_provider_filter_selected">ተመርጧል። ይህን የአቅራቢ ማጣሪያ ለማጥፋት ይንኩ።</string>
+    <string name="transactions_provider_filter_not_selected">አልተመረጠም። በዚህ አቅራቢ ለማጣራት ይንኩ።</string>
+    <string name="transactions_clear_provider_filter">የ%1$s ማጣሪያን አጥፋ</string>
+    <string name="transactions_clear_search">ፍለጋን አጥፋ</string>
+    <string name="transactions_no_results_title">ተዛማጅ ግብይቶች አልተገኙም</string>
+    <string name="transactions_no_results_message">ሌላ ፍለጋ ይሞክሩ ወይም ማጣሪያዎቹን ያጥፉ።</string>
+    <string name="transactions_reset_filters">ማጣሪያዎችን ዳግም አስጀምር</string>
     <string name="internal_transfer">በራስ ሂሳቦች መካከል ዝውውር</string>
 
     <string name="bank_statement">የባንክ መግለጫ</string>
