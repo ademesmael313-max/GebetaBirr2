@@ -180,6 +180,7 @@ fun GebetaLanguageToggle(
                             selected = selected,
                             role = Role.RadioButton,
                             interactionSource = interactionSource,
+                            indication = null,
                             onClick = {
                                 if (!selected) {
                                     hapticFeedback.performHapticFeedback(
