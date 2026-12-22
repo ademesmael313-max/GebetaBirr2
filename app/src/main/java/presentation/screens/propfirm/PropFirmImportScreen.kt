@@ -2,12 +2,17 @@ package com.gebetabirr.ethiopia.presentation.screens.propfirm
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,17 +25,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -38,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,13 +49,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.presentation.components.GebetaImportProgressRibbon
 import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
+import com.gebetabirr.ethiopia.presentation.components.TakeoutImportUiState
+
+private val TakeoutDocumentMimeTypes = arrayOf(
+    "application/zip",
+    "application/gzip",
+    "message/rfc822",
+    "*/*"
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +76,7 @@ fun PropFirmImportScreen(
     onViewDashboard: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val importUiState = state.takeoutImportUiState
     var consentChecked by rememberSaveable { mutableStateOf(false) }
     var showWithdrawDialog by remember { mutableStateOf(false) }
 
@@ -70,14 +85,23 @@ fun PropFirmImportScreen(
     ) { uri ->
         uri?.let { viewModel.startImport(it) }
     }
+    val launchPicker = { picker.launch(TakeoutDocumentMimeTypes) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.prop_firm_import_title), fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        stringResource(R.string.prop_firm_import_title),
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back)
+                        )
                     }
                 }
             )
@@ -92,56 +116,43 @@ fun PropFirmImportScreen(
         ) {
             item(key = "step1") { StepOneCard() }
             item(key = "step2") { StepTwoCard() }
+            item(key = "progress-ribbon") {
+                GebetaImportProgressRibbon(
+                    state = importUiState,
+                    onCancel = viewModel::cancelImport,
+                    onRetry = launchPicker,
+                    onViewDashboard = onViewDashboard,
+                    onReimport = launchPicker
+                )
+            }
             item(key = "optin") {
                 OptInCard(
                     granted = state.consentGranted,
                     consentChecked = consentChecked,
                     onCheckedChange = { consentChecked = it },
                     onGrant = {
-                        viewModel.setConsent(true)
-                        picker.launch(arrayOf("application/zip", "application/gzip", "message/rfc822", "*/*"))
+                        if (consentChecked) {
+                            viewModel.setConsent(true)
+                            launchPicker()
+                        }
                     },
                     onWithdraw = { showWithdrawDialog = true }
                 )
             }
 
-            when (state.importPhase) {
-                PropFirmImportPhase.IMPORTING -> item(key = "progress") {
-                    ImportProgressCard(state) { viewModel.cancelImport() }
-                }
-
-                PropFirmImportPhase.COMPLETED -> item(key = "result") {
-                    ImportResultCard(state, onViewDashboard = onViewDashboard) {
-                        viewModel.dismissResult()
-                    }
-                }
-
-                PropFirmImportPhase.FAILED -> item(key = "failed") {
-                    ErrorCard(state.errorMessage ?: "The import failed.") {
-                        viewModel.dismissResult()
-                    }
-                }
-
-                PropFirmImportPhase.CANCELLED -> item(key = "cancelled") {
-                    ErrorCard(stringResource(R.string.prop_firm_cancelled)) {
-                        viewModel.dismissResult()
-                    }
-                }
-
-                PropFirmImportPhase.IDLE -> Unit
-            }
-
-            if (state.consentGranted && state.importPhase != PropFirmImportPhase.IMPORTING) {
+            if (state.consentGranted && importUiState is TakeoutImportUiState.Ready) {
                 item(key = "pick") {
                     OutlinedButton(
-                        onClick = {
-                            picker.launch(
-                                arrayOf("application/zip", "application/gzip", "message/rfc822", "*/*")
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
+                        onClick = launchPicker,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Default.CloudUpload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             stringResource(
@@ -153,9 +164,14 @@ fun PropFirmImportScreen(
                 }
             }
 
-            if (state.hasData) {
+            if (state.hasData && importUiState !is TakeoutImportUiState.Completed) {
                 item(key = "view") {
-                    PrimaryGlowingButton(onClick = onViewDashboard, modifier = Modifier.fillMaxWidth()) {
+                    PrimaryGlowingButton(
+                        onClick = onViewDashboard,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                    ) {
                         Text(stringResource(R.string.prop_firm_open_dashboard))
                     }
                 }
@@ -167,20 +183,27 @@ fun PropFirmImportScreen(
         AlertDialog(
             onDismissRequest = { showWithdrawDialog = false },
             title = { Text(stringResource(R.string.prop_firm_withdraw_consent_title)) },
-            text = {
-                Text(
-                    stringResource(R.string.prop_firm_withdraw_body)
-                )
-            },
+            text = { Text(stringResource(R.string.prop_firm_withdraw_body)) },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.setConsent(false)
-                    consentChecked = false
-                    showWithdrawDialog = false
-                }) { Text(stringResource(R.string.prop_firm_withdraw), color = MaterialTheme.colorScheme.error) }
+                TextButton(
+                    onClick = {
+                        viewModel.setConsent(false)
+                        consentChecked = false
+                        showWithdrawDialog = false
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.prop_firm_withdraw),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showWithdrawDialog = false }) { Text(stringResource(R.string.prop_firm_keep_on)) }
+                TextButton(
+                    onClick = { showWithdrawDialog = false },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) { Text(stringResource(R.string.prop_firm_keep_on)) }
             }
         )
     }
@@ -244,6 +267,24 @@ private fun OptInCard(
     onGrant: () -> Unit,
     onWithdraw: () -> Unit
 ) {
+    val hapticFeedback = LocalHapticFeedback.current
+    val unlockPulse = remember { Animatable(0f) }
+    LaunchedEffect(consentChecked) {
+        if (consentChecked) {
+            unlockPulse.snapTo(0f)
+            unlockPulse.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing)
+            )
+            unlockPulse.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing)
+            )
+        } else {
+            unlockPulse.snapTo(0f)
+        }
+    }
+
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -273,7 +314,12 @@ private fun OptInCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
-                OutlinedButton(onClick = onWithdraw) { Text(stringResource(R.string.prop_firm_withdraw_consent)) }
+                OutlinedButton(
+                    onClick = onWithdraw,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(stringResource(R.string.prop_firm_withdraw_consent))
+                }
             } else {
                 Text(
                     stringResource(R.string.prop_firm_consent_agree),
@@ -284,7 +330,15 @@ private fun OptInCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Checkbox(checked = consentChecked, onCheckedChange = onCheckedChange)
+                    Checkbox(
+                        checked = consentChecked,
+                        onCheckedChange = { checked ->
+                            onCheckedChange(checked)
+                            if (checked) {
+                                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        }
+                    )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         stringResource(R.string.prop_firm_consent_stays),
@@ -292,144 +346,35 @@ private fun OptInCard(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
+                val pulse = unlockPulse.value
+                val buttonShape = RoundedCornerShape(16.dp)
                 PrimaryGlowingButton(
                     onClick = onGrant,
                     enabled = consentChecked,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .shadow(
+                            elevation = (if (consentChecked) 2f else 0f) + pulse * 6f,
+                            shape = buttonShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(
+                                alpha = if (consentChecked) 0.24f + pulse * 0.52f else 0.12f
+                            ),
+                            shape = buttonShape
+                        )
                 ) {
-                    Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Default.CloudUpload,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.prop_firm_agree_choose))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ImportProgressCard(state: PropFirmUiState, onCancel: () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.prop_firm_reading_export), fontWeight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(12.dp))
-            val scanned = state.progress.messagesScanned
-            Text(
-                stringResource(
-                    R.string.prop_firm_progress_counts,
-                    scanned,
-                    state.progress.firmMessagesFound
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(50))
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.prop_firm_keep_screen_open),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.prop_firm_cancel_import)) }
-        }
-    }
-}
-
-@Composable
-private fun ImportResultCard(
-    state: PropFirmUiState,
-    onViewDashboard: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val result = state.lastResult
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(R.string.prop_firm_import_finished),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "${result?.newEvents ?: 0} new events · ${result?.newPayments ?: 0} payments · " +
-                    "${result?.accountsRebuilt ?: 0} accounts rebuilt",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(
-                    R.string.prop_firm_result_matched,
-                    result?.firmMessagesFound ?: 0,
-                    result?.messagesScanned ?: 0
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryGlowingButton(onClick = onViewDashboard) { Text(stringResource(R.string.prop_firm_view_dashboard)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.prop_firm_done)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ErrorCard(message: String, onDismiss: () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
-        )
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.ErrorOutline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(R.string.prop_firm_import_problem),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onErrorContainer
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer
-            )
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.prop_firm_dismiss)) }
         }
     }
 }

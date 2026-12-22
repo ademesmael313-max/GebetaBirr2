@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
+import com.gebetabirr.ethiopia.presentation.components.TakeoutImportPhase
+import com.gebetabirr.ethiopia.presentation.components.TakeoutImportUiState
 import com.gebetabirr.ethiopia.data.propfirm.GmailTakeoutReader
 import com.gebetabirr.ethiopia.data.propfirm.PropFirmImportResult
 import com.gebetabirr.ethiopia.data.propfirm.PropFirmImporter
@@ -55,11 +57,51 @@ data class PropFirmUiState(
     val payoutWindows: List<PropFirmPayoutWindow> = emptyList(),
     val spending: PropFirmSpending = PropFirmSpending(),
     val importPhase: PropFirmImportPhase = PropFirmImportPhase.IDLE,
+    val takeoutPhase: TakeoutImportPhase = TakeoutImportPhase.READING_ARCHIVE,
+    val temporaryFilesCleaned: Boolean = true,
     val progress: GmailTakeoutReader.Progress = GmailTakeoutReader.Progress(),
-    val lastResult: PropFirmImportResult? = null,
-    val errorMessage: String? = null
+    val lastResult: PropFirmImportResult? = null
 ) {
     val hasData: Boolean get() = accounts.isNotEmpty() || payments.isNotEmpty()
+
+    val takeoutImportUiState: TakeoutImportUiState
+        get() = when {
+            !consentGranted -> TakeoutImportUiState.ConsentRequired
+            importPhase == PropFirmImportPhase.IMPORTING -> TakeoutImportUiState.Importing(
+                phase = takeoutPhase,
+                progress = when (takeoutPhase) {
+                    TakeoutImportPhase.READING_ARCHIVE -> 0.16f
+                    TakeoutImportPhase.EXTRACTING_RECEIPTS -> 0.48f
+                    TakeoutImportPhase.DEDUPLICATING -> 0.84f
+                    TakeoutImportPhase.DONE -> 1f
+                },
+                matchedCount = progress.firmMessagesFound,
+                receiptCount = progress.receiptsExtracted,
+                scannedCount = progress.messagesScanned
+            )
+            importPhase == PropFirmImportPhase.COMPLETED -> TakeoutImportUiState.Completed(
+                accountsImported = lastResult?.accountsRebuilt ?: accounts.size,
+                eventsImported = lastResult?.newEvents ?: 0,
+                paymentsImported = lastResult?.newPayments ?: 0,
+                matchedCount = lastResult?.firmMessagesFound ?: progress.firmMessagesFound,
+                receiptCount = progress.receiptsExtracted,
+                scannedCount = lastResult?.messagesScanned ?: progress.messagesScanned,
+                temporaryFilesCleaned = temporaryFilesCleaned
+            )
+            importPhase == PropFirmImportPhase.CANCELLED -> TakeoutImportUiState.Cancelled(
+                matchedCount = progress.firmMessagesFound,
+                receiptCount = progress.receiptsExtracted,
+                scannedCount = progress.messagesScanned,
+                temporaryFilesCleaned = temporaryFilesCleaned
+            )
+            importPhase == PropFirmImportPhase.FAILED -> TakeoutImportUiState.Error(
+                matchedCount = progress.firmMessagesFound,
+                receiptCount = progress.receiptsExtracted,
+                scannedCount = progress.messagesScanned,
+                temporaryFilesCleaned = temporaryFilesCleaned
+            )
+            else -> TakeoutImportUiState.Ready
+        }
 
     val purchases: List<PropFirmPayment>
         get() = payments.filter {
@@ -169,26 +211,33 @@ class PropFirmViewModel @Inject constructor(
 
     fun setConsent(granted: Boolean) {
         viewModelScope.launch {
+            if (!granted) {
+                // Stop accepting any more archive work before removing the records it created.
+                _cancellationRequested = true
+            }
             prefs.setPropFirmImportConsentGranted(granted)
             if (!granted) {
-                // Withdrawing consent also withdraws the data it produced.
+                importJob?.takeIf { it.isActive }?.join()
+                // Withdrawing consent also withdraws imported accounts, events, and payments.
                 repository.clearAll()
+                _uiState.value = _uiState.value.copy(
+                    importPhase = PropFirmImportPhase.IDLE,
+                    progress = GmailTakeoutReader.Progress(),
+                    lastResult = null
+                )
+                _cancellationRequested = false
             }
         }
     }
 
     fun startImport(uri: Uri) {
-        if (!_uiState.value.consentGranted) {
-            _uiState.value = _uiState.value.copy(
-                errorMessage = "Import consent has not been granted."
-            )
-            return
-        }
+        if (!_uiState.value.consentGranted) return
         if (importJob?.isActive == true) return
 
         _uiState.value = _uiState.value.copy(
             importPhase = PropFirmImportPhase.IMPORTING,
-            errorMessage = null,
+            takeoutPhase = TakeoutImportPhase.READING_ARCHIVE,
+            temporaryFilesCleaned = false,
             lastResult = null,
             progress = GmailTakeoutReader.Progress()
         )
@@ -200,20 +249,41 @@ class PropFirmViewModel @Inject constructor(
                     onProgress = { progress ->
                         _uiState.value = _uiState.value.copy(progress = progress)
                     },
-                    isCancelled = { importJob?.isActive == false || _cancellationRequested }
+                    isCancelled = { importJob?.isActive == false || _cancellationRequested },
+                    onStage = { stage ->
+                        val phase = when (stage) {
+                            GmailTakeoutReader.ImportStage.READING_ARCHIVE ->
+                                TakeoutImportPhase.READING_ARCHIVE
+                            GmailTakeoutReader.ImportStage.EXTRACTING_RECEIPTS ->
+                                TakeoutImportPhase.EXTRACTING_RECEIPTS
+                            GmailTakeoutReader.ImportStage.DEDUPLICATING ->
+                                TakeoutImportPhase.DEDUPLICATING
+                        }
+                        _uiState.value = _uiState.value.copy(takeoutPhase = phase)
+                    },
+                    onTemporaryFilesCleaned = { cleaned ->
+                        _uiState.value = _uiState.value.copy(
+                            temporaryFilesCleaned = cleaned
+                        )
+                    }
                 )
-                prefs.setPropFirmLastImportAt(System.currentTimeMillis())
+                val cancelledByUser = _cancellationRequested
+                if (!cancelledByUser) {
+                    prefs.setPropFirmLastImportAt(System.currentTimeMillis())
+                }
                 _uiState.value = _uiState.value.copy(
-                    importPhase = if (_cancellationRequested) PropFirmImportPhase.CANCELLED
+                    importPhase = if (cancelledByUser) PropFirmImportPhase.CANCELLED
                     else PropFirmImportPhase.COMPLETED,
+                    takeoutPhase = if (cancelledByUser) _uiState.value.takeoutPhase
+                    else TakeoutImportPhase.DONE,
                     lastResult = result
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                android.util.Log.e("PropFirmViewModel", "Takeout import failed", error)
                 _uiState.value = _uiState.value.copy(
-                    importPhase = PropFirmImportPhase.FAILED,
-                    errorMessage = error.message ?: "The import could not be completed."
+                    importPhase = PropFirmImportPhase.FAILED
                 )
             } finally {
                 _cancellationRequested = false
@@ -230,8 +300,7 @@ class PropFirmViewModel @Inject constructor(
 
     fun dismissResult() {
         _uiState.value = _uiState.value.copy(
-            importPhase = PropFirmImportPhase.IDLE,
-            errorMessage = null
+            importPhase = PropFirmImportPhase.IDLE
         )
     }
 
