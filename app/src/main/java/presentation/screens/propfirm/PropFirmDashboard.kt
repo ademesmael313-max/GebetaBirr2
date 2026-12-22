@@ -1,9 +1,14 @@
 package com.gebetabirr.ethiopia.presentation.screens.propfirm
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Mail
@@ -27,10 +30,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +83,7 @@ fun PropFirmDashboardBody(
         }
 
         Spacer(Modifier.height(12.dp))
-        PropFirmTabRow(
+        GebetaPropSectionTabs(
             selected = tab,
             state = state,
             onSelected = onTabSelected,
@@ -89,106 +91,63 @@ fun PropFirmDashboardBody(
         )
         Spacer(Modifier.height(12.dp))
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            when (tab) {
-                PropFirmTab.OVERVIEW -> overviewItems(state)
-                PropFirmTab.FIRMS -> firmItems(state)
-                PropFirmTab.MONEY -> moneyItems(state, onSetAmount)
-                PropFirmTab.ACCOUNTS -> accountItems(state)
-                PropFirmTab.MAIL -> mailItems(state)
-            }
-
-            item(key = "import-again") {
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = onOpenImport,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            Icons.Default.Mail,
-                            contentDescription = null,
-                            modifier = Modifier.width(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.prop_firm_reimport))
-                    }
-                    androidx.compose.material3.TextButton(onClick = onClear) {
-                        Text(
-                            stringResource(R.string.prop_firm_clear_data),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** A custom pill row: Material's TabRow would squeeze five labels to illegibility. */
-@Composable
-private fun PropFirmTabRow(
-    selected: PropFirmTab,
-    state: PropFirmUiState,
-    onSelected: (PropFirmTab) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        PropFirmTab.entries.forEach { tab ->
-            val isSelected = tab == selected
-            val weight by animateFloatAsState(
-                targetValue = if (isSelected) 1.55f else 1f,
-                animationSpec = tween(durationMillis = 260),
-                label = "tab-weight"
-            )
-            val badge = tabBadge(tab, state)
-
-            Box(
-                Modifier
-                    .weight(weight)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (isSelected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                    )
-                    .clickable { onSelected(tab) }
-                    .padding(vertical = 9.dp),
-                contentAlignment = Alignment.Center
+        AnimatedContent(
+            targetState = tab,
+            modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
+            transitionSpec = {
+                val movingForward = targetState.ordinal > initialState.ordinal
+                (
+                    slideInHorizontally(
+                        animationSpec = tween(280, easing = FastOutSlowInEasing),
+                        initialOffsetX = { width ->
+                            val travel = width / 5
+                            if (movingForward) travel else -travel
+                        }
+                    ) + fadeIn(animationSpec = tween(190))
+                ) togetherWith (
+                    slideOutHorizontally(
+                        animationSpec = tween(280, easing = FastOutSlowInEasing),
+                        targetOffsetX = { width ->
+                            val travel = width / 5
+                            if (movingForward) -travel else travel
+                        }
+                    ) + fadeOut(animationSpec = tween(150))
+                ) using SizeTransform(clip = false)
+            },
+            label = "prop-firm-section-content"
+        ) { visibleTab ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(tab.labelRes),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                    if (badge != null) {
-                        Spacer(Modifier.width(4.dp))
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(
-                                    if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                        .copy(alpha = 0.22f)
-                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                )
-                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                when (visibleTab) {
+                    PropFirmTab.OVERVIEW -> overviewItems(state)
+                    PropFirmTab.FIRMS -> firmItems(state)
+                    PropFirmTab.MONEY -> moneyItems(state, onSetAmount)
+                    PropFirmTab.ACCOUNTS -> accountItems(state)
+                    PropFirmTab.MAIL -> mailItems(state)
+                }
+
+                item(key = "import-again") {
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onOpenImport,
+                            modifier = Modifier.weight(1f)
                         ) {
+                            Icon(
+                                Icons.Default.Mail,
+                                contentDescription = null,
+                                modifier = Modifier.width(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.prop_firm_reimport))
+                        }
+                        androidx.compose.material3.TextButton(onClick = onClear) {
                             Text(
-                                badge,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.primary
+                                stringResource(R.string.prop_firm_clear_data),
+                                color = MaterialTheme.colorScheme.error
                             )
                         }
                     }
@@ -212,7 +171,12 @@ private fun LazyListScope.overviewItems(state: PropFirmUiState) {
         )
     }
     item(key = "equity") {
-        EquityCurveCard(points = state.equityCurve, isHidden = state.balancesHidden)
+        EquityCurveCard(
+            points = state.equityCurve,
+            isHidden = state.balancesHidden,
+            unknownPurchaseCount = state.summary.purchasesMissingAmount,
+            unconfirmedPayoutCount = state.unconfirmedPayouts.size
+        )
     }
     item(key = "phases") { PhaseBreakdownCard(state = state) }
 }
@@ -327,7 +291,9 @@ private fun LazyListScope.accountItems(state: PropFirmUiState) {
         }
         return
     }
-    items(state.accounts, key = { "account-${it.id}" }) { account -> AccountRow(account) }
+    itemsIndexed(state.accounts, key = { _, account -> "account-${account.id}" }) { index, account ->
+        AccountRow(account, staggerIndex = index)
+    }
 }
 
 // ---------------------------------------------------------------- Mail
@@ -346,9 +312,11 @@ private fun LazyListScope.mailItems(state: PropFirmUiState) {
     item(key = "ads-note") {
         Text(
             stringResource(R.string.prop_firm_ads_note, state.ads.size),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-    items(state.ads, key = { "ad-${it.id}" }) { ad -> AdRow(ad) }
+    itemsIndexed(state.ads, key = { _, ad -> "ad-${ad.id}" }) { index, ad ->
+        AdRow(ad, staggerIndex = index)
+    }
 }

@@ -292,7 +292,11 @@ private fun MiniStat(label: String, value: String, icon: androidx.compose.ui.gra
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(
+            value,
+            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -342,7 +346,7 @@ private fun PhaseBar(label: String, count: Int, total: Int, color: Color) {
             Text(label, style = MaterialTheme.typography.bodySmall)
             Text(
                 count.toString(),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -410,7 +414,11 @@ internal fun PurchaseRow(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FirmLogo(firmCode = payment.firmCode, size = 36.dp)
+            GebetaFirmMonogramTile(
+                firmCode = payment.firmCode,
+                staggerIndex = staggerIndex,
+                size = 36.dp
+            )
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -536,7 +544,11 @@ internal fun PayoutRow(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FirmLogo(firmCode = payment.firmCode, size = 36.dp)
+            GebetaFirmMonogramTile(
+                firmCode = payment.firmCode,
+                staggerIndex = staggerIndex,
+                size = 36.dp
+            )
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -665,7 +677,7 @@ internal fun MarketingOnlyCard(firms: List<String>) {
 }
 
 @Composable
-internal fun AdRow(ad: PropFirmEvent) {
+internal fun AdRow(ad: PropFirmEvent, staggerIndex: Int = 0) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -674,7 +686,11 @@ internal fun AdRow(ad: PropFirmEvent) {
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FirmLogo(firmCode = ad.firmCode, size = 24.dp)
+        GebetaFirmMonogramTile(
+            firmCode = ad.firmCode,
+            staggerIndex = staggerIndex,
+            size = 24.dp
+        )
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -699,7 +715,7 @@ internal fun AdRow(ad: PropFirmEvent) {
 }
 
 @Composable
-internal fun AccountRow(account: PropFirmAccount) {
+internal fun AccountRow(account: PropFirmAccount, staggerIndex: Int = 0) {
     val accountRefPrefix = stringResource(R.string.prop_firm_account_prefix)
     val statusColor = when (account.status) {
         PropFirmAccountStatus.BREACHED -> MaterialTheme.colorScheme.error
@@ -714,7 +730,11 @@ internal fun AccountRow(account: PropFirmAccount) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FirmLogo(firmCode = account.firmCode, size = 34.dp)
+                GebetaFirmMonogramTile(
+                    firmCode = account.firmCode,
+                    staggerIndex = staggerIndex,
+                    size = 34.dp
+                )
                 Spacer(Modifier.width(10.dp))
                 Box(
                     Modifier

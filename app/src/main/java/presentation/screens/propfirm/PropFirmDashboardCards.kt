@@ -1,6 +1,5 @@
 package com.gebetabirr.ethiopia.presentation.screens.propfirm
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,10 +28,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -110,7 +106,10 @@ fun BreakevenCard(
                 text = stringResource(verdictString, money(verdictAmount)),
                 isHidden = isHidden,
                 hiddenPlaceholder = stringResource(verdictString, hiddenAmount),
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
                 color = if (insights.isProfit) GREEN else RED,
                 staggerIndex = 0
             )
@@ -124,7 +123,7 @@ fun BreakevenCard(
                         R.string.prop_firm_cost_per_funded,
                         hiddenAmount
                     ),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     staggerIndex = 1
                 )
@@ -139,7 +138,7 @@ fun BreakevenCard(
                 insights.bestPayoutFirm?.let { firm ->
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        FirmLogo(firmCode = firm, size = 22.dp)
+                        GebetaFirmMonogramTile(firmCode = firm, staggerIndex = 0, size = 22.dp)
                         Spacer(Modifier.width(7.dp))
                         GebetaPrivacyBalanceText(
                             text = stringResource(
@@ -153,7 +152,7 @@ fun BreakevenCard(
                                 hiddenAmount,
                                 PropFirmRegistry.displayName(firm)
                             ),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             staggerIndex = 2
                         )
@@ -164,7 +163,7 @@ fun BreakevenCard(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     stringResource(R.string.prop_firm_breakeven_partial, purchasesMissingAmount),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -176,7 +175,7 @@ fun BreakevenCard(
 private fun InfoLine(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
@@ -247,12 +246,16 @@ private fun FirmRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "$rank",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(16.dp)
             )
-            FirmLogo(firmCode = firm.firmCode, size = 34.dp)
+            GebetaFirmMonogramTile(
+                firmCode = firm.firmCode,
+                staggerIndex = rank - 1,
+                size = 34.dp
+            )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -266,7 +269,9 @@ private fun FirmRow(
                         firm.accountsBought,
                         firm.accountsFunded
                     ),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -292,7 +297,7 @@ private fun FirmRow(
                         hiddenAmount,
                         hiddenAmount
                     ),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     staggerIndex = staggerIndex + 1
                 )
@@ -320,16 +325,18 @@ private fun FirmRow(
  * story: a line that only turns up in month five says more than any total.
  */
 @Composable
-fun EquityCurveCard(points: List<PropFirmEquityPoint>, isHidden: Boolean = false) {
+fun EquityCurveCard(
+    points: List<PropFirmEquityPoint>,
+    isHidden: Boolean = false,
+    unknownPurchaseCount: Int = 0,
+    unconfirmedPayoutCount: Int = 0
+) {
     if (points.size < 2) return
-    val lineColor = if (points.last().cumulativeUsd >= 0) GREEN else RED
-    val zeroColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-    val fillColor = lineColor.copy(alpha = 0.14f)
-
-    val values = points.map { it.cumulativeUsd }
-    val min = minOf(values.min(), 0.0)
-    val max = maxOf(values.max(), 0.0)
-    val span = (max - min).takeIf { it > 0.0 } ?: 1.0
+    val endColor = if (points.last().cumulativeUsd >= 0.0) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.error
+    }
 
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -351,62 +358,20 @@ fun EquityCurveCard(points: List<PropFirmEquityPoint>, isHidden: Boolean = false
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(14.dp))
-
-            // The line draws itself in, so the shape registers instead of just sitting there.
-            val reveal = rememberGrowFraction(1f, delayMillis = 120)
-
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp)
-            ) {
-                val w = size.width
-                val h = size.height
-                fun yFor(value: Double) = (h - ((value - min) / span) * h).toFloat()
-                val stepX = if (points.size == 1) 0f else w / (points.size - 1)
-
-                // zero line, the breakeven marker
-                if (min < 0 && max > 0) {
-                    val y0 = yFor(0.0)
-                    drawLine(
-                        color = zeroColor,
-                        start = Offset(0f, y0),
-                        end = Offset(w, y0),
-                        strokeWidth = 1f
-                    )
-                }
-
-                val path = Path()
-                val visible = (points.size * reveal).toInt().coerceAtLeast(1)
-                points.take(visible).forEachIndexed { index, point ->
-                    val x = index * stepX
-                    val y = yFor(point.cumulativeUsd)
-                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                drawPath(path, color = lineColor, style = Stroke(width = 3f))
-
-                // soft area under the curve for depth
-                val area = Path().apply {
-                    addPath(path)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(area, color = fillColor)
-
-                val lastX = (points.size - 1) * stepX
-                drawCircle(
-                    color = lineColor,
-                    radius = 4f,
-                    center = Offset(lastX, yFor(points.last().cumulativeUsd))
-                )
-            }
-
             Spacer(Modifier.height(10.dp))
+
+            GebetaAnimatedEquityChart(
+                points = points,
+                isHidden = isHidden,
+                unknownPurchaseCount = unknownPurchaseCount,
+                unconfirmedPayoutCount = unconfirmedPayoutCount
+            )
+
+            Spacer(Modifier.height(2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     formatDate(points.first().at),
@@ -417,8 +382,10 @@ fun EquityCurveCard(points: List<PropFirmEquityPoint>, isHidden: Boolean = false
                     formattedValue = signed(points.last().cumulativeUsd),
                     isHidden = isHidden,
                     hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = lineColor,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = endColor,
                     numericValue = points.last().cumulativeUsd
                 )
                 Text(
@@ -465,7 +432,7 @@ fun PayoutWindowCard(windows: List<PropFirmPayoutWindow>) {
             }
             Spacer(Modifier.height(10.dp))
 
-            funded.forEach { window ->
+            funded.forEachIndexed { index, window ->
                 val eligible = window.standing == PayoutStanding.ELIGIBLE
                 Row(
                     modifier = Modifier
@@ -488,7 +455,11 @@ fun PayoutWindowCard(windows: List<PropFirmPayoutWindow>) {
                         Spacer(Modifier.width(19.dp))
                     }
                     Spacer(Modifier.width(7.dp))
-                    FirmLogo(firmCode = window.firmCode, size = 32.dp)
+                    GebetaFirmMonogramTile(
+                        firmCode = window.firmCode,
+                        staggerIndex = index,
+                        size = 32.dp
+                    )
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -505,7 +476,9 @@ fun PayoutWindowCard(windows: List<PropFirmPayoutWindow>) {
                                     window.daysUntilEligible
                                 )
                             },
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = if (eligible) GREEN else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

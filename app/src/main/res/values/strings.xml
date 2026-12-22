@@ -467,9 +467,22 @@
     <string name="prop_firm_hero_net_caption">Net result, after every purchase and payout</string>
     <string name="prop_firm_hero_ready_detail">%1$d window open now at %2$s</string>
     <string name="prop_firm_spending_title">What this costs you each month</string>
-    <string name="prop_firm_spending_subtitle">Spend above, payouts below. Bars show how much went out.</string>
-    <string name="prop_firm_spending_nothing_back">nothing back</string>
+    <string name="prop_firm_spending_subtitle">Known spend above; confirmed payouts below. Bars scale only to stated spend.</string>
+    <string name="prop_firm_spending_nothing_back">No confirmed payout</string>
     <string name="prop_firm_spending_incomplete">Priced receipts missing for this month, so the total is a floor.</string>
-    <string name="prop_firm_spending_no_payout_streak">%1$d months in a row with no payout at all.</string>
+    <string name="prop_firm_spending_no_payout_streak">%1$d months in a row with no confirmed payout.</string>
     <string name="prop_firm_spending_average">Average month costs %1$s</string>
+    <string name="prop_firm_equity_trend_up">rising</string>
+    <string name="prop_firm_equity_trend_down">falling</string>
+    <string name="prop_firm_equity_trend_steady">steady</string>
+    <string name="prop_firm_equity_accessibility">%1$d recorded money movements. Net equity starts at %2$s and ends at %3$s; the overall trend is %4$s.</string>
+    <string name="prop_firm_equity_accessibility_details">%1$d purchase amount(s) and %2$d announced payout(s) are not included in this priced, confirmed curve.</string>
+    <string name="prop_firm_equity_accessibility_with_details">%1$s %2$s</string>
+    <string name="prop_firm_equity_previous_point">Select previous data point</string>
+    <string name="prop_firm_equity_next_point">Select next data point</string>
+    <string name="prop_firm_equity_selected_point">%1$s, net %2$s</string>
+    <string name="prop_firm_spending_chart_accessibility">%1$d months shown. Total known spend is %2$s; %3$d month(s) have unknown or incomplete purchase amounts.</string>
+    <string name="prop_firm_spending_known_amount">%1$s known</string>
+    <string name="prop_firm_spending_unknown_amount">Unknown</string>
+    <string name="prop_firm_spending_month_incomplete_accessibility">This month includes a purchase with an unknown price. The shown amount is incomplete.</string>
 </resources>

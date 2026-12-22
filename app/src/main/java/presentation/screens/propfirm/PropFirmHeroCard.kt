@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -149,7 +148,9 @@ fun PropFirmHeroCard(state: PropFirmUiState, modifier: Modifier = Modifier) {
                                 ready.size,
                                 PropFirmRegistry.displayName(ready.first().firmCode)
                             ),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             fontWeight = FontWeight.SemiBold,
                             color = HeroGreen
                         )
@@ -173,14 +174,18 @@ fun FirmAvatarCluster(firmCodes: List<String>, modifier: Modifier = Modifier) {
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(2.dp)
             ) {
-                FirmLogo(firmCode = code, size = 26.dp)
+                GebetaFirmMonogramTile(
+                    firmCode = code,
+                    staggerIndex = index,
+                    size = 26.dp
+                )
             }
         }
         if (firmCodes.size > 4) {
             Spacer(Modifier.width(6.dp))
             Text(
                 "+${firmCodes.size - 4}",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -223,10 +228,11 @@ private fun HeroPill(
 }
 
 /**
- * Month-by-month spend against payouts.
+ * Month-by-month spend against confirmed payouts.
  *
- * Bars are measured against the worst month so the shape is readable even when the numbers are
- * small. A month with no payout is marked, because a wall of empty payout bars is the point.
+ * The vertical columns scale only against stated spend. Months with unknown purchase prices get
+ * an explicit incomplete marker and do not invent a bar height; confirmed payouts stay separate
+ * below each month.
  */
 @Composable
 fun SpendingCard(
@@ -235,8 +241,7 @@ fun SpendingCard(
     isHidden: Boolean = false
 ) {
     if (!spending.hasMonths) return
-    val accent = HeroRed
-    val worstSpend = spending.months.maxOf { it.spentUsd }.takeIf { it > 0.0 } ?: 1.0
+    val accent = MaterialTheme.colorScheme.error
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -270,83 +275,11 @@ fun SpendingCard(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
-            // Newest first: the recent months are what the trader can still act on.
-            spending.months.takeLast(6).reversed().forEachIndexed { monthIndex, month ->
-                key(month.monthStart) {
-                    val fraction = rememberGrowFraction(
-                        (month.spentUsd / worstSpend).toFloat()
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            monthLabel(month.monthStart),
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.width(62.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(18.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        ) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(fraction)
-                                    .height(18.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(accent.copy(alpha = 0.75f))
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            modifier = Modifier.width(78.dp)
-                        ) {
-                            GebetaOdometerText(
-                                formattedValue = moneyText(month.spentUsd),
-                                isHidden = isHidden,
-                                hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = accent,
-                                numericValue = month.spentUsd,
-                                staggerIndex = monthIndex * 2
-                            )
-                            if (month.payoutsUsd > 0.0) {
-                                GebetaOdometerText(
-                                    formattedValue = "+${moneyText(month.payoutsUsd)}",
-                                    isHidden = isHidden,
-                                    hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = HeroGreen,
-                                    numericValue = month.payoutsUsd,
-                                    staggerIndex = monthIndex * 2 + 1
-                                )
-                            } else {
-                                Text(
-                                    stringResource(R.string.prop_firm_spending_nothing_back),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                    if (month.spendIncomplete) {
-                        Text(
-                            "  " + stringResource(R.string.prop_firm_spending_incomplete),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-            }
+            Spacer(Modifier.height(14.dp))
+            GebetaAnimatedSpendingBars(spending = spending, isHidden = isHidden)
 
             spending.averageMonthlySpendUsd?.let { average ->
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(10.dp))
                 GebetaPrivacyBalanceText(
                     text = stringResource(
                         R.string.prop_firm_spending_average,
@@ -357,7 +290,7 @@ fun SpendingCard(
                         R.string.prop_firm_spending_average,
                         stringResource(R.string.balance_hidden_placeholder)
                     ),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     staggerIndex = 12
                 )
