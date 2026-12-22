@@ -26,7 +26,7 @@ Only **transactional** mail from a firm on the recognised list is imported:
 - account credentials (`[20137862] Phase 1 account details`)
 - phase results (`[11608032] Student phase passed`)
 - rule breaches (`[20137862] Trading rule breached`)
-- payouts (`$51,548 Payout Approved`)
+- payout notices with transfer evidence (`Your $51,548 Payout Has Been Sent`)
 
 Marketing mail from the same firms is rejected, including giveaways, sales, and free-account
 blasts. Messages from every other sender in the export are dropped after their headers, so an
@@ -89,8 +89,9 @@ If no receipt is attached or it cannot be read, the purchase keeps **no known am
 as a bought account, is left out of the spend total, and the dashboard says how many are missing a
 price. Tap a purchase row to enter the amount you actually paid.
 
-Payout notices that are only *pending* are recorded as events but never added to the payout total;
-only approved or completed payouts count.
+Payout notices that are only *pending* or *approved* are not confirmed income. An announced amount
+is kept separately as unconfirmed; only evidence that the transfer was sent, paid, or completed
+counts toward confirmed payout totals.
 
 ## Limits
 
@@ -119,10 +120,15 @@ money. The classifier now decides on the subject line before anything is counted
 
 **Counted as a payout** (`PropFirmEventKind.PAYOUT` + `PropFirmPaymentKind.PAYOUT`)
 
-- `$51,548 Payout Approved`
-- `Your Futures Payout Is Approved`
-- `Your $6,761,315.00 Payout Approved`
-- `Payout Approved` / `Your payout has been sent`
+- `$51,548 Payout Has Been Sent`
+- `Your Futures Payout Has Been Sent`
+- `Your $6,761,315.00 Payout Has Been Sent`
+- `Your payout has been sent` / `Payout Completed`
+
+An approval alone (for example, `Payout Approved`) is not transfer evidence. If another firm states
+an amount in an approval-only notice, it is kept as an unconfirmed announcement and excluded from
+confirmed totals. Alpha Trader / Alpha Funded mail is never persisted as a purchase or payout,
+even when it looks like a receipt or a payout notice.
 
 **Never counted as income**
 

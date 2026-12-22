@@ -118,11 +118,9 @@ The registry currently includes FundingPips, FTMO, Alpha Trader / Alpha Funded, 
 
 The dashboard is split into five short sections rather than one continuous list: **Overview**, **Firms**, **Money**, **Accounts**, and **Mail**. It includes account phases and status, breaches, spend and payout summaries, missing purchase amounts, firm comparisons, a net-equity curve, monthly spending, payout-window estimates, and a separate view of excluded marketing mail. Firm tiles use brand-coloured monograms; the dashboard includes animated entrances and data visualizations.
 
-Purchase amounts are taken only from a stated amount or a readable purchase-receipt PDF total. If the amount cannot be read, it remains unknown rather than being guessed. A user can enter a known amount manually. Pending or announced payout figures are kept separately and excluded from the confirmed-payout total until verified. Ads, Spam-tagged mail, Promotions mail, and payout stories about other traders belong in the marketing or excluded-mail view and must not become purchase or payout income.
+Purchase amounts are taken only from a stated amount or a readable purchase-receipt PDF total. If the amount cannot be read, it remains unknown rather than being guessed. A user can enter a known amount manually. Payout approval alone is not evidence of a transfer: pending or announced figures stay separate and are excluded from confirmed-payout totals until verified. Alpha Trader / Alpha Funded messages, including receipts and payout notices, never create purchase or payout records. Ads, Spam-tagged mail, Promotions mail, and payout stories about other traders belong in the marketing or excluded-mail view and must not become purchase or payout income.
 
-> **Prop-firm data-quality issue:** the current classifier and unit tests still treat some Alpha Trader / Alpha Funded messages with a subject such as `Payout Approved` as a payout. The product rule is stricter: Alpha Trader / Alpha Funded mail must never create a purchase or payout record, and income must be supported by an actual paid transfer rather than an approval alone. This code and its tests need to be aligned with that rule before Alpha totals can be relied on. The classifier is heuristic in all cases, and payout-window calculations describe configured rules rather than guaranteeing a firm payment.
-
-See [PROP_FIRM_TRACKING.md](PROP_FIRM_TRACKING.md) for deeper implementation notes. Read the data-quality issue above alongside any older examples in that document.
+The classifier is heuristic in all cases, and payout-window calculations describe configured rules rather than guaranteeing a firm payment. See [PROP_FIRM_TRACKING.md](PROP_FIRM_TRACKING.md) for deeper implementation notes.
 
 ### Settings, appearance, and app lock
 
@@ -244,7 +242,7 @@ Run the unit tests with `./gradlew testDebugUnitTest`. The GitHub Actions workfl
 - [Bank and wallet artwork sources](BANK_LOGO_ASSETS.md)
 - [Crypto exchange icon sources](CRYPTO_EXCHANGE_LOGOS.md)
 - [Crypto API setup and supported activity scope](CRYPTO_EXCHANGE_SETUP.md)
-- [Prop-firm import and analytics notes](PROP_FIRM_TRACKING.md) — check the policy warning in this README before relying on Alpha Trader / Alpha Funded purchase or payout totals.
+- [Prop-firm import and analytics notes](PROP_FIRM_TRACKING.md) — classifier rules, confirmed-payout policy, and excluded marketing mail.
 - [Motion design specifications](design/)
 
 ## Important limitations
@@ -253,6 +251,5 @@ Run the unit tests with `./gradlew testDebugUnitTest`. The GitHub Actions workfl
 - Balances are snapshots derived from local SMS, not a live bank connection.
 - PDF and Excel statements are locally generated summaries and are not official provider statements.
 - Crypto API coverage is read-only; Binance activity history is limited by supported endpoints, exchange permissions, result caps, and request windows. The other exchanges currently show balances only.
-- Prop-firm email classification is heuristic. Unknown purchase prices remain unknown, pending amounts are not confirmed payouts, and configured payout-cycle dates are estimates rather than guarantees.
-- The Alpha Trader / Alpha Funded classifier behavior described above conflicts with the product rule and must be corrected before those email-derived totals are trusted.
+- Prop-firm email classification is heuristic. Unknown purchase prices remain unknown, pending or approval-only amounts are not confirmed payouts, and configured payout-cycle dates are estimates rather than guarantees.
 - This project does not provide financial, tax, investment, trading, or payout advice.
