@@ -184,7 +184,8 @@ fun GebetaTransactionFilterRail(
                                 onTypeSelected(option.type)
                             },
                             role = Role.RadioButton,
-                            interactionSource = interactionSource
+                            interactionSource = interactionSource,
+                            indication = null
                         ),
                     contentAlignment = Alignment.Center
                 ) {
