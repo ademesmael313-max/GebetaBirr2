@@ -17,7 +17,8 @@ class PropFirmEmailClassifierTest {
         subject: String,
         body: String = "",
         date: Long = 1_700_000_000_000L,
-        receiptText: String? = null
+        receiptText: String? = null,
+        gmailLabels: String = ""
     ) = PropFirmMailInput(
         sourceEmailKey = "test|$subject",
         senderEmail = sender.substringAfter('<').substringBefore('>'),
@@ -25,7 +26,8 @@ class PropFirmEmailClassifierTest {
         subject = subject,
         body = body,
         occurredAt = date,
-        receiptText = receiptText
+        receiptText = receiptText,
+        gmailLabels = gmailLabels
     )
 
     @Test
@@ -80,19 +82,60 @@ class PropFirmEmailClassifierTest {
     }
 
     @Test
-    fun `payout subject with amount yields a payout of that amount`() {
+    fun `payout subject with amount and transfer evidence yields a payout`() {
         val result = classifier.classify(
             mail(
-                sender = "Alpha Funded <Info@alphatraderfutures.com>",
-                subject = "\$51,548 Payout Approved",
-                body = "Your payout has been approved."
+                sender = "FTMO <no-reply@ftmo.com>",
+                subject = "Your \$51,548 Payout Has Been Sent",
+                body = "Your payout has been sent."
             )
         )
 
         assertEquals(PropFirmEventKind.PAYOUT, result?.kind)
         assertEquals(PropFirmPaymentKind.PAYOUT, result?.paymentKind)
         assertEquals(51_548.0, result?.amountUsd ?: 0.0, 0.01)
-        assertEquals("ALPHA_TRADER", result?.firmCode)
+        assertEquals("FTMO", result?.firmCode)
+    }
+
+    @Test
+    fun `Alpha Trader notices never create purchase or payout records`() {
+        val messages = listOf(
+            mail(
+                sender = "Alpha Funded <Info@alphatraderfutures.com>",
+                subject = "\$51,548 Payout Approved",
+                body = "Your payout has been approved."
+            ),
+            mail(
+                sender = "Alpha Trader Firm <send@alphatraderfirm.com>",
+                subject = "Payout Approved",
+                body = "Your payout has been approved."
+            ),
+            mail(
+                sender = "Alpha Trader Firm <send@alphatraderfirm.com>",
+                subject = "Your \$51,548 Payout Has Been Sent",
+                body = "Your payout has been sent."
+            ),
+            mail(
+                sender = "Alpha Trader Firm <send@alphatraderfirm.com>",
+                subject = "Order confirmation",
+                body = "Thank you for your purchase.",
+                receiptText = fundingPipsReceipt
+            ),
+            mail(
+                sender = "Alpha Funded <Info@alphatraderfutures.com>",
+                subject = "Payment receipt",
+                body = "Total: \$250.00"
+            )
+        )
+
+        messages.forEach { message ->
+            val result = classifier.classify(message)
+            assertEquals("subject: ${message.subject}", "ALPHA_TRADER", result?.firmCode)
+            assertEquals("subject: ${message.subject}", PropFirmEventKind.OTHER, result?.kind)
+            assertNull("subject: ${message.subject}", result?.paymentKind)
+            assertNull("subject: ${message.subject}", result?.amountUsd)
+            assertNull("subject: ${message.subject}", result?.announcedPayoutUsd)
+        }
     }
 
     @Test
@@ -193,26 +236,67 @@ class PropFirmEmailClassifierTest {
     // ---------------------------------------------------------------------------------------
 
     @Test
-    fun `real payout receipts are counted as payouts`() {
+    fun `payout receipts with transfer evidence are counted as payouts`() {
         val receipts = listOf(
-            "\$51,548 Payout Approved",
-            "Your Futures Payout Is Approved",
-            "Your \$6,761,315.00 Payout Approved",
-            "Payout Approved",
+            "\$51,548 Payout Has Been Sent",
+            "Your Futures Payout Has Been Sent",
+            "Your \$6,761,315.00 Payout Has Been Sent",
+            "Payout Completed",
             "Your payout has been sent"
         )
 
         receipts.forEach { subject ->
             val result = classifier.classify(
                 mail(
-                    sender = "Alpha Funded <Info@alphatraderfutures.com>",
+                    sender = "FTMO <no-reply@ftmo.com>",
                     subject = subject,
-                    body = "Your Alpha Futures account update."
+                    body = "Your account update."
                 )
             )
             assertEquals("subject: $subject", PropFirmEventKind.PAYOUT, result?.kind)
             assertEquals("subject: $subject", PropFirmPaymentKind.PAYOUT, result?.paymentKind)
+            assertNull("subject: $subject", result?.announcedPayoutUsd)
         }
+    }
+
+    @Test
+    fun `payout body confirms a transfer when it says the funds were sent`() {
+        val result = classifier.classify(
+            mail(
+                sender = "FTMO <no-reply@ftmo.com>",
+                subject = "Payout Update",
+                body = "Your payout has been sent."
+            )
+        )
+
+        assertEquals(PropFirmEventKind.PAYOUT, result?.kind)
+        assertEquals(PropFirmPaymentKind.PAYOUT, result?.paymentKind)
+    }
+
+    @Test
+    fun `approval-only payout notices remain unconfirmed for other firms`() {
+        val approvals = listOf(
+            mail(
+                sender = "FTMO <no-reply@ftmo.com>",
+                subject = "\$51,548 Payout Approved",
+                body = "Your payout has been approved."
+            ),
+            mail(
+                sender = "E8 Markets <support@e8markets.com>",
+                subject = "Payout Approved",
+                body = "Your payout has been approved."
+            )
+        )
+
+        approvals.forEach { message ->
+            val result = classifier.classify(message)
+            assertEquals("subject: ${message.subject}", PropFirmEventKind.OTHER, result?.kind)
+            assertNull("subject: ${message.subject}", result?.paymentKind)
+            assertNull("subject: ${message.subject}", result?.amountUsd)
+        }
+
+        assertEquals(51_548.0, classifier.classify(approvals.first())?.announcedPayoutUsd ?: 0.0, 0.01)
+        assertNull(classifier.classify(approvals.last())?.announcedPayoutUsd)
     }
 
     @Test
@@ -261,7 +345,8 @@ class PropFirmEmailClassifierTest {
             val result = classifier.classify(
                 mail(sender = "Ment Funding <team@mentfunding.com>", subject = subject)
             )
-            assertNull("third-party payout must be ignored: $subject", result?.paymentKind)
+            assertEquals("third-party payout must stay excluded: $subject", PropFirmEventKind.AD, result?.kind)
+            assertNull("third-party payout must not create a payment: $subject", result?.paymentKind)
         }
     }
 
@@ -299,6 +384,25 @@ class PropFirmEmailClassifierTest {
     }
 
     @Test
+    fun `mail filed under Promotions stays in the excluded marketing view`() {
+        assertTrue(classifier.isPromotionsTagged("Inbox,Category Promotions"))
+        assertFalse(classifier.isPromotionsTagged("Inbox,Category Personal"))
+
+        val result = classifier.classify(
+            mail(
+                sender = "FTMO <no-reply@ftmo.com>",
+                subject = "Your \$51,548 Payout Has Been Sent",
+                body = "Your payout has been sent.",
+                gmailLabels = "Inbox,Category Promotions"
+            )
+        )
+
+        assertEquals(PropFirmEventKind.AD, result?.kind)
+        assertNull(result?.paymentKind)
+        assertNull(result?.announcedPayoutUsd)
+    }
+
+    @Test
     fun `a marketing only firm still shows up as an ad, with no account`() {
         // Equity Edge's real mail: nothing but campaign blasts from both its domains.
         listOf("hello@equityedge.co.uk", "hello@equityedge.io").forEach { sender ->
@@ -319,7 +423,7 @@ class PropFirmEmailClassifierTest {
     fun `an announced payout is kept as unconfirmed and is not an event amount`() {
         val result = classifier.classify(
             mail(
-                sender = "Alpha Funded <Info@alphatraderfutures.com>",
+                sender = "FTMO <no-reply@ftmo.com>",
                 subject = "Your Withdrawal Of \$482,490 Is Pending",
                 body = "Your withdrawal request is being reviewed."
             )
@@ -335,8 +439,8 @@ class PropFirmEmailClassifierTest {
     fun `a confirmed payout is not also reported as announced`() {
         val result = classifier.classify(
             mail(
-                sender = "Alpha Funded <Info@alphatraderfutures.com>",
-                subject = "\$51,548 Payout Approved"
+                sender = "FTMO <no-reply@ftmo.com>",
+                subject = "Your \$51,548 Payout Has Been Sent"
             )
         )
         assertEquals(PropFirmEventKind.PAYOUT, result?.kind)
@@ -467,7 +571,8 @@ class PropFirmEmailClassifierTest {
     fun `a payout mail never takes its figure from a receipt`() {
         val result = classifier.classify(
             mail(
-                subject = "Your \$51,548 Payout Approved",
+                sender = "FTMO <no-reply@ftmo.com>",
+                subject = "Your \$51,548 Payout Has Been Sent",
                 body = "Your payout has been sent.",
                 receiptText = fundingPipsReceipt
             )

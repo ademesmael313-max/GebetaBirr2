@@ -99,11 +99,19 @@ class PropFirmEmailClassifier @Inject constructor() {
         val bodyAmount = extractTransactionAmount(mail.subject, mail.body)
 
         val (kind, paymentKind) = classifyKind(subject, body, haystack, firm, bodyAmount)
+        val announcedPayout = extractAnnouncedPayout(mail.subject, mail.body)
+        // Alpha Trader / Alpha Funded correspondence is not reliable enough to use as a financial
+        // record. Keep the classified mail for transparency, but never create a purchase, reset,
+        // confirmed payout, or announced-payout row from either registered Alpha domain.
+        val suppressAlphaPayment = firm.code == "ALPHA_TRADER" &&
+            (paymentKind != null || announcedPayout != null)
 
         // Only money going out can be priced by a receipt. A payout mail never takes its figure
         // from an attachment: income has to be stated by the firm in the mail itself.
         val receiptAmount = receipt?.totalUsd?.takeIf { it > 0.0 }
-        val amount = if (paymentKind == PropFirmPaymentKind.PURCHASE ||
+        val amount = if (suppressAlphaPayment) {
+            null
+        } else if (paymentKind == PropFirmPaymentKind.PURCHASE ||
             paymentKind == PropFirmPaymentKind.RESET
         ) {
             bodyAmount ?: receiptAmount
@@ -114,8 +122,8 @@ class PropFirmEmailClassifier @Inject constructor() {
         return ClassifiedPropFirmEmail(
             sourceEmailKey = mail.sourceEmailKey,
             firmCode = firm.code,
-            kind = kind,
-            paymentKind = paymentKind,
+            kind = if (suppressAlphaPayment) PropFirmEventKind.OTHER else kind,
+            paymentKind = if (suppressAlphaPayment) null else paymentKind,
             accountRef = accountRef,
             phase = phase,
             amountUsd = amount,
@@ -125,12 +133,12 @@ class PropFirmEmailClassifier @Inject constructor() {
             subject = mail.subject,
             sender = mail.senderName,
             program = program ?: receipt?.program,
-            amountSource = if (bodyAmount == null && receiptAmount != null) {
+            amountSource = if (!suppressAlphaPayment && bodyAmount == null && receiptAmount != null) {
                 PropFirmPaymentSource.RECEIPT
             } else {
                 null
             },
-            announcedPayoutUsd = extractAnnouncedPayout(mail.subject, mail.body)
+            announcedPayoutUsd = announcedPayout.takeUnless { suppressAlphaPayment }
         ).let { classified ->
             // A figure that belongs to an unconfirmed payout must not also sit on the event as
             // money moved. It lives only in announcedPayoutUsd until the user confirms it.
@@ -215,17 +223,17 @@ class PropFirmEmailClassifier @Inject constructor() {
             return true
         }
         // "Top Payouts of the Week" passes the transactional word list because of "payout", but it
-        // is proof-of-payout advertising, not money moved. This has to stay narrow: "Your
-        // Withdrawal Is Pending" also mentions a payout and is a real account notice, so only
-        // advertising framing, firm-wide totals and third-party stories qualify.
+        // is proof-of-payout advertising, not money moved. This has to stay narrow: a transactional
+        // approval-only notice can carry an announced amount, while advertising framing, firm-wide
+        // totals and third-party stories belong in the excluded-mail view.
         val loweredSubject = mail.subject.lowercase(Locale.ROOT)
         val mentionsPayout = PAYOUT_HINTS.any { loweredSubject.contains(it) }
         if (mentionsPayout && !ACCOUNT_REF_SUBJECT.containsMatchIn(mail.subject) &&
             !isPaidPayout(mail.subject, mail.body)
         ) {
             // Deliberately excludes AGGREGATE_AMOUNT: "$3,244,807 Paid Out" is already caught by
-            // the "paid out" marketing wording, and a genuine "$51,548 Payout Approved" must not
-            // be dragged here by the bare amount.
+            // the "paid out" marketing wording. An approval-only "$51,548 Payout Approved" stays
+            // a transactional announcement, not marketing and not confirmed income.
             val advertising = MARKETING_PAYOUT_SUBJECT.any { loweredSubject.contains(it) } ||
                 THIRD_PARTY_PAYOUT_SUBJECT.containsMatchIn(mail.subject)
             if (advertising) return true
@@ -274,21 +282,23 @@ class PropFirmEmailClassifier @Inject constructor() {
     }
 
     /**
-     * Decides whether a payout subject is money the user actually received.
+     * Decides whether a payout subject/body contains evidence that the transfer was actually sent
+     * or paid. An approval by itself is not proof of income.
      *
-     * Firms send three things that mention a payout, and only the first is income:
+     * Firms send three things that mention a payout:
      *
-     * 1. **Paid to this trader** - "Your $51,548 Payout Approved", "Your Futures Payout Is
-     *    Approved", "Payout Approved", "Your payout has been sent". The greeting is
-     *    "your"/"you", no other party is named, and the mail states it was approved or sent.
+     * 1. **Transfer evidence** - "Your $51,548 Payout Has Been Sent", "Your payout has been sent",
+     *    or "Payout Completed". This can count as income for firms whose mail is eligible for
+     *    financial records.
      * 2. **Marketing proof** - "Top 5 Payouts of the Week", "$3,244,807 Paid Out", "$3.3M+
      *    Rewarded Last Week", "One payout, huge impact", "This week's payout hall of fame",
      *    "The secret recipe for payouts". These advertise the firm using other people's results.
      * 3. **Someone else's payout** - "His first payout in 4 years", "Our first trader",
      *    "My Last Prop Firm Payout". Wrong person entirely.
      *
-     * Only (1) is a payout. A subject that merely says "unlock your payout", "request a payout",
-     * "your payout is pending", or "your payout's missing" is a nudge to trade, not money moved.
+     * An approval-only subject such as "Payout Approved" remains an unconfirmed announcement (if
+     * it states an amount), not a paid payout. A subject that merely says "unlock your payout",
+     * "request a payout", "your payout is pending", or "your payout's missing" is also unpaid.
      *
      * A running total ("Your $482,490 In Payouts") is rejected as well: the individual receipts
      * behind that figure are already in the ledger, so counting the summary would double income.
@@ -350,8 +360,9 @@ class PropFirmEmailClassifier @Inject constructor() {
 
     /**
      * Only returns an amount when the email is unambiguous about it being the transaction value.
-     * A bare "$51,548 Payout Approved" is clear; "$300,000 Account" is an account size, not money
-     * the user spent, so it is rejected here and read by [extractAccountSize] instead.
+     * A bare "$51,548 Payout Approved" states an announced amount (not a confirmed transfer);
+     * "$300,000 Account" is an account size, not money the user spent, so it is rejected here and
+     * read by [extractAccountSize] instead.
      */
     fun extractTransactionAmount(subject: String, body: String): Double? {
         PAYOUT_AMOUNT.find(subject)?.groupValues?.getOrNull(1)?.let { return parseUsd(it) }
@@ -417,7 +428,6 @@ class PropFirmEmailClassifier @Inject constructor() {
         val PHASE_FAILED_HINTS = listOf("phase failed", "did not pass", "failed your phase")
         val BREACH_HINTS = listOf("rule breached", "breach", "violation")
         val PAYOUT_HINTS = listOf("payout", "withdrawal")
-        val APPROVED_HINTS = listOf("approved", "sent", "processed", "paid", "completed")
         val ACCOUNT_CREATED_HINTS = listOf(
             "account details", "account is ready", "credentials are ready", "account created",
             "your account password", "login credentials", "account ready"
@@ -435,16 +445,16 @@ class PropFirmEmailClassifier @Inject constructor() {
         // so it never counts as a transaction amount. The (?:[\d,]) guard stops the engine from
         // backtracking into the middle of a number just to satisfy the lookahead.
         // --- Payout recognition -------------------------------------------------------------
-        // "$51,548 Payout Approved", "Your Futures Payout Is Approved", "$482,490 In Payouts".
+        // Approval alone is deliberately absent: it does not prove that the transfer was sent.
+        // "$51,548 Payout Has Been Sent", "Your payout has been sent", "$482,490 In Payouts".
         val PAID_PAYOUT_SUBJECT = Regex(
-            """(?:\$[\d,]|payout).{0,40}(?:approved|approved\b|paid|sent|processed|completed|is on its way|has been sent)""" +
-                """|your\s+\$?[\d,]*\s*payout""",
+            """(?:\$[\d,]|payout).{0,40}\b(?:paid|sent|processed|completed|is on its way|has been sent)\b""",
             RegexOption.IGNORE_CASE
         )
-        // The body of a genuine payout receipt states the money moved.
+        // The body must likewise say the funds were sent/paid, not merely approved.
         val PAID_PAYOUT_BODY = Regex(
-            """(?:payout|withdrawal)\s+(?:of\s+)?\$?\s?[\d,]+\s+(?:has been|was|is)\s+(?:approved|sent|processed|paid)""" +
-                """|(?:has been|successfully)\s+(?:approved|sent|processed)\s+(?:and\s+)?(?:sent|paid)""",
+            """(?:payout|withdrawal)\s+(?:(?:of\s+)?\$?\s?[\d,]+\s+)?(?:has been|was|is)\s+(?:sent|processed|paid|completed)\b""" +
+                """|(?:has been|successfully)\s+(?:approved|sent|processed)\s+(?:and\s+)?(?:sent|paid)\b""",
             RegexOption.IGNORE_CASE
         )
         // Someone else got the payout.

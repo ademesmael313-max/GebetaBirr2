@@ -89,6 +89,25 @@ class PropFirmAnalyticsTest {
     }
 
     @Test
+    fun `approval-only payouts from other firms do not increase confirmed totals`() {
+        val insights = PropFirmAnalytics.insights(
+            accounts = emptyList(),
+            payments = listOf(
+                payment(1, "FTMO", PropFirmPaymentKind.PURCHASE, 540.0),
+                // The approval email announced $9,999 but did not confirm a transfer.
+                payment(2, "FTMO", PropFirmPaymentKind.PAYOUT, 9_999.0, unconfirmed = true),
+                payment(3, "E8_MARKETS", PropFirmPaymentKind.PAYOUT, 900.0)
+            )
+        )
+
+        assertEquals(360.0, insights.netUsd, 0.01)
+        assertEquals(0.0, insights.firms.single { it.firmCode == "FTMO" }.payoutsUsd, 0.01)
+        assertEquals(900.0, insights.firms.single { it.firmCode == "E8_MARKETS" }.payoutsUsd, 0.01)
+        assertEquals(900.0, insights.bestPayoutUsd ?: 0.0, 0.01)
+        assertEquals("E8_MARKETS", insights.bestPayoutFirm)
+    }
+
+    @Test
     fun `resets count as money spent`() {
         val insights = PropFirmAnalytics.insights(
             accounts = emptyList(),
