@@ -1,10 +1,8 @@
 package com.gebetabirr.ethiopia.presentation.screens.settings
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
@@ -100,12 +98,12 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.components.ExportUiState
 import com.gebetabirr.ethiopia.presentation.components.GebetaExportStatusButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
+import com.gebetabirr.ethiopia.presentation.components.GebetaLanguageToggle
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
 import com.gebetabirr.ethiopia.util.ExportFileActions
 import kotlinx.coroutines.delay
-import java.util.Locale
 
 private const val INSTAGRAM_URL = "https://www.instagram.com/adem_44474"
 private const val INSTAGRAM_HANDLE = "@adem_44474"
@@ -125,7 +123,6 @@ fun SettingsScreen(
     val context = LocalContext.current
 
     var showThemeDialog by remember { mutableStateOf(false) }
-    var showLangDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showContactDialog by remember { mutableStateOf(false) }
     var showPinSetupDialog by remember { mutableStateOf(false) }
@@ -261,12 +258,20 @@ fun SettingsScreen(
             item(key = "settings-hero") {
                 SettingsEntrance(delayMillis = 0L) {
                     SettingsHeroCard(
-                        themeSummary = when (state.themeMode) {
-                            "dark" -> "Dark"
-                            "light" -> "Light"
-                            else -> "System"
-                        },
-                        languageSummary = if (state.languageCode == "am") "አማርኛ" else "English",
+                        themeSummary = stringResource(
+                            when (state.themeMode) {
+                                "dark" -> R.string.theme_dark
+                                "light" -> R.string.theme_light
+                                else -> R.string.theme_system
+                            }
+                        ),
+                        languageSummary = stringResource(
+                            if (state.languageCode == "am") {
+                                R.string.language_amharic_name
+                            } else {
+                                R.string.language_english_name
+                            }
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -280,18 +285,18 @@ fun SettingsScreen(
                         SettingsRow(
                             icon = Icons.Default.DarkMode,
                             title = stringResource(R.string.theme),
-                            subtitle = when (state.themeMode) {
-                                "dark" -> "Dark"
-                                "light" -> "Light"
-                                else -> "System"
-                            },
+                            subtitle = stringResource(
+                                when (state.themeMode) {
+                                    "dark" -> R.string.theme_dark
+                                    "light" -> R.string.theme_light
+                                    else -> R.string.theme_system
+                                }
+                            ),
                             onClick = { showThemeDialog = true }
                         )
-                        SettingsRow(
-                            icon = Icons.Default.Language,
-                            title = stringResource(R.string.language),
-                            subtitle = if (state.languageCode == "am") "አማርኛ" else "English",
-                            onClick = { showLangDialog = true }
+                        SettingsLanguageSelector(
+                            languageTag = state.languageCode,
+                            onLanguageSelected = viewModel::setLanguageCode
                         )
                     }
                 }
@@ -440,7 +445,11 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.theme)) },
             text = {
                 Column {
-                    listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
+                    listOf(
+                        "system" to stringResource(R.string.theme_system),
+                        "light" to stringResource(R.string.theme_light),
+                        "dark" to stringResource(R.string.theme_dark)
+                    ).forEach { (value, label) ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -469,47 +478,6 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) { Text("OK") }
-            }
-        )
-    }
-
-    if (showLangDialog) {
-        AlertDialog(
-            onDismissRequest = { showLangDialog = false },
-            title = { Text(stringResource(R.string.language)) },
-            text = {
-                Column {
-                    listOf("en" to "English", "am" to "አማርኛ").forEach { (code, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .pressScaleClickable(
-                                    role = Role.Button,
-                                    onClick = {
-                                        viewModel.setLanguageCode(code)
-                                        setLocale(context, code)
-                                        showLangDialog = false
-                                    }
-                                )
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = state.languageCode == code,
-                                onClick = {
-                                    viewModel.setLanguageCode(code)
-                                    setLocale(context, code)
-                                    showLangDialog = false
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(label)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLangDialog = false }) { Text("OK") }
             }
         )
     }
@@ -696,7 +664,7 @@ private fun SettingsHeroChip(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.13f))
-            .padding(horizontal = 9.dp, vertical = 6.dp),
+            .padding(horizontal = 9.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -832,6 +800,44 @@ private fun SettingsToggleRow(
 }
 
 @Composable
+private fun SettingsLanguageSelector(
+    languageTag: String,
+    onLanguageSelected: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingsIconBadge(Icons.Default.Language)
+            Spacer(modifier = Modifier.width(13.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.language),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(
+                        if (languageTag == "am") R.string.language_amharic_name
+                        else R.string.language_english_name
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        GebetaLanguageToggle(
+            selectedLanguageTag = languageTag,
+            onLanguageSelected = onLanguageSelected,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
 private fun SettingsRow(
     icon: ImageVector,
     title: String,
@@ -916,16 +922,6 @@ private fun openUrl(context: Context, url: String) {
     } catch (e: ActivityNotFoundException) {
         Toast.makeText(context, context.getString(R.string.contact_no_browser), Toast.LENGTH_SHORT).show()
     }
-}
-
-private fun setLocale(context: Context, languageCode: String) {
-    val locale = Locale(languageCode)
-    Locale.setDefault(locale)
-    val config = Configuration(context.resources.configuration)
-    config.setLocale(locale)
-    context.resources.updateConfiguration(config, context.resources.displayMetrics)
-    val activity = context as? Activity
-    activity?.recreate()
 }
 
 private fun String.isValidFourDigitPin(): Boolean =

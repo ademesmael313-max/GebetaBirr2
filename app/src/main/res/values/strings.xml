@@ -263,7 +263,17 @@
     <string name="crypto_open_desc">View saved exchange balances and separate crypto activity.</string>
     <string name="back">Back</string>
     <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
     <string name="language">Language</string>
+    <string name="language_english_code">EN</string>
+    <string name="language_english_name">English</string>
+    <string name="language_amharic_code">አማ</string>
+    <string name="language_amharic_name">አማርኛ</string>
+    <string name="language_english_accessible_name">English</string>
+    <string name="language_amharic_accessible_name">Amharic</string>
+    <string name="language_selection_announcement">App language: %1$s</string>
     <string name="security">Security</string>
     <string name="app_lock">App Lock</string>
     <string name="app_lock_desc">Require PIN to open the app</string>

@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +40,8 @@ import androidx.lifecycle.lifecycleScope
 import com.gebetabirr.ethiopia.data.local.datastore.AppLockSettings
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.presentation.components.AppLockUiState
+import com.gebetabirr.ethiopia.presentation.components.GebetaLocaleContextProvider
+import com.gebetabirr.ethiopia.presentation.components.GebetaLocaleTransitionContainer
 import com.gebetabirr.ethiopia.presentation.components.GebetaVaultLockScreen
 import com.gebetabirr.ethiopia.presentation.navigation.AppNavGraph
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
@@ -49,6 +53,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -66,6 +71,7 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val themeMode by userPreferences.themeMode.collectAsState(initial = "system")
+            val languageCode by userPreferences.languageCode.collectAsState(initial = "en")
             val onboardingDone by userPreferences.isOnboardingComplete.collectAsState(initial = false)
             val cryptoEnabled by userPreferences.isCryptoEnabled.collectAsState(initial = true)
             val lockSettingsState = produceState<AppLockSettings?>(initialValue = null) {
@@ -103,6 +109,10 @@ class MainActivity : FragmentActivity() {
                         appLockUiState = AppLockUiState.EnteringPin(0)
                     }
                 }
+            }
+
+            LaunchedEffect(languageCode) {
+                updateActivityLocale(languageCode)
             }
 
             fun completeUnlock() {
@@ -154,84 +164,110 @@ class MainActivity : FragmentActivity() {
             }
 
             GebetaBirrTheme(themeMode = themeMode) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    if (showStartupAnimation) {
-                        StartupAnimationScreen(onFinished = {
-                            showStartupAnimation = false
-                        })
-                    } else {
-                        AnimatedContent(
-                            targetState = rootContentTarget,
-                            modifier = Modifier.fillMaxSize(),
-                            transitionSpec = {
-                                if (
-                                    initialState == RootContentTarget.LOCK &&
-                                    targetState in setOf(
-                                        RootContentTarget.ONBOARDING,
-                                        RootContentTarget.HOME
-                                    )
-                                ) {
-                                    fadeIn(tween(480)) togetherWith (
-                                        fadeOut(tween(480)) + scaleOut(
-                                            targetScale = 1.04f,
-                                            animationSpec = tween(480)
+                GebetaLocaleContextProvider(languageTag = languageCode) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        if (showStartupAnimation) {
+                            GebetaLocaleTransitionContainer(
+                                languageTag = languageCode,
+                                modifier = Modifier.fillMaxSize()
+                            ) { _ ->
+                                StartupAnimationScreen(onFinished = {
+                                    showStartupAnimation = false
+                                })
+                            }
+                        } else {
+                            AnimatedContent(
+                                targetState = rootContentTarget,
+                                modifier = Modifier.fillMaxSize(),
+                                transitionSpec = {
+                                    if (
+                                        initialState == RootContentTarget.LOCK &&
+                                        targetState in setOf(
+                                            RootContentTarget.ONBOARDING,
+                                            RootContentTarget.HOME
                                         )
-                                    )
-                                } else {
-                                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                                }
-                            },
-                            contentAlignment = Alignment.Center,
-                            label = "vault-unlock-screen-transition"
-                        ) { target ->
-                            when (target) {
-                                RootContentTarget.LOADING -> {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center
                                     ) {
-                                        CircularProgressIndicator()
+                                        fadeIn(tween(480)) togetherWith (
+                                            fadeOut(tween(480)) + scaleOut(
+                                                targetScale = 1.04f,
+                                                animationSpec = tween(480)
+                                            )
+                                        )
+                                    } else {
+                                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                                     }
+                                },
+                                contentAlignment = Alignment.Center,
+                                label = "vault-unlock-screen-transition"
+                            ) { target ->
+                                when (target) {
+                                    RootContentTarget.LOADING -> LocaleTransitionRoot(languageCode) {
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            CircularProgressIndicator()
+                                        }
+                                    }
+
+                                    RootContentTarget.PIN_RECOVERY -> LocaleTransitionRoot(languageCode) {
+                                        PinSetupDialog(
+                                            dismissible = false,
+                                            recovery = true,
+                                            onDismissRequest = {},
+                                            onPinSaved = ::saveRecoveryPin
+                                        )
+                                    }
+
+                                    RootContentTarget.LOCK -> LocaleTransitionRoot(languageCode) {
+                                        GebetaVaultLockScreen(
+                                            uiState = appLockUiState,
+                                            onDigitClick = { digit -> handlePinDigit(digit) },
+                                            onBackspaceClick = { handlePinBackspace() },
+                                            onBiometricClick = {
+                                                authenticateWithBiometrics { completeUnlock() }
+                                            },
+                                            isBiometricAvailable = isBiometricAvailable
+                                        )
+                                    }
+
+                                    RootContentTarget.ONBOARDING -> LocaleTransitionRoot(languageCode) {
+                                        OnboardingScreen(
+                                            onPermissionGranted = { saveOnboardingCompletion() },
+                                            onPermissionDenied = { saveOnboardingCompletion() },
+                                            onLoadDemo = {
+                                                // Demo loading is handled by HomeViewModel
+                                            }
+                                        )
+                                    }
+
+                                    RootContentTarget.HOME -> AppNavGraph(
+                                        cryptoEnabled = cryptoEnabled,
+                                        playLaunchMotion = false,
+                                        languageTag = languageCode
+                                    )
                                 }
-
-                                RootContentTarget.PIN_RECOVERY -> PinSetupDialog(
-                                    dismissible = false,
-                                    recovery = true,
-                                    onDismissRequest = {},
-                                    onPinSaved = ::saveRecoveryPin
-                                )
-
-                                RootContentTarget.LOCK -> GebetaVaultLockScreen(
-                                    uiState = appLockUiState,
-                                    onDigitClick = { digit -> handlePinDigit(digit) },
-                                    onBackspaceClick = { handlePinBackspace() },
-                                    onBiometricClick = {
-                                        authenticateWithBiometrics { completeUnlock() }
-                                    },
-                                    isBiometricAvailable = isBiometricAvailable
-                                )
-
-                                RootContentTarget.ONBOARDING -> OnboardingScreen(
-                                    onPermissionGranted = { saveOnboardingCompletion() },
-                                    onPermissionDenied = { saveOnboardingCompletion() },
-                                    onLoadDemo = {
-                                        // Demo loading is handled by HomeViewModel
-                                    }
-                                )
-
-                                RootContentTarget.HOME -> AppNavGraph(
-                                    cryptoEnabled = cryptoEnabled,
-                                    playLaunchMotion = false
-                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun updateActivityLocale(languageTag: String) {
+        val localeTag = if (languageTag.startsWith("am", ignoreCase = true)) "am" else "en"
+        val locale = Locale.forLanguageTag(localeTag)
+        Locale.setDefault(locale)
+        val configuration = Configuration(resources.configuration).apply {
+            setLocale(locale)
+            setLayoutDirection(locale)
+        }
+        resources.updateConfiguration(configuration, resources.displayMetrics)
     }
 
     private fun authenticateWithBiometrics(onSuccess: () -> Unit) {
@@ -297,6 +333,19 @@ class MainActivity : FragmentActivity() {
                 Log.e("MainActivity", "Could not save onboarding completion", error)
             }
         }
+    }
+}
+
+@Composable
+private fun LocaleTransitionRoot(
+    languageTag: String,
+    content: @Composable () -> Unit
+) {
+    GebetaLocaleTransitionContainer(
+        languageTag = languageTag,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        content()
     }
 }
 
