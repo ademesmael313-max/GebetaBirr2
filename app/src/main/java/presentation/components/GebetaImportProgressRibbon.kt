@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -460,7 +459,11 @@ private fun PhaseTimeline(state: TakeoutImportUiState, accent: Color, contentCol
     )
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        Canvas(modifier = Modifier.matchParentSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+        ) {
             val y = 13.dp.toPx()
             for (index in 0 until PHASE_LABELS.lastIndex) {
                 val x1 = size.width * (index + 0.5f) / PHASE_LABELS.size
