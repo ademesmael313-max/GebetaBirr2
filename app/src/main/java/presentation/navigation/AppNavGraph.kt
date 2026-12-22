@@ -53,6 +53,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
+import com.gebetabirr.ethiopia.presentation.components.GebetaLocaleTransitionContainer
 import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
 import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionNamespaces
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
@@ -132,7 +133,8 @@ sealed class Screen(
 @Composable
 fun AppNavGraph(
     cryptoEnabled: Boolean,
-    playLaunchMotion: Boolean
+    playLaunchMotion: Boolean,
+    languageTag: String
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -309,75 +311,83 @@ fun AppNavGraph(
                 }
             ) {
                 composable(Screen.Home.route) {
-                    val viewModel: HomeViewModel = hiltViewModel()
-                    val sharedTransition = SharedCardTransitionContext(
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = this,
-                        keyNamespace = SharedCardTransitionNamespaces.HOME
-                    )
-                    HomeScreen(
-                        sharedTransition = sharedTransition,
-                        viewModel = viewModel,
-                        cryptoEnabled = cryptoEnabled,
-                        onCryptoClick = {
-                            if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
-                        },
-                        onCryptoExchangeClick = { exchange, balancesHidden ->
-                            if (cryptoEnabled) {
-                                navController.navigate(
-                                    Screen.CryptoExchangeDetail.createRoute(
-                                        exchange,
-                                        balancesHidden,
-                                        SharedCardTransitionNamespaces.HOME
-                                    )
-                                )
-                            }
-                        },
-                        playLaunchMotion = playLaunchMotion,
-                        onAccountClick = { accountId, bankCode, balancesHidden ->
-                            navController.navigate(
-                                Screen.Detail.createRoute(bankCode, accountId, balancesHidden)
-                            )
-                        },
-                        onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
-                    )
-                }
-
-                composable(Screen.Transactions.route) {
-                    val viewModel: TransactionsViewModel = hiltViewModel()
-                    TransactionsScreen(
-                        viewModel = viewModel,
-                        onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
-                    )
-                }
-
-                composable(Screen.ReviewSms.route) {
-                    val viewModel: ReviewSmsViewModel = hiltViewModel()
-                    ReviewSmsScreen(
-                        viewModel = viewModel,
-                        onBack = { navController.popBackStack() }
-                    )
-                }
-
-                composable(Screen.CryptoBalances.route) {
-                    if (cryptoEnabled) {
+                    LocaleTransitionDestination(languageTag) {
+                        val viewModel: HomeViewModel = hiltViewModel()
                         val sharedTransition = SharedCardTransitionContext(
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = this,
-                            keyNamespace = SharedCardTransitionNamespaces.CRYPTO_BALANCES
+                            keyNamespace = SharedCardTransitionNamespaces.HOME
                         )
-                        CryptoBalancesScreen(
+                        HomeScreen(
                             sharedTransition = sharedTransition,
-                            onExchangeClick = { exchange, balancesHidden ->
-                                navController.navigate(
-                                    Screen.CryptoExchangeDetail.createRoute(
-                                        exchange,
-                                        balancesHidden,
-                                        SharedCardTransitionNamespaces.CRYPTO_BALANCES
+                            viewModel = viewModel,
+                            cryptoEnabled = cryptoEnabled,
+                            onCryptoClick = {
+                                if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
+                            },
+                            onCryptoExchangeClick = { exchange, balancesHidden ->
+                                if (cryptoEnabled) {
+                                    navController.navigate(
+                                        Screen.CryptoExchangeDetail.createRoute(
+                                            exchange,
+                                            balancesHidden,
+                                            SharedCardTransitionNamespaces.HOME
+                                        )
                                     )
+                                }
+                            },
+                            playLaunchMotion = playLaunchMotion,
+                            onAccountClick = { accountId, bankCode, balancesHidden ->
+                                navController.navigate(
+                                    Screen.Detail.createRoute(bankCode, accountId, balancesHidden)
                                 )
-                            }
+                            },
+                            onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
                         )
+                    }
+                }
+
+                composable(Screen.Transactions.route) {
+                    LocaleTransitionDestination(languageTag) {
+                        val viewModel: TransactionsViewModel = hiltViewModel()
+                        TransactionsScreen(
+                            viewModel = viewModel,
+                            onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
+                        )
+                    }
+                }
+
+                composable(Screen.ReviewSms.route) {
+                    LocaleTransitionDestination(languageTag) {
+                        val viewModel: ReviewSmsViewModel = hiltViewModel()
+                        ReviewSmsScreen(
+                            viewModel = viewModel,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                }
+
+                composable(Screen.CryptoBalances.route) {
+                    LocaleTransitionDestination(languageTag) {
+                        if (cryptoEnabled) {
+                            val sharedTransition = SharedCardTransitionContext(
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = this,
+                                keyNamespace = SharedCardTransitionNamespaces.CRYPTO_BALANCES
+                            )
+                            CryptoBalancesScreen(
+                                sharedTransition = sharedTransition,
+                                onExchangeClick = { exchange, balancesHidden ->
+                                    navController.navigate(
+                                        Screen.CryptoExchangeDetail.createRoute(
+                                            exchange,
+                                            balancesHidden,
+                                            SharedCardTransitionNamespaces.CRYPTO_BALANCES
+                                        )
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -395,65 +405,75 @@ fun AppNavGraph(
                         }
                     )
                 ) { entry ->
-                    val exchangeCode = entry.arguments?.getString("exchangeCode")
-                    val sourceNamespace = entry.arguments?.getString("source")
-                        ?.takeIf {
-                            it == SharedCardTransitionNamespaces.HOME ||
-                                it == SharedCardTransitionNamespaces.CRYPTO_BALANCES
-                        }
-                        ?: SharedCardTransitionNamespaces.HOME
-                    val exchange = CryptoExchange.entries.firstOrNull { it.code == exchangeCode }
-                    if (cryptoEnabled && exchange != null) {
-                        val sharedTransition = SharedCardTransitionContext(
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = this,
-                            keyNamespace = sourceNamespace
-                        )
-                        CryptoExchangeDetailScreen(
-                            exchange = exchange,
-                            sharedTransition = sharedTransition,
-                            onBack = { navController.popBackStack() },
-                            onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) }
-                        )
-                    } else {
-                        LaunchedEffect(exchangeCode, cryptoEnabled) {
-                            navController.popBackStack()
+                    LocaleTransitionDestination(languageTag) {
+                        val exchangeCode = entry.arguments?.getString("exchangeCode")
+                        val sourceNamespace = entry.arguments?.getString("source")
+                            ?.takeIf {
+                                it == SharedCardTransitionNamespaces.HOME ||
+                                    it == SharedCardTransitionNamespaces.CRYPTO_BALANCES
+                            }
+                            ?: SharedCardTransitionNamespaces.HOME
+                        val exchange = CryptoExchange.entries.firstOrNull { it.code == exchangeCode }
+                        if (cryptoEnabled && exchange != null) {
+                            val sharedTransition = SharedCardTransitionContext(
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = this,
+                                keyNamespace = sourceNamespace
+                            )
+                            CryptoExchangeDetailScreen(
+                                exchange = exchange,
+                                sharedTransition = sharedTransition,
+                                onBack = { navController.popBackStack() },
+                                onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) }
+                            )
+                        } else {
+                            LaunchedEffect(exchangeCode, cryptoEnabled) {
+                                navController.popBackStack()
+                            }
                         }
                     }
                 }
 
                 composable(Screen.CryptoApiConnections.route) {
-                    CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
+                    LocaleTransitionDestination(languageTag) {
+                        CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
+                    }
                 }
 
                 composable(Screen.PropFirm.route) {
-                    PropFirmScreen(
-                        onOpenImport = { navController.navigate(Screen.PropFirmImport.route) }
-                    )
+                    LocaleTransitionDestination(languageTag) {
+                        PropFirmScreen(
+                            onOpenImport = { navController.navigate(Screen.PropFirmImport.route) }
+                        )
+                    }
                 }
 
                 composable(Screen.PropFirmImport.route) {
-                    PropFirmImportScreen(
-                        onBack = { navController.popBackStack() },
-                        onViewDashboard = {
-                            // Back from the import screen returns to the Prop firm tab.
-                            navController.popBackStack()
-                        }
-                    )
+                    LocaleTransitionDestination(languageTag) {
+                        PropFirmImportScreen(
+                            onBack = { navController.popBackStack() },
+                            onViewDashboard = {
+                                // Back from the import screen returns to the Prop firm tab.
+                                navController.popBackStack()
+                            }
+                        )
+                    }
                 }
 
                 composable(Screen.Settings.route) {
-                    val viewModel: SettingsViewModel = hiltViewModel()
-                    SettingsScreen(
-                        viewModel = viewModel,
-                        onBack = { navController.popBackStack() },
-                        onOpenCrypto = {
-                            if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
-                        },
-                        onManageCryptoConnections = {
-                            navController.navigate(Screen.CryptoApiConnections.route)
-                        }
-                    )
+                    LocaleTransitionDestination(languageTag) {
+                        val viewModel: SettingsViewModel = hiltViewModel()
+                        SettingsScreen(
+                            viewModel = viewModel,
+                            onBack = { navController.popBackStack() },
+                            onOpenCrypto = {
+                                if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
+                            },
+                            onManageCryptoConnections = {
+                                navController.navigate(Screen.CryptoApiConnections.route)
+                            }
+                        )
+                    }
                 }
 
                 composable(
@@ -470,18 +490,37 @@ fun AppNavGraph(
                         }
                     )
                 ) {
-                    val viewModel: BankDetailViewModel = hiltViewModel()
-                    val sharedTransition = SharedCardTransitionContext(
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = this
-                    )
-                    BankDetailScreen(
-                        viewModel = viewModel,
-                        onBack = { navController.popBackStack() },
-                        sharedTransition = sharedTransition
-                    )
+                    LocaleTransitionDestination(languageTag) {
+                        val viewModel: BankDetailViewModel = hiltViewModel()
+                        val sharedTransition = SharedCardTransitionContext(
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = this
+                        )
+                        BankDetailScreen(
+                            viewModel = viewModel,
+                            onBack = { navController.popBackStack() },
+                            sharedTransition = sharedTransition
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * Keep locale transitions inside the destination so the NavHost/NavController stays mounted and
+ * its active route and back stack survive an in-place language change.
+ */
+@Composable
+private fun LocaleTransitionDestination(
+    languageTag: String,
+    content: @Composable () -> Unit
+) {
+    GebetaLocaleTransitionContainer(
+        languageTag = languageTag,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        content()
     }
 }

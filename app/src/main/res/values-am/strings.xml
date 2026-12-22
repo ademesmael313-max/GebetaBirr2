@@ -255,7 +255,17 @@
     <string name="crypto_open_desc">የተቀመጡ የልውውጥ ቀሪ ሂሳቦችንና የተለዩ የክሪፕቶ እንቅስቃሴዎችን ይመልከቱ።</string>
     <string name="back">ተመለስ</string>
     <string name="theme">ገጽታ</string>
+    <string name="theme_system">ስርዓት</string>
+    <string name="theme_light">ብርሃን</string>
+    <string name="theme_dark">ጨለማ</string>
     <string name="language">ቋንቋ</string>
+    <string name="language_english_code">EN</string>
+    <string name="language_english_name">English</string>
+    <string name="language_amharic_code">አማ</string>
+    <string name="language_amharic_name">አማርኛ</string>
+    <string name="language_english_accessible_name">እንግሊዝኛ</string>
+    <string name="language_amharic_accessible_name">አማርኛ</string>
+    <string name="language_selection_announcement">የመተግበሪያ ቋንቋ፦ %1$s</string>
     <string name="security">ደህንነት</string>
     <string name="app_lock">የመተግበሪያ ቁልፍ</string>
     <string name="app_lock_desc">መተግበሪያውን ለመክፈት ፒን ያስፈልጋል</string>

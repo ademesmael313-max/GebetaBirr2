@@ -99,7 +99,7 @@ fun GebetaLiquidBottomBar(
     val selectedLabel = stringResource(items[selectedIndex].labelResId)
     val textStyle = MaterialTheme.typography.labelSmall.copy(
         fontSize = 10.sp,
-        lineHeight = 12.sp,
+        lineHeight = 18.sp,
         fontWeight = FontWeight.SemiBold
     )
     val textMeasurer = rememberTextMeasurer()
@@ -342,7 +342,7 @@ fun GebetaLiquidBottomBar(
                                 modifier = Modifier
                                     .requiredWidth(animatedContentWidth.dp)
                                     .fillMaxHeight()
-                                    .padding(vertical = 10.dp),
+                                    .padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {

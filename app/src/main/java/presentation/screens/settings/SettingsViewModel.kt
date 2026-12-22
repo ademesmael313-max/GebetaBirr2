@@ -81,7 +81,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setLanguageCode(code: String) {
-        viewModelScope.launch { prefs.setLanguageCode(code) }
+        val normalizedCode = if (code.startsWith("am", ignoreCase = true)) "am" else "en"
+        _uiState.value = _uiState.value.copy(languageCode = normalizedCode)
+        viewModelScope.launch { prefs.setLanguageCode(normalizedCode) }
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
