@@ -72,6 +72,16 @@ class TransactionsViewModel @Inject constructor(
         applyFilters()
     }
 
+    /** Clears search, direction, and provider filters while preserving the chosen sort order. */
+    fun resetFilters() {
+        _uiState.value = _uiState.value.copy(
+            searchQuery = "",
+            typeFilter = null,
+            bankFilter = null
+        )
+        applyFilters()
+    }
+
     fun updateTransaction(transaction: BankTransaction) {
         viewModelScope.launch { repository.updateTransaction(transaction) }
     }
