@@ -17,13 +17,20 @@ object FinancialInsights {
     )
 
     /**
-     * A pair is only marked as an internal transfer when the debit's counterparty mask matches
-     * the receiving account, or the credit's counterparty mask matches the sending account.
-     * Amount and close timestamps alone are deliberately not enough to avoid false matches.
+     * Explicitly linked/classified rows are authoritative. Unlinked rows are inferred only when
+     * a debit's counterparty mask identifies the receiving account or a credit's mask identifies
+     * the sending account; amount and close timestamps alone are deliberately insufficient.
      */
     fun internalTransferIds(transactions: List<BankTransaction>): Set<Long> {
-        val debits = transactions.filter { it.type == TransactionType.DEBIT }
-        val creditsByAmount = transactions
+        val explicitlyInternalIds = transactions.asSequence()
+            .filter { it.linkedTransferGroupId != null || it.isInternalTransfer == true }
+            .map { it.id }
+            .toSet()
+        val autoMatchableTransactions = transactions.filter {
+            it.linkedTransferGroupId == null && it.isInternalTransfer == null
+        }
+        val debits = autoMatchableTransactions.filter { it.type == TransactionType.DEBIT }
+        val creditsByAmount = autoMatchableTransactions
             .filter { it.type == TransactionType.CREDIT }
             .groupBy { (it.amount * 100.0).roundToLong() }
         val candidates = mutableListOf<TransferCandidate>()
@@ -53,7 +60,7 @@ object FinancialInsights {
             }
         }
 
-        val matchedIds = mutableSetOf<Long>()
+        val matchedIds = explicitlyInternalIds.toMutableSet()
         candidates
             .sortedWith(compareByDescending<TransferCandidate> { it.matchingMasks }.thenBy { it.timeGap })
             .forEach { candidate ->

@@ -64,7 +64,9 @@ fun TransactionItem(
     modifier: Modifier = Modifier,
     isInternalTransfer: Boolean = false,
     onEdit: ((BankTransaction) -> Unit)? = null,
-    spotlightOnLaunch: Boolean = false
+    spotlightOnLaunch: Boolean = false,
+    linkedTransferPeerBankCode: String? = null,
+    onUnlinkTransfer: (() -> Unit)? = null
 ) {
     val bankInfo = BankRegistry.findByCode(transaction.bankCode) ?: return
     val isCredit = transaction.type == TransactionType.CREDIT
@@ -274,7 +276,23 @@ fun TransactionItem(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (isInternalTransfer) {
+                    if (transaction.linkedTransferGroupId != null) {
+                        val fromProviderCode = if (isCredit) {
+                            linkedTransferPeerBankCode
+                        } else {
+                            transaction.bankCode
+                        }
+                        val toProviderCode = if (isCredit) {
+                            transaction.bankCode
+                        } else {
+                            linkedTransferPeerBankCode
+                        }
+                        GebetaLinkedTransferBadge(
+                            fromProviderCode = fromProviderCode,
+                            toProviderCode = toProviderCode,
+                            onUnlink = onUnlinkTransfer
+                        )
+                    } else if (isInternalTransfer) {
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = MaterialTheme.colorScheme.tertiaryContainer

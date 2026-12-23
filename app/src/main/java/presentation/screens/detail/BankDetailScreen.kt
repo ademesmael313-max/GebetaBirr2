@@ -307,7 +307,9 @@ fun BankDetailScreen(
                     modifier = Modifier.animateItemPlacement(),
                     transaction = tx,
                     isInternalTransfer = tx.id in state.internalTransferIds,
-                    onEdit = { viewModel.updateTransaction(it) }
+                    onEdit = { viewModel.updateTransaction(it) },
+                    linkedTransferPeerBankCode = state.linkedPeerProviderCodes[tx.id],
+                    onUnlinkTransfer = { viewModel.unlinkInternalTransferPair(tx.id) }
                 )
             }
 

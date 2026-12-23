@@ -10,6 +10,7 @@ import com.gebetabirr.ethiopia.domain.model.BankCategory
 import com.gebetabirr.ethiopia.domain.model.BankInfo
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.TransactionType
+import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import java.io.IOException
 import java.math.BigDecimal
 import java.nio.charset.StandardCharsets
@@ -46,10 +47,12 @@ object BankStatementExcelExporter {
                 formatDate(orderedTransactions.last().timestamp)
             )
         }
-        val creditTotal = orderedTransactions
+        val internalTransferIds = FinancialInsights.internalTransferIds(orderedTransactions)
+        val totalsTransactions = orderedTransactions.filter { it.id !in internalTransferIds }
+        val creditTotal = totalsTransactions
             .filter { it.type == TransactionType.CREDIT }
             .sumOf { it.amount }
-        val debitTotal = orderedTransactions
+        val debitTotal = totalsTransactions
             .filter { it.type == TransactionType.DEBIT }
             .sumOf { it.amount }
         val output = context.contentResolver.openOutputStream(uri)

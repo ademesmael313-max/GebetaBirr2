@@ -194,6 +194,21 @@
     <string name="transactions_no_results_message">Try a different search or reset your filters.</string>
     <string name="transactions_reset_filters">Reset filters</string>
     <string name="internal_transfer">Internal transfer</string>
+    <string name="transfer_pair_suggestion_title">Possible internal transfer</string>
+    <string name="transfer_pair_local_only_hint">Links these ledger entries only; no money is moved.</string>
+    <string name="transfer_pair_direction_accessibility">Possible transfer from %1$s to %2$s.</string>
+    <string name="transfer_pair_amount">ETB %1$s</string>
+    <string name="transfer_pair_amount_accessibility">Transfer amount %1$s.</string>
+    <string name="transfer_pair_amount_hidden_accessibility">Transfer amount is hidden.</string>
+    <string name="transfer_pair_delta_minutes">%1$d min apart</string>
+    <string name="transfer_pair_delta_hours">%1$d hr apart</string>
+    <string name="transfer_pair_delta_hours_minutes">%1$d hr %2$d min apart</string>
+    <string name="transfer_pair_link">Link as transfer</string>
+    <string name="transfer_pair_not_transfer">Not a transfer</string>
+    <string name="transfer_pair_linked">Linked</string>
+    <string name="transfer_pair_unlink">Unlink</string>
+    <string name="transfer_pair_linked_fallback">Linked transfer</string>
+    <string name="transfer_pair_linked_accessibility">Linked internal transfer from %1$s to %2$s.</string>
 
     <!-- Bank statements -->
     <string name="bank_statement">Bank Statement</string>

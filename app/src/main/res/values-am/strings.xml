@@ -190,6 +190,21 @@
     <string name="transactions_no_results_message">ሌላ ፍለጋ ይሞክሩ ወይም ማጣሪያዎቹን ያጥፉ።</string>
     <string name="transactions_reset_filters">ማጣሪያዎችን ዳግም አስጀምር</string>
     <string name="internal_transfer">በራስ ሂሳቦች መካከል ዝውውር</string>
+    <string name="transfer_pair_suggestion_title">ሊሆን የሚችል የውስጥ ዝውውር</string>
+    <string name="transfer_pair_local_only_hint">ይህ የሂሳብ መዝገቦችን ብቻ ያገናኛል፤ ገንዘብ አይንቀሳቀስም።</string>
+    <string name="transfer_pair_direction_accessibility">ከ%1$s ወደ %2$s ሊሆን የሚችል ዝውውር።</string>
+    <string name="transfer_pair_amount">ብር %1$s</string>
+    <string name="transfer_pair_amount_accessibility">የዝውውር መጠን %1$s።</string>
+    <string name="transfer_pair_amount_hidden_accessibility">የዝውውሩ መጠን ተደብቋል።</string>
+    <string name="transfer_pair_delta_minutes">በ%1$d ደቂቃ ልዩነት</string>
+    <string name="transfer_pair_delta_hours">በ%1$d ሰዓት ልዩነት</string>
+    <string name="transfer_pair_delta_hours_minutes">በ%1$d ሰዓት %2$d ደቂቃ ልዩነት</string>
+    <string name="transfer_pair_link">እንደ ዝውውር አገናኝ</string>
+    <string name="transfer_pair_not_transfer">ዝውውር አይደለም</string>
+    <string name="transfer_pair_linked">ተገናኝቷል</string>
+    <string name="transfer_pair_unlink">አቋርጥ</string>
+    <string name="transfer_pair_linked_fallback">የተገናኘ ዝውውር</string>
+    <string name="transfer_pair_linked_accessibility">ከ%1$s ወደ %2$s እንደ ውስጣዊ ዝውውር ተገናኝቷል።</string>
 
     <string name="bank_statement">የባንክ መግለጫ</string>
     <string name="wallet_statement">የኪስ ቦርሳ መግለጫ</string>

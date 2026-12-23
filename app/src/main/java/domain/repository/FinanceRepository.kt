@@ -50,6 +50,15 @@ interface FinanceRepository {
 
     suspend fun updateTransaction(transaction: BankTransaction)
 
+    /** Persists a user-confirmed debit/credit pair using a shared local group ID. */
+    suspend fun linkInternalTransferPair(debitTransactionId: Long, creditTransactionId: Long): Boolean
+
+    /** Records the user's explicit "not a transfer" decision so heuristics do not override it. */
+    suspend fun dismissInternalTransferSuggestion(debitTransactionId: Long, creditTransactionId: Long): Boolean
+
+    /** Clears the shared group and restores both linked records to independent ledger items. */
+    suspend fun unlinkInternalTransferPair(transactionId: Long): Boolean
+
     suspend fun processParsedSms(parsed: ParsedSms)
 
     /** Keeps one canonical account row per bank and re-points its transactions. */

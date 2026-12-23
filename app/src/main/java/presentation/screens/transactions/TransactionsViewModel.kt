@@ -2,11 +2,15 @@ package com.gebetabirr.ethiopia.presentation.screens.transactions
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.InternalTransferSuggestion
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.domain.util.FinancialInsights
+import com.gebetabirr.ethiopia.domain.util.InternalTransferMatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,12 +26,17 @@ data class TransactionsUiState(
     val bankFilter: String? = null,
     val sortByAmountDescending: Boolean = false,
     val internalTransferIds: Set<Long> = emptySet(),
+    val transferSuggestions: List<InternalTransferSuggestion> = emptyList(),
+    val linkedPeerProviderCodes: Map<Long, String> = emptyMap(),
+    val recentlyLinkedSuggestion: InternalTransferSuggestion? = null,
+    val isBalanceHidden: Boolean = false,
     val pendingReviewCount: Int = 0
 )
 
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
-    private val repository: FinanceRepository
+    private val repository: FinanceRepository,
+    private val preferences: UserPreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionsUiState())
@@ -35,13 +44,21 @@ class TransactionsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            repository.getAllTransactions().collect { txs ->
-                _uiState.value = _uiState.value.copy(
-                    allTransactions = txs,
-                    internalTransferIds = FinancialInsights.internalTransferIds(txs)
-                )
-                applyFilters()
-            }
+            combine(
+                repository.getAllTransactions(),
+                preferences.areBalancesHidden
+            ) { transactions, hidden -> transactions to hidden }
+                .collect { (transactions, hidden) ->
+                    _uiState.value = _uiState.value.copy(
+                        allTransactions = transactions,
+                        internalTransferIds = FinancialInsights.internalTransferIds(transactions),
+                        transferSuggestions = InternalTransferMatcher.suggestPairs(transactions),
+                        linkedPeerProviderCodes =
+                            InternalTransferMatcher.linkedPeerProviderCodes(transactions),
+                        isBalanceHidden = hidden
+                    )
+                    applyFilters()
+                }
         }
         viewModelScope.launch {
             repository.getSmsReviewQueue().collect { items ->
@@ -86,6 +103,40 @@ class TransactionsViewModel @Inject constructor(
         viewModelScope.launch { repository.updateTransaction(transaction) }
     }
 
+    fun linkInternalTransferPair(suggestion: InternalTransferSuggestion) {
+        _uiState.value = _uiState.value.copy(recentlyLinkedSuggestion = suggestion)
+        viewModelScope.launch {
+            val linked = repository.linkInternalTransferPair(
+                debitTransactionId = suggestion.debit.id,
+                creditTransactionId = suggestion.credit.id
+            )
+            if (!linked) {
+                if (_uiState.value.recentlyLinkedSuggestion?.pairKey == suggestion.pairKey) {
+                    _uiState.value = _uiState.value.copy(recentlyLinkedSuggestion = null)
+                }
+                return@launch
+            }
+
+            delay(LINK_CONFIRMATION_DURATION_MS)
+            if (_uiState.value.recentlyLinkedSuggestion?.pairKey == suggestion.pairKey) {
+                _uiState.value = _uiState.value.copy(recentlyLinkedSuggestion = null)
+            }
+        }
+    }
+
+    fun dismissInternalTransferSuggestion(suggestion: InternalTransferSuggestion) {
+        viewModelScope.launch {
+            repository.dismissInternalTransferSuggestion(
+                debitTransactionId = suggestion.debit.id,
+                creditTransactionId = suggestion.credit.id
+            )
+        }
+    }
+
+    fun unlinkInternalTransferPair(transactionId: Long) {
+        viewModelScope.launch { repository.unlinkInternalTransferPair(transactionId) }
+    }
+
     private fun applyFilters() {
         val state = _uiState.value
         var filtered = state.allTransactions
@@ -100,11 +151,11 @@ class TransactionsViewModel @Inject constructor(
             val q = state.searchQuery.lowercase()
             filtered = filtered.filter {
                 it.description.lowercase().contains(q) ||
-                        it.bankCode.lowercase().contains(q) ||
-                        it.smsBody.lowercase().contains(q) ||
-                        it.counterpartyName?.lowercase()?.contains(q) == true ||
-                        it.counterpartyMask?.lowercase()?.contains(q) == true ||
-                        it.accountHolderName?.lowercase()?.contains(q) == true
+                    it.bankCode.lowercase().contains(q) ||
+                    it.smsBody.lowercase().contains(q) ||
+                    it.counterpartyName?.lowercase()?.contains(q) == true ||
+                    it.counterpartyMask?.lowercase()?.contains(q) == true ||
+                    it.accountHolderName?.lowercase()?.contains(q) == true
             }
         }
 
@@ -115,5 +166,9 @@ class TransactionsViewModel @Inject constructor(
         }
 
         _uiState.value = state.copy(filteredTransactions = filtered)
+    }
+
+    private companion object {
+        const val LINK_CONFIRMATION_DURATION_MS = 850L
     }
 }

@@ -16,6 +16,36 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TransactionEntity?
 
+    @Query("SELECT * FROM transactions WHERE linkedTransferGroupId = :groupId")
+    suspend fun getTransactionsInTransferGroup(groupId: String): List<TransactionEntity>
+
+    @Query("""
+        UPDATE transactions
+        SET linkedTransferGroupId = :groupId,
+            isInternalTransfer = 1
+        WHERE id IN (:debitId, :creditId)
+          AND linkedTransferGroupId IS NULL
+          AND isInternalTransfer IS NULL
+    """)
+    suspend fun assignTransferGroup(debitId: Long, creditId: Long, groupId: String): Int
+
+    @Query("""
+        UPDATE transactions
+        SET linkedTransferGroupId = NULL,
+            isInternalTransfer = 0
+        WHERE linkedTransferGroupId = :groupId
+    """)
+    suspend fun unlinkTransferGroup(groupId: String): Int
+
+    @Query("""
+        UPDATE transactions
+        SET isInternalTransfer = 0
+        WHERE id IN (:debitId, :creditId)
+          AND linkedTransferGroupId IS NULL
+          AND isInternalTransfer IS NULL
+    """)
+    suspend fun markPairNotInternal(debitId: Long, creditId: Long): Int
+
     @Query("SELECT bankCode, counterpartyMask FROM transactions WHERE counterpartyMask IS NOT NULL")
     suspend fun getCounterpartyMasks(): List<CounterpartyMaskRow>
 
@@ -128,7 +158,8 @@ interface TransactionDao {
         """
         DELETE FROM transactions WHERE id NOT IN (
             SELECT MIN(id) FROM transactions
-            GROUP BY bankCode, accountMask, type, amount, timestamp
+            GROUP BY bankCode, accountMask, type, amount, timestamp,
+                     linkedTransferGroupId, isInternalTransfer
         )
     """
     )
