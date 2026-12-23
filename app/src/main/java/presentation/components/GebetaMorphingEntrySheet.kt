@@ -9,8 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +45,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
+import com.gebetabirr.ethiopia.presentation.theme.defaultEffects
+import com.gebetabirr.ethiopia.presentation.theme.defaultSpatial
+import com.gebetabirr.ethiopia.presentation.theme.fastEffects
 
 object MorphingEntryActionTypes {
     const val MANUAL = "manual"
@@ -69,7 +70,7 @@ fun DraftFieldHighlight(
         } else {
             Color.Transparent
         },
-        animationSpec = tween(durationMillis = 190),
+        animationSpec = defaultEffects(),
         label = "voice-prefill-field-highlight"
     )
     Surface(
@@ -108,24 +109,26 @@ fun GebetaMorphingEntrySheet(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier.fillMaxSize(),
-        enter = fadeIn(tween(140)),
-        exit = fadeOut(tween(120)),
+        enter = fadeIn(fastEffects()),
+        exit = fadeOut(fastEffects()),
         label = "morphing-entry-sheet-visibility"
     ) {
+        val sheetSpatialSpec = defaultSpatial<androidx.compose.ui.unit.Dp>()
+        val sheetColorSpec = defaultEffects<Color>()
         val entryCornerRadius by transition.animateDp(
-            transitionSpec = { spring(dampingRatio = 0.78f, stiffness = 360f) },
+            transitionSpec = { sheetSpatialSpec },
             label = "entry-sheet-corner-radius"
         ) { state ->
             if (state == EnterExitState.Visible) 32.dp else 22.dp
         }
         val entrySheetColor by transition.animateColor(
-            transitionSpec = { spring(dampingRatio = 0.78f, stiffness = 360f) },
+            transitionSpec = { sheetColorSpec },
             label = "entry-sheet-container-color"
         ) { state ->
             if (state == EnterExitState.Visible) colorScheme.surface else colorScheme.surfaceVariant
         }
         val entrySheetElevation by transition.animateDp(
-            transitionSpec = { spring(dampingRatio = 0.78f, stiffness = 360f) },
+            transitionSpec = { sheetSpatialSpec },
             label = "entry-sheet-elevation"
         ) { state ->
             if (state == EnterExitState.Visible) 20.dp else 8.dp
@@ -154,8 +157,6 @@ fun GebetaMorphingEntrySheet(
                         transition = sheetTransition,
                         key = MorphingEntrySheetKeys.forAction(actionType),
                         clipShape = RectangleShape,
-                        boundsDampingRatio = 0.78f,
-                        boundsStiffness = 360f,
                         zIndexInOverlay = 3f
                     ),
                 shape = RoundedCornerShape(

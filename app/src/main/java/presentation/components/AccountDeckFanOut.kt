@@ -6,8 +6,6 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -52,10 +50,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
+import com.gebetabirr.ethiopia.presentation.theme.defaultEffects
+import com.gebetabirr.ethiopia.presentation.theme.defaultSpatial
+import com.gebetabirr.ethiopia.presentation.theme.fastEffects
+import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
+import com.gebetabirr.ethiopia.presentation.theme.isGebetaMotionEnabled
+import com.gebetabirr.ethiopia.presentation.theme.slowEffects
 import com.gebetabirr.ethiopia.util.DateUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -128,6 +133,7 @@ fun AccountDeckFanOut(
     val latestSelectedIndexChange by rememberUpdatedState(onSelectedIndexChange)
     val accountCount by rememberUpdatedState(accounts.size)
     val coroutineScope = rememberCoroutineScope()
+    val motionEnabled = isGebetaMotionEnabled()
 
     LaunchedEffect(pagerState, accounts.size) {
         snapshotFlow { pagerState.currentPage }
@@ -174,38 +180,36 @@ fun AccountDeckFanOut(
             }
 
             if (accounts.isNotEmpty()) {
+                val fastEffectsSpec = fastEffects<Float>()
+                val defaultEffectsSpec = defaultEffects<Float>()
+                val slowEffectsSpec = slowEffects<Float>()
+                val defaultSpatialSpec = defaultSpatial<Float>()
+                val sizeSpatialSpec = defaultSpatial<IntSize>()
+
                 AnimatedContent(
                     targetState = isExpanded,
                     contentAlignment = Alignment.TopCenter,
                     transitionSpec = {
                         val modeTransition = if (targetState) {
-                            fadeIn(animationSpec = tween(180)) togetherWith
-                                fadeOut(animationSpec = tween(140))
+                            fadeIn(animationSpec = defaultEffectsSpec) togetherWith
+                                fadeOut(animationSpec = fastEffectsSpec)
                         } else {
                             (
-                                fadeIn(animationSpec = tween(180, delayMillis = 50)) +
+                                fadeIn(animationSpec = defaultEffectsSpec) +
                                     scaleIn(
                                         initialScale = 0.98f,
-                                        animationSpec = spring(
-                                            dampingRatio = 0.82f,
-                                            stiffness = 360f
-                                        )
+                                        animationSpec = defaultSpatialSpec
                                     )
                                 ) togetherWith (
-                                fadeOut(animationSpec = tween(480)) +
+                                fadeOut(animationSpec = slowEffectsSpec) +
                                     scaleOut(
                                         targetScale = 0.98f,
-                                        animationSpec = spring(
-                                            dampingRatio = 0.82f,
-                                            stiffness = 360f
-                                        )
+                                        animationSpec = defaultSpatialSpec
                                     )
                                 )
                         }
                         modeTransition.using(
-                            SizeTransform(clip = false) { _, _ ->
-                                spring(dampingRatio = 0.72f, stiffness = 360f)
-                            }
+                            SizeTransform(clip = false) { _, _ -> sizeSpatialSpec }
                         )
                     },
                     label = "account-deck-mode-transition"
@@ -221,6 +225,7 @@ fun AccountDeckFanOut(
                             isBalanceHidden = isBalanceHidden,
                             selectedIndex = safeSelectedIndex,
                             isExpandedTarget = isExpanded,
+                            motionEnabled = motionEnabled,
                             onAccountClick = onAccountClick,
                             sharedTransition = sharedTransition.takeIf { isExpanded },
                             deckTransition = deckTransition,
@@ -254,7 +259,11 @@ fun AccountDeckFanOut(
                                                 onAccountClick(account.id.toString())
                                             } else {
                                                 coroutineScope.launch {
-                                                    pagerState.animateScrollToPage(page)
+                                                    if (motionEnabled) {
+                                                        pagerState.animateScrollToPage(page)
+                                                    } else {
+                                                        pagerState.scrollToPage(page)
+                                                    }
                                                     withFrameNanos { }
                                                     onAccountClick(account.id.toString())
                                                 }
@@ -290,6 +299,7 @@ private fun ExpandedAccountRows(
     isBalanceHidden: Boolean,
     selectedIndex: Int,
     isExpandedTarget: Boolean,
+    motionEnabled: Boolean,
     onAccountClick: (String) -> Unit,
     sharedTransition: SharedCardTransitionContext?,
     deckTransition: SharedCardTransitionContext,
@@ -359,17 +369,17 @@ private fun ExpandedAccountRows(
             ) { index, account ->
                 var rowEntered by remember(account.id) { mutableStateOf(false) }
                 val isOnScreen = account.id in currentlyVisibleIds
-                LaunchedEffect(isExpandedTarget, fanOutReady, isOnScreen, account.id) {
+                LaunchedEffect(isExpandedTarget, fanOutReady, isOnScreen, account.id, motionEnabled) {
                     if (!isOnScreen) return@LaunchedEffect
                     if (isExpandedTarget) {
                         if (!fanOutReady) return@LaunchedEffect
                         rowEntered = false
                         val visibleIndex = initialVisibleIds.indexOf(account.id)
-                        if (visibleIndex >= 0) delay(visibleIndex * 40L)
+                        if (motionEnabled && visibleIndex >= 0) delay(visibleIndex * 40L)
                         rowEntered = true
                     } else {
                         val visibleIndex = initialVisibleIds.indexOf(account.id)
-                        if (fanOutReady && visibleIndex >= 0) {
+                        if (motionEnabled && fanOutReady && visibleIndex >= 0) {
                             val reverseOrderDelay =
                                 (initialVisibleIds.lastIndex - visibleIndex).coerceAtLeast(0) * 40L
                             delay(reverseOrderDelay)
@@ -380,17 +390,17 @@ private fun ExpandedAccountRows(
 
                 val rowAlpha by animateFloatAsState(
                     targetValue = if (rowEntered) 1f else 0f,
-                    animationSpec = tween(durationMillis = 150),
+                    animationSpec = fastEffects(),
                     label = "account-row-alpha-${account.id}"
                 )
                 val rowScale by animateFloatAsState(
                     targetValue = if (rowEntered) 1f else 0.94f,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                    animationSpec = fastSpatial(),
                     label = "account-row-scale-${account.id}"
                 )
                 val rowOffset by animateDpAsState(
                     targetValue = if (rowEntered) 0.dp else 8.dp,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                    animationSpec = defaultSpatial(),
                     label = "account-row-offset-${account.id}"
                 )
                 val lastUpdatedLabel = stringResource(

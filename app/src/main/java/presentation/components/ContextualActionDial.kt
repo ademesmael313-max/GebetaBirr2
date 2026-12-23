@@ -10,8 +10,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +49,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
+import com.gebetabirr.ethiopia.presentation.theme.defaultSpatial
+import com.gebetabirr.ethiopia.presentation.theme.fastEffects
+import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
 
 /** Page-specific action rendered in the expanding quick-action dial. */
 data class QuickDialAction(
@@ -71,9 +72,7 @@ fun GebetaEntryActionPill(
         modifier = modifier.sharedBoundsTransition(
             transition = sharedTransition,
             key = MorphingEntrySheetKeys.forAction(action.key),
-            clipShape = RectangleShape,
-            boundsDampingRatio = 0.78f,
-            boundsStiffness = 360f
+            clipShape = RectangleShape
         ),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
@@ -114,12 +113,12 @@ fun ContextualActionDial(
     var expanded by remember { mutableStateOf(false) }
     val iconRotation by animateFloatAsState(
         targetValue = if (expanded) 45f else 0f,
-        animationSpec = tween(180),
+        animationSpec = fastSpatial(),
         label = "action-dial-rotation"
     )
     val fabGlowElevation by animateDpAsState(
         targetValue = if (expanded) 11.dp else 7.dp,
-        animationSpec = spring(dampingRatio = 0.84f, stiffness = 520f),
+        animationSpec = defaultSpatial(),
         label = "action-dial-glow"
     )
     val arcOffsets = listOf(
@@ -136,22 +135,22 @@ fun ContextualActionDial(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .offset(x = offsetX, y = offsetY),
-                enter = fadeIn(tween(180, delayMillis = index * 26)) +
+                enter = fadeIn(fastEffects(delayMillis = index * 26)) +
                     scaleIn(
-                        animationSpec = tween(220, delayMillis = index * 26),
+                        animationSpec = fastSpatial(),
                         initialScale = 0.78f,
                         transformOrigin = TransformOrigin(1f, 1f)
                     ) +
                     slideInVertically(
-                        animationSpec = tween(220, delayMillis = index * 26),
+                        animationSpec = defaultSpatial(),
                         initialOffsetY = { it / 2 }
                     ),
-                exit = fadeOut(tween(110)) +
+                exit = fadeOut(fastEffects()) +
                     scaleOut(
-                        animationSpec = tween(110),
+                        animationSpec = fastSpatial(),
                         targetScale = 0.82f,
                         transformOrigin = TransformOrigin(1f, 1f)
-                    ) + slideOutVertically(tween(110), targetOffsetY = { it / 3 })
+                    ) + slideOutVertically(fastSpatial(), targetOffsetY = { it / 3 })
             ) {
                 val sourceTransition = sharedTransition?.let { transition ->
                     SharedCardTransitionContext(

@@ -8,10 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +59,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
+import com.gebetabirr.ethiopia.presentation.theme.defaultSpatial
+import com.gebetabirr.ethiopia.presentation.theme.fastEffects
+import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
+import com.gebetabirr.ethiopia.presentation.theme.isGebetaMotionEnabled
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -109,6 +110,9 @@ fun GebetaLiquidBottomBar(
     ).size.width.toFloat()
     val density = LocalDensity.current
     val hapticFeedback = LocalHapticFeedback.current
+    val motionEnabled = isGebetaMotionEnabled()
+    val fastSpatialFloatSpec = fastSpatial<Float>()
+    val defaultSpatialFloatSpec = defaultSpatial<Float>()
 
     NavigationBar(
         modifier = modifier,
@@ -157,7 +161,7 @@ fun GebetaLiquidBottomBar(
                 mutableIntStateOf(selectedIndex)
             }
 
-            LaunchedEffect(selectedIndex, itemCount, halfPillFraction) {
+            LaunchedEffect(selectedIndex, itemCount, halfPillFraction, motionEnabled) {
                 val newCenter = (selectedIndex + 0.5f) / itemCount
                 val newLeft = newCenter - halfPillFraction
                 val newRight = newCenter + halfPillFraction
@@ -170,6 +174,13 @@ fun GebetaLiquidBottomBar(
                 }
 
                 animationTargetIndex = selectedIndex
+                if (!motionEnabled) {
+                    leftEdge.snapTo(newLeft)
+                    rightEdge.snapTo(newRight)
+                    blobHeightScale.snapTo(1f)
+                    return@LaunchedEffect
+                }
+
                 val currentCenter = (leftEdge.value + rightEdge.value) / 2f
                 val movingRight = newCenter >= currentCenter
                 val leadingEdge = if (movingRight) rightEdge else leftEdge
@@ -182,40 +193,28 @@ fun GebetaLiquidBottomBar(
                     launch {
                         leadingEdge.animateTo(
                             targetValue = leadingTarget,
-                            animationSpec = spring(
-                                dampingRatio = 0.82f,
-                                stiffness = 1_200f
-                            )
+                            animationSpec = fastSpatialFloatSpec
                         )
                     }
                     launch {
                         delay(120)
                         trailingEdge.animateTo(
                             targetValue = trailingTarget,
-                            animationSpec = spring(
-                                dampingRatio = 0.62f,
-                                stiffness = 460f
-                            )
+                            animationSpec = defaultSpatialFloatSpec
                         )
                     }
                     launch {
                         delay(120)
                         blobHeightScale.animateTo(
                             targetValue = 1.08f,
-                            animationSpec = spring(
-                                dampingRatio = 0.56f,
-                                stiffness = 520f
-                            )
+                            animationSpec = defaultSpatialFloatSpec
                         )
                     }
                     launch {
                         delay(320)
                         blobHeightScale.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(
-                                dampingRatio = 0.9f,
-                                stiffness = 1_000f
-                            )
+                            animationSpec = fastSpatialFloatSpec
                         )
                     }
                 }
@@ -295,18 +294,12 @@ fun GebetaLiquidBottomBar(
                         val animatedContentWidth by animateFloatAsState(
                             targetValue = if (isSelected) itemPillWidth.value
                             else equalItemContentWidth.value,
-                            animationSpec = spring(
-                                dampingRatio = 0.78f,
-                                stiffness = 520f
-                            ),
+                            animationSpec = defaultSpatial(),
                             label = "navigation-content-width"
                         )
                         val iconScale by animateFloatAsState(
                             targetValue = if (isSelected) 1.08f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            ),
+                            animationSpec = fastSpatial(),
                             label = "navigation-icon-scale"
                         )
                         val labelColor = if (isSelected) {
@@ -348,7 +341,7 @@ fun GebetaLiquidBottomBar(
                             ) {
                                 Crossfade(
                                     targetState = isSelected,
-                                    animationSpec = tween(durationMillis = 150),
+                                    animationSpec = fastEffects(),
                                     label = "navigation-icon-crossfade"
                                 ) { active ->
                                     Icon(
@@ -367,15 +360,15 @@ fun GebetaLiquidBottomBar(
 
                                 AnimatedVisibility(
                                     visible = isSelected,
-                                    enter = fadeIn(animationSpec = tween(150)) +
+                                    enter = fadeIn(animationSpec = fastEffects()) +
                                         expandVertically(
                                             expandFrom = Alignment.Top,
-                                            animationSpec = tween(180)
+                                            animationSpec = fastSpatial()
                                         ),
-                                    exit = fadeOut(animationSpec = tween(110)) +
+                                    exit = fadeOut(animationSpec = fastEffects()) +
                                         shrinkVertically(
                                             shrinkTowards = Alignment.Top,
-                                            animationSpec = tween(130)
+                                            animationSpec = fastSpatial()
                                         )
                                 ) {
                                     Text(

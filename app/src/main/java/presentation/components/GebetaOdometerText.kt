@@ -1,9 +1,6 @@
 package com.gebetabirr.ethiopia.presentation.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -28,9 +25,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
+import com.gebetabirr.ethiopia.presentation.theme.defaultSpatial
+import com.gebetabirr.ethiopia.presentation.theme.fastEffects
 
 /** Direction used by the rolling digit slots. */
 enum class OdometerDirection {
@@ -70,6 +70,8 @@ fun GebetaOdometerText(
         color = resolvedColor,
         fontFeatureSettings = fontFeatures
     )
+    val digitSlideSpec = defaultSpatial<IntOffset>()
+    val digitFadeSpec = fastEffects<Float>()
 
     val lastVisibleNumericValue = remember { NumericValueMemory() }
     val currentNumericValue = if (isHidden) {
@@ -113,34 +115,18 @@ fun GebetaOdometerText(
                                 val rollsUp = direction == OdometerDirection.INCREASING
                                 (
                                     slideInVertically(
-                                        animationSpec = spring(
-                                            dampingRatio = 0.84f,
-                                            stiffness = 520f
-                                        ),
+                                        animationSpec = digitSlideSpec,
                                         initialOffsetY = { height ->
                                             if (rollsUp) height else -height
                                         }
-                                    ) + fadeIn(
-                                        animationSpec = tween(
-                                            durationMillis = 125,
-                                            easing = FastOutSlowInEasing
-                                        )
-                                    )
+                                    ) + fadeIn(animationSpec = digitFadeSpec)
                                 ) togetherWith (
                                     slideOutVertically(
-                                        animationSpec = spring(
-                                            dampingRatio = 0.84f,
-                                            stiffness = 520f
-                                        ),
+                                        animationSpec = digitSlideSpec,
                                         targetOffsetY = { height ->
                                             if (rollsUp) -height else height
                                         }
-                                    ) + fadeOut(
-                                        animationSpec = tween(
-                                            durationMillis = 105,
-                                            easing = FastOutSlowInEasing
-                                        )
-                                    )
+                                    ) + fadeOut(animationSpec = digitFadeSpec)
                                 )
                             },
                             contentAlignment = Alignment.BottomCenter,
