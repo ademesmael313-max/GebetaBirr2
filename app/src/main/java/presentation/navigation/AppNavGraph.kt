@@ -1,14 +1,8 @@
 package com.gebetabirr.ethiopia.presentation.navigation
 
-import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -41,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -258,60 +253,53 @@ fun AppNavGraph(
         }
     ) { innerPadding ->
         SharedTransitionLayout(
-            modifier = Modifier.fillMaxSize().padding(innerPadding)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             val sharedTransitionScope = this
+            val motionSpecs = rememberGebetaNavTransitionSpecs()
+            val sharedAxisOffsetPx = with(LocalDensity.current) { 28.dp.roundToPx() }
             NavHost(
                 navController = navController,
                 startDestination = Screen.Home.route,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
                 enterTransition = {
-                    fadeIn(animationSpec = tween(220)) +
-                        scaleIn(
-                            initialScale = 0.965f,
-                            animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f)
-                        ) + slideIntoContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(300),
-                            initialOffset = { fullSlide -> fullSlide / 7 }
-                        )
+                    gebetaEnterTransition(sharedAxisOffsetPx, motionSpecs)
                 },
                 exitTransition = {
-                    fadeOut(animationSpec = tween(180)) +
-                        scaleOut(
-                            targetScale = 0.975f,
-                            animationSpec = tween(260)
-                        ) + slideOutOfContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(260),
-                            targetOffset = { fullSlide -> fullSlide / 9 }
-                        )
+                    gebetaExitTransition(sharedAxisOffsetPx, motionSpecs)
                 },
                 popEnterTransition = {
-                    fadeIn(animationSpec = tween(220)) +
-                        scaleIn(
-                            initialScale = 0.975f,
-                            animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f)
-                        ) + slideIntoContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.End,
-                            animationSpec = tween(300),
-                            initialOffset = { fullSlide -> fullSlide / 7 }
-                        )
+                    gebetaPopEnterTransition(sharedAxisOffsetPx, motionSpecs)
                 },
                 popExitTransition = {
-                    fadeOut(animationSpec = tween(180)) +
-                        scaleOut(
-                            targetScale = 0.965f,
-                            animationSpec = tween(260)
-                        ) + slideOutOfContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.End,
-                            animationSpec = tween(260),
-                            targetOffset = { fullSlide -> fullSlide / 9 }
-                        )
+                    gebetaPopExitTransition(sharedAxisOffsetPx, motionSpecs)
+                },
+                predictivePopEnterTransition = { swipeEdge ->
+                    gebetaPredictivePopEnterTransition(
+                        swipeEdge = swipeEdge,
+                        offsetPx = sharedAxisOffsetPx,
+                        specs = motionSpecs
+                    )
+                },
+                predictivePopExitTransition = { swipeEdge ->
+                    gebetaPredictivePopExitTransition(
+                        swipeEdge = swipeEdge,
+                        offsetPx = sharedAxisOffsetPx,
+                        specs = motionSpecs
+                    )
                 }
             ) {
                 composable(Screen.Home.route) {
-                    LocaleTransitionDestination(languageTag) {
+                    LocaleTransitionDestination(
+                        languageTag = languageTag,
+                        animatedVisibilityScope = this,
+                        roundOnPredictivePop = false
+                    ) {
                         val viewModel: HomeViewModel = hiltViewModel()
                         val sharedTransition = SharedCardTransitionContext(
                             sharedTransitionScope = sharedTransitionScope,
@@ -348,7 +336,11 @@ fun AppNavGraph(
                 }
 
                 composable(Screen.Transactions.route) {
-                    LocaleTransitionDestination(languageTag) {
+                    LocaleTransitionDestination(
+                        languageTag = languageTag,
+                        animatedVisibilityScope = this,
+                        roundOnPredictivePop = false
+                    ) {
                         val viewModel: TransactionsViewModel = hiltViewModel()
                         TransactionsScreen(
                             viewModel = viewModel,
@@ -358,7 +350,11 @@ fun AppNavGraph(
                 }
 
                 composable(Screen.ReviewSms.route) {
-                    LocaleTransitionDestination(languageTag) {
+                    LocaleTransitionDestination(
+                        languageTag = languageTag,
+                        animatedVisibilityScope = this,
+                        roundOnPredictivePop = true
+                    ) {
                         val viewModel: ReviewSmsViewModel = hiltViewModel()
                         ReviewSmsScreen(
                             viewModel = viewModel,
@@ -368,7 +364,11 @@ fun AppNavGraph(
                 }
 
                 composable(Screen.CryptoBalances.route) {
-                    LocaleTransitionDestination(languageTag) {
+                    LocaleTransitionDestination(
+                        languageTag = languageTag,
+                        animatedVisibilityScope = this,
+                        roundOnPredictivePop = false
+                    ) {
                         if (cryptoEnabled) {
                             val sharedTransition = SharedCardTransitionContext(
                                 sharedTransitionScope = sharedTransitionScope,
@@ -405,7 +405,11 @@ fun AppNavGraph(
                         }
                     )
                 ) { entry ->
-                    LocaleTransitionDestination(languageTag) {
+                    LocaleTransitionDestination(
+                        languageTag = languageTag,
+                        animatedVisibilityScope = this,
+                        roundOnPredictivePop = true
+                    ) {
                         val exchangeCode = entry.arguments?.getString("exchangeCode")
                         val sourceNamespace = entry.arguments?.getString("source")
                             ?.takeIf {
@@ -435,13 +439,21 @@ fun AppNavGraph(
                 }
 
                 composable(Screen.CryptoApiConnections.route) {
-                    LocaleTransitionDestination(languageTag) {
+                    LocaleTransitionDestination(
+                        languageTag = languageTag,
+                        animatedVisibilityScope = this,
+                        roundOnPredictivePop = true
+                    ) {
                         CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
                     }
                 }
 
                 composable(Screen.PropFirm.route) {
-                    LocaleTransitionDestination(languageTag) {
+                    LocaleTransitionDestination(
+                        languageTag = languageTag,
+                        animatedVisibilityScope = this,
+                        roundOnPredictivePop = false
+                    ) {
                         PropFirmScreen(
                             onOpenImport = { navController.navigate(Screen.PropFirmImport.route) }
                         )
@@ -449,7 +461,11 @@ fun AppNavGraph(
                 }
 
                 composable(Screen.PropFirmImport.route) {
-                    LocaleTransitionDestination(languageTag) {
+                    LocaleTransitionDestination(
+                        languageTag = languageTag,
+                        animatedVisibilityScope = this,
+                        roundOnPredictivePop = true
+                    ) {
                         PropFirmImportScreen(
                             onBack = { navController.popBackStack() },
                             onViewDashboard = {
@@ -461,7 +477,11 @@ fun AppNavGraph(
                 }
 
                 composable(Screen.Settings.route) {
-                    LocaleTransitionDestination(languageTag) {
+                    LocaleTransitionDestination(
+                        languageTag = languageTag,
+                        animatedVisibilityScope = this,
+                        roundOnPredictivePop = false
+                    ) {
                         val viewModel: SettingsViewModel = hiltViewModel()
                         SettingsScreen(
                             viewModel = viewModel,
@@ -490,7 +510,11 @@ fun AppNavGraph(
                         }
                     )
                 ) {
-                    LocaleTransitionDestination(languageTag) {
+                    LocaleTransitionDestination(
+                        languageTag = languageTag,
+                        animatedVisibilityScope = this,
+                        roundOnPredictivePop = true
+                    ) {
                         val viewModel: BankDetailViewModel = hiltViewModel()
                         val sharedTransition = SharedCardTransitionContext(
                             sharedTransitionScope = sharedTransitionScope,
@@ -515,12 +539,20 @@ fun AppNavGraph(
 @Composable
 private fun LocaleTransitionDestination(
     languageTag: String,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    roundOnPredictivePop: Boolean,
     content: @Composable () -> Unit
 ) {
-    GebetaLocaleTransitionContainer(
-        languageTag = languageTag,
+    GebetaPredictiveBackContainer(
+        animatedVisibilityScope = animatedVisibilityScope,
+        roundOnPredictivePop = roundOnPredictivePop,
         modifier = Modifier.fillMaxSize()
     ) {
-        content()
+        GebetaLocaleTransitionContainer(
+            languageTag = languageTag,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            content()
+        }
     }
 }
