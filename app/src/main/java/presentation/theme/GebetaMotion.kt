@@ -1,7 +1,7 @@
 package com.gebetabirr.ethiopia.presentation.theme
 
 import android.animation.ValueAnimator
-import android.content.ContentObserver
+import android.database.ContentObserver
 import android.content.Context
 import android.os.Build
 import android.os.Handler
