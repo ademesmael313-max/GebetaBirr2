@@ -60,8 +60,9 @@ import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeLogoBadge
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.presentation.components.CryptoAssetSnapshot
 import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
-import com.gebetabirr.ethiopia.presentation.components.GebetaWavyCircularProgress
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
+import com.gebetabirr.ethiopia.presentation.components.MorphingBadgeState
+import com.gebetabirr.ethiopia.presentation.components.MorphingStatusBadge
 import com.gebetabirr.ethiopia.presentation.components.SharedCardKeys
 import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
 import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionNamespaces
@@ -81,6 +82,20 @@ fun CryptoBalancesScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
+    val snapshotBadgeState = when {
+        state.isSyncing && !state.isRefreshingActivity -> MorphingBadgeState.Syncing
+        state.snapshotRefreshFailed -> MorphingBadgeState.Error
+        state.refreshSummary != null -> MorphingBadgeState.Success
+        else -> MorphingBadgeState.Idle
+    }
+    val snapshotBadgeDescription = stringResource(
+        when (snapshotBadgeState) {
+            MorphingBadgeState.Idle -> R.string.crypto_refresh_balances
+            MorphingBadgeState.Syncing -> R.string.crypto_balance_refresh_accessibility
+            MorphingBadgeState.Success -> R.string.crypto_balance_refresh_complete_accessibility
+            MorphingBadgeState.Error -> R.string.crypto_balance_refresh_error_accessibility
+        }
+    )
 
     LaunchedEffect(Unit) {
         viewModel.refreshConnectionState()
@@ -96,24 +111,15 @@ fun CryptoBalancesScreen(
                             onClick = viewModel::refreshConnectedExchanges,
                             enabled = !state.isSyncing
                         ) {
-                            if (state.isSyncing) {
-                                GebetaWavyCircularProgress(
-                                    progress = null,
-                                    modifier = Modifier.size(20.dp),
-                                    size = 20.dp,
-                                    accessibilityLabel = stringResource(
-                                        R.string.crypto_balance_refresh_accessibility
-                                    ),
-                                    completionDescription = stringResource(
-                                        R.string.crypto_balance_refresh_complete_accessibility
-                                    )
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Default.Refresh,
-                                    contentDescription = stringResource(R.string.crypto_refresh_balances)
-                                )
-                            }
+                            MorphingStatusBadge(
+                                state = snapshotBadgeState,
+                                accessibilityDescription = snapshotBadgeDescription,
+                                modifier = Modifier.size(20.dp),
+                                size = 20.dp,
+                                idleIcon = Icons.Default.Refresh,
+                                syncingIcon = Icons.Default.Refresh,
+                                hapticOnConfirmation = true
+                            )
                         }
                     }
                     if (state.balances.isNotEmpty() || state.transactions.isNotEmpty()) {
@@ -216,6 +222,8 @@ fun CryptoBalancesScreen(
                         isBinanceConnected = CryptoExchange.BINANCE in state.connectedExchanges,
                         isSyncing = state.isRefreshingActivity,
                         isBusy = state.isSyncing,
+                        isRefreshFailed = state.activityRefreshFailed,
+                        hasRefreshResult = state.activityRefreshResult != null,
                         onRefresh = viewModel::refreshBinanceActivity
                     )
                 }
@@ -366,6 +374,8 @@ fun CryptoExchangeDetailScreen(
                         isBinanceConnected = isConnected,
                         isSyncing = state.isRefreshingActivity,
                         isBusy = state.isSyncing,
+                        isRefreshFailed = state.activityRefreshFailed,
+                        hasRefreshResult = state.activityRefreshResult != null,
                         onRefresh = viewModel::refreshBinanceActivity
                     )
                 }
@@ -470,8 +480,24 @@ private fun CryptoActivityHeader(
     isBinanceConnected: Boolean,
     isSyncing: Boolean,
     isBusy: Boolean,
+    isRefreshFailed: Boolean,
+    hasRefreshResult: Boolean,
     onRefresh: () -> Unit
 ) {
+    val badgeState = when {
+        isSyncing -> MorphingBadgeState.Syncing
+        isRefreshFailed -> MorphingBadgeState.Error
+        hasRefreshResult -> MorphingBadgeState.Success
+        else -> MorphingBadgeState.Idle
+    }
+    val badgeDescription = stringResource(
+        when (badgeState) {
+            MorphingBadgeState.Idle -> R.string.crypto_activity_sync
+            MorphingBadgeState.Syncing -> R.string.crypto_activity_refresh_accessibility
+            MorphingBadgeState.Success -> R.string.crypto_activity_refresh_complete_accessibility
+            MorphingBadgeState.Error -> R.string.crypto_activity_refresh_error_accessibility
+        }
+    )
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -501,26 +527,35 @@ private fun CryptoActivityHeader(
                     enabled = !isBusy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (isSyncing) {
-                        GebetaWavyCircularProgress(
-                            progress = null,
-                            modifier = Modifier.size(18.dp),
-                            size = 18.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            accessibilityLabel = stringResource(
-                                R.string.crypto_activity_refresh_accessibility
-                            ),
-                            completionDescription = stringResource(
-                                R.string.crypto_activity_refresh_complete_accessibility
-                            )
+                    MorphingStatusBadge(
+                        state = badgeState,
+                        accessibilityDescription = badgeDescription,
+                        modifier = Modifier.size(20.dp),
+                        size = 20.dp,
+                        idleIcon = Icons.Default.Refresh,
+                        syncingIcon = Icons.Default.Refresh,
+                        containerColorOverride = if (badgeState == MorphingBadgeState.Error) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onPrimary
+                        },
+                        iconColorOverride = if (badgeState == MorphingBadgeState.Error) {
+                            MaterialTheme.colorScheme.onError
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        hapticOnConfirmation = true
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(
+                            if (isSyncing) {
+                                R.string.crypto_activity_syncing
+                            } else {
+                                R.string.crypto_activity_sync
+                            }
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.crypto_activity_syncing))
-                    } else {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.crypto_activity_sync))
-                    }
+                    )
                 }
             } else {
                 Text(

@@ -1,20 +1,12 @@
 package com.gebetabirr.ethiopia.presentation.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -35,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backspace
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.ButtonDefaults
@@ -67,6 +58,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
+import com.gebetabirr.ethiopia.presentation.theme.LocalGebetaMotionScheme
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -92,6 +84,8 @@ fun GebetaVaultLockScreen(
 ) {
     val isIncorrectPin = uiState == AppLockUiState.IncorrectPin
     val isUnlocking = uiState == AppLockUiState.Unlocking
+    val motion = LocalGebetaMotionScheme.current
+    val motionEnabled = motion.animationsEnabled
     val inspectionMode = LocalInspectionMode.current
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -100,8 +94,8 @@ fun GebetaVaultLockScreen(
         Animatable(if (inspectionMode && isUnlocking) 1f else 0f)
     }
 
-    LaunchedEffect(isIncorrectPin, inspectionMode) {
-        if (isIncorrectPin && !inspectionMode) {
+    LaunchedEffect(isIncorrectPin, inspectionMode, motionEnabled) {
+        if (isIncorrectPin && !inspectionMode && motionEnabled) {
             shakeOffset.snapTo(0f)
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             shakeOffset.animateTo(
@@ -122,13 +116,13 @@ fun GebetaVaultLockScreen(
         }
     }
 
-    LaunchedEffect(isUnlocking, inspectionMode) {
-        if (inspectionMode) {
+    LaunchedEffect(isUnlocking, inspectionMode, motionEnabled) {
+        if (inspectionMode || !motionEnabled) {
             collapseProgress.snapTo(if (isUnlocking) 1f else 0f)
         } else if (isUnlocking) {
             collapseProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing)
+                animationSpec = motion.slowEffects()
             )
         } else {
             collapseProgress.snapTo(0f)
@@ -152,6 +146,19 @@ fun GebetaVaultLockScreen(
         AppLockUiState.IncorrectPin -> stringResource(R.string.incorrect_pin)
         AppLockUiState.Unlocking -> stringResource(R.string.unlocking)
     }
+    val badgeState = when (uiState) {
+        is AppLockUiState.EnteringPin -> MorphingBadgeState.Idle
+        AppLockUiState.IncorrectPin -> MorphingBadgeState.Error
+        AppLockUiState.Unlocking -> MorphingBadgeState.Success
+    }
+    val badgeAccessibilityDescription = stringResource(
+        when (badgeState) {
+            MorphingBadgeState.Idle -> R.string.vault_badge_locked_accessibility
+            MorphingBadgeState.Syncing -> R.string.unlocking
+            MorphingBadgeState.Success -> R.string.vault_badge_verified_accessibility
+            MorphingBadgeState.Error -> R.string.vault_badge_error_accessibility
+        }
+    )
 
     Column(
         modifier = modifier
@@ -185,7 +192,8 @@ fun GebetaVaultLockScreen(
                 contentAlignment = Alignment.Center
             ) {
                 VaultUnlockSeal(
-                    isUnlocking = isUnlocking,
+                    state = badgeState,
+                    accessibilityDescription = badgeAccessibilityDescription,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .size(96.dp)
@@ -317,23 +325,36 @@ private fun PinDigitButton(digit: Int, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun BiometricPulseButton(enabled: Boolean, onClick: () -> Unit) {
     val biometricDescription = stringResource(R.string.use_biometric)
-    val transition = rememberInfiniteTransition(label = "vault-biometric-pulse")
-    val pulseProgress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_650, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "vault-biometric-pulse-progress"
-    )
+    val motion = LocalGebetaMotionScheme.current
+    val transition = if (motion.animationsEnabled) {
+        rememberInfiniteTransition(label = "vault-biometric-pulse")
+    } else {
+        null
+    }
+    val pulseProgress = if (transition != null) {
+        val cycleMillis = (1_650f * motion.systemAnimatorDurationScale)
+            .toInt()
+            .coerceIn(1, 12_000)
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = cycleMillis, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "vault-biometric-pulse-progress"
+        )
+    } else {
+        remember { androidx.compose.runtime.mutableFloatStateOf(0.5f) }
+    }
     val pulseColor = MaterialTheme.colorScheme.primary
 
     Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
+            val progress = pulseProgress.value
             drawCircle(
-                color = pulseColor.copy(alpha = 0.22f * (1f - pulseProgress)),
-                radius = size.minDimension * (0.27f + 0.17f * pulseProgress),
+                color = pulseColor.copy(alpha = 0.22f * (1f - progress)),
+                radius = size.minDimension * (0.27f + 0.17f * progress),
                 style = Stroke(width = 1.4.dp.toPx())
             )
         }
@@ -364,18 +385,19 @@ private fun PinIndicator(
     collapseProgress: Float
 ) {
     val inspectionMode = LocalInspectionMode.current
+    val motion = LocalGebetaMotionScheme.current
     val wasFilled = remember { androidx.compose.runtime.mutableStateOf(isFilled) }
     val scale = remember { Animatable(1f) }
-    val fillAlpha by androidx.compose.animation.core.animateFloatAsState(
+    val fillAlpha = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isFilled) 1f else 0f,
-        animationSpec = tween(durationMillis = if (isFilled) 75 else 140),
+        animationSpec = motion.fastEffects(),
         label = "pin-indicator-fill-$index"
     )
     val density = LocalDensity.current
     val colors = MaterialTheme.colorScheme
 
-    LaunchedEffect(isFilled, inspectionMode) {
-        if (inspectionMode) {
+    LaunchedEffect(isFilled, inspectionMode, motion.animationsEnabled) {
+        if (inspectionMode || !motion.animationsEnabled) {
             scale.snapTo(1f)
             wasFilled.value = isFilled
         } else if (isFilled && !wasFilled.value) {
@@ -383,16 +405,16 @@ private fun PinIndicator(
             scale.snapTo(0.8f)
             scale.animateTo(
                 targetValue = 1.15f,
-                animationSpec = spring(dampingRatio = 0.48f, stiffness = 760f)
+                animationSpec = motion.defaultSpatial()
             )
             scale.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 760f)
+                animationSpec = motion.fastSpatial()
             )
         } else if (!isFilled && wasFilled.value) {
             wasFilled.value = false
-            scale.animateTo(targetValue = 0.72f, animationSpec = tween(110))
-            scale.animateTo(targetValue = 1f, animationSpec = tween(130))
+            scale.animateTo(targetValue = 0.72f, animationSpec = motion.fastSpatial())
+            scale.animateTo(targetValue = 1f, animationSpec = motion.fastSpatial())
         }
     }
 
@@ -408,19 +430,20 @@ private fun PinIndicator(
                 val collapseScale = 1f - 0.72f * collapseProgress
                 scaleX = scale.value * collapseScale
                 scaleY = scale.value * collapseScale
-                alpha = (if (isFilled) fillAlpha else 1f) * (1f - collapseProgress)
+                alpha = (if (isFilled) fillAlpha.value else 1f) * (1f - collapseProgress)
             }
     ) {
         val dotColor = if (isError) colors.error else colors.primary
         val ringColor = if (isError) colors.error else colors.outline
+        val filledAlpha = fillAlpha.value
         drawCircle(
             color = ringColor.copy(alpha = 0.9f),
             radius = size.minDimension * 0.43f,
             style = Stroke(width = 1.6.dp.toPx())
         )
-        if (fillAlpha > 0f) {
+        if (filledAlpha > 0f) {
             drawCircle(
-                color = dotColor.copy(alpha = fillAlpha),
+                color = dotColor.copy(alpha = filledAlpha),
                 radius = size.minDimension * 0.31f
             )
         }
@@ -428,16 +451,23 @@ private fun PinIndicator(
 }
 
 @Composable
-private fun VaultUnlockSeal(isUnlocking: Boolean, modifier: Modifier = Modifier) {
+private fun VaultUnlockSeal(
+    state: MorphingBadgeState,
+    accessibilityDescription: String,
+    modifier: Modifier = Modifier
+) {
+    val isUnlocking = state == MorphingBadgeState.Success
     val inspectionMode = LocalInspectionMode.current
+    val motion = LocalGebetaMotionScheme.current
+    val motionEnabled = motion.animationsEnabled
     val sealScale = remember { Animatable(1f) }
     val rippleProgress = remember {
         Animatable(if (inspectionMode && isUnlocking) 0.55f else 0f)
     }
     val primary = MaterialTheme.colorScheme.primary
 
-    LaunchedEffect(isUnlocking, inspectionMode) {
-        if (inspectionMode) {
+    LaunchedEffect(isUnlocking, inspectionMode, motionEnabled) {
+        if (inspectionMode || !motionEnabled) {
             sealScale.snapTo(1f)
             rippleProgress.snapTo(if (isUnlocking) 0.55f else 0f)
         } else if (isUnlocking) {
@@ -447,13 +477,13 @@ private fun VaultUnlockSeal(isUnlocking: Boolean, modifier: Modifier = Modifier)
                 launch {
                     sealScale.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f)
+                        animationSpec = motion.defaultSpatial()
                     )
                 }
                 launch {
                     rippleProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(durationMillis = 480, easing = LinearEasing)
+                        animationSpec = motion.slowEffects()
                     )
                 }
             }
@@ -474,43 +504,24 @@ private fun VaultUnlockSeal(isUnlocking: Boolean, modifier: Modifier = Modifier)
                 )
             }
         }
-        Surface(
+        Box(
             modifier = Modifier
                 .size(64.dp)
                 .graphicsLayer {
                     scaleX = sealScale.value
                     scaleY = sealScale.value
                 },
-            shape = CircleShape,
-            color = if (isUnlocking) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.primaryContainer
-            },
-            contentColor = if (isUnlocking) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            },
-            tonalElevation = 2.dp
+            contentAlignment = Alignment.Center
         ) {
-            AnimatedContent(
-                targetState = isUnlocking,
-                transitionSpec = {
-                    (fadeIn(tween(120)) + scaleIn(initialScale = 0.72f, animationSpec = tween(160)))
-                        .togetherWith(
-                            fadeOut(tween(90)) + scaleOut(targetScale = 0.72f, animationSpec = tween(120))
-                        )
-                },
-                contentAlignment = Alignment.Center,
-                label = "vault-lock-to-checkmark"
-            ) { unlocked ->
-                Icon(
-                    imageVector = if (unlocked) Icons.Default.Check else Icons.Default.Lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
+            MorphingStatusBadge(
+                state = state,
+                accessibilityDescription = accessibilityDescription,
+                modifier = Modifier.fillMaxSize(),
+                size = 64.dp,
+                idleIcon = Icons.Default.Lock,
+                syncingIcon = Icons.Default.Fingerprint,
+                hapticOnConfirmation = true
+            )
         }
     }
 }

@@ -9,6 +9,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
@@ -48,6 +50,7 @@ import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
 import com.gebetabirr.ethiopia.presentation.screens.onboarding.OnboardingScreen
 import com.gebetabirr.ethiopia.presentation.screens.startup.StartupAnimationScreen
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
+import com.gebetabirr.ethiopia.presentation.theme.LocalGebetaMotionScheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -164,6 +167,7 @@ class MainActivity : FragmentActivity() {
             }
 
             GebetaBirrTheme(themeMode = themeMode) {
+                val motion = LocalGebetaMotionScheme.current
                 GebetaLocaleContextProvider(languageTag = languageCode) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
@@ -184,20 +188,23 @@ class MainActivity : FragmentActivity() {
                                 modifier = Modifier.fillMaxSize(),
                                 transitionSpec = {
                                     if (
+                                        motion.animationsEnabled &&
                                         initialState == RootContentTarget.LOCK &&
                                         targetState in setOf(
                                             RootContentTarget.ONBOARDING,
                                             RootContentTarget.HOME
                                         )
                                     ) {
-                                        fadeIn(tween(480)) togetherWith (
-                                            fadeOut(tween(480)) + scaleOut(
+                                        fadeIn(motion.slowEffects()) togetherWith (
+                                            fadeOut(motion.slowEffects()) + scaleOut(
                                                 targetScale = 1.04f,
-                                                animationSpec = tween(480)
+                                                animationSpec = motion.defaultSpatial()
                                             )
                                         )
-                                    } else {
+                                    } else if (motion.animationsEnabled) {
                                         fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                    } else {
+                                        EnterTransition.None togetherWith ExitTransition.None
                                     }
                                 },
                                 contentAlignment = Alignment.Center,

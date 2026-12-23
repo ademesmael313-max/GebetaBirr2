@@ -723,4 +723,14 @@
     <string name="account_parallax_preview_centered">Centered card</string>
     <string name="account_parallax_preview_swiping">Mid-swipe parallax</string>
     <string name="account_parallax_preview_hidden">Balance hidden during swipe</string>
+    <string name="sms_review_approved_accessibility">Transaction approved</string>
+    <string name="sms_review_dismissed_accessibility">Message dismissed</string>
+    <string name="crypto_balance_refresh_error_accessibility">Exchange balance refresh failed</string>
+    <string name="crypto_activity_refresh_error_accessibility">Binance activity refresh failed</string>
+    <string name="vault_badge_locked_accessibility">Vault locked</string>
+    <string name="vault_badge_error_accessibility">PIN not verified</string>
+    <string name="vault_badge_verified_accessibility">Vault identity verified. Unlocking now.</string>
+    <string name="morph_badge_preview_idle_accessibility">Idle status badge preview</string>
+    <string name="morph_badge_preview_syncing_accessibility">Syncing status badge preview</string>
+    <string name="morph_badge_preview_success_accessibility">Verified status badge preview</string>
 </resources>
