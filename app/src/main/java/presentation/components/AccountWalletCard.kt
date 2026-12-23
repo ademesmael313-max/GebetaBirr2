@@ -73,7 +73,7 @@ fun AccountWalletCard(
     hidden: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    logoSwipeOffset: Float = 0f,
+    pageOffset: Float = 0f,
     isSelected: Boolean = false,
     playBalanceReveal: Boolean = false,
     sharedTransition: SharedCardTransitionContext? = null,
@@ -83,11 +83,12 @@ fun AccountWalletCard(
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val clipboard = LocalClipboardManager.current
-    val normalizedLogoOffset = logoSwipeOffset.coerceIn(-1f, 1f)
-    val logoBounce = rememberCardLogoBounce(account.id, isSelected)
-    val density = LocalDensity.current.density
-    val balancePulse = remember(account.id) { Animatable(0f) }
     val motionEnabled = isGebetaMotionEnabled()
+    val normalizedPageOffset = if (motionEnabled) pageOffset.coerceIn(-1f, 1f) else 0f
+    val logoFocus = 1f - abs(normalizedPageOffset)
+    val logoBounce = rememberCardLogoBounce(account.id, isSelected)
+    val density = LocalDensity.current
+    val balancePulse = remember(account.id) { Animatable(0f) }
     val balanceRevealSpec = slowEffects<Float>()
     val balanceSettleSpec = defaultEffects<Float>()
 
@@ -100,7 +101,6 @@ fun AccountWalletCard(
             balancePulse.snapTo(0f)
         }
     }
-    val logoFocus = 1f - abs(normalizedLogoOffset)
 
     val brand = try {
         Color(android.graphics.Color.parseColor(bankInfo.brandColorHex))
@@ -125,18 +125,16 @@ fun AccountWalletCard(
     )
     val deckCardShape = RoundedCornerShape(24.dp)
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(202.dp)
             .shadow(elevation = 2.dp, shape = deckCardShape, clip = false)
-            .graphicsLayer {
-                rotationY = -normalizedLogoOffset * 6f
-                val pageScale = 1f - abs(normalizedLogoOffset) * 0.025f
-                scaleX = pageScale
-                scaleY = pageScale
-                cameraDistance = 28f * density
-            }
+            .accountPageDepth(
+                pageOffset = normalizedPageOffset,
+                motionEnabled = motionEnabled,
+                cameraDistancePx = 28f * density.density
+            )
             .sharedBoundsTransition(
                 transition = sharedTransition,
                 key = SharedCardKeys.providerCard(account.id),
@@ -154,6 +152,30 @@ fun AccountWalletCard(
             .border(1.dp, Color.White.copy(alpha = 0.12f), deckCardShape)
             .pressScaleClickable(onClick = onClick, enabled = clickEnabled)
     ) {
+        val cardWidthPx = with(density) {
+            if (maxWidth.value.isFinite()) maxWidth.toPx() else 0f
+        }
+        val parallaxSheenTint = MaterialTheme.colorScheme.onSurface
+        val parallaxSheenBrush = remember(parallaxSheenTint) {
+            Brush.linearGradient(
+                listOf(
+                    Color.Transparent,
+                    parallaxSheenTint.copy(alpha = 0.12f),
+                    Color.Transparent
+                )
+            )
+        }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .accountParallaxX(
+                    pageOffset = normalizedPageOffset,
+                    cardWidthPx = cardWidthPx,
+                    shiftFraction = 0.18f,
+                    motionEnabled = motionEnabled
+                )
+                .background(parallaxSheenBrush)
+        )
         CardSelectionSheen(
             key = account.id,
             isSelected = isSelected,
@@ -216,6 +238,12 @@ fun AccountWalletCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
+                        .accountParallaxX(
+                            pageOffset = normalizedPageOffset,
+                            cardWidthPx = cardWidthPx,
+                            shiftFraction = -0.08f,
+                            motionEnabled = motionEnabled
+                        )
                         .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color.White)
@@ -226,12 +254,12 @@ fun AccountWalletCard(
                         )
                         .graphicsLayer {
                             val bounce = logoBounce.value
-                            val focusScale = 0.82f + logoFocus * 0.30f
+                            val focusScale = 0.96f + logoFocus * 0.04f
                             scaleX = focusScale * bounce
                             scaleY = focusScale * bounce
-                            rotationZ = -normalizedLogoOffset * 18f + (1f - bounce) * 5f
-                            translationY = -logoFocus * 3.dp.toPx()
-                            alpha = 0.55f + logoFocus * 0.45f
+                            rotationZ = -normalizedPageOffset * 6f + (1f - bounce) * 3f
+                            translationY = if (motionEnabled) -logoFocus * 3.dp.toPx() else 0f
+                            alpha = 1f
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -242,12 +270,6 @@ fun AccountWalletCard(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(4.dp)
-                            .graphicsLayer {
-                                scaleX = 0.86f + logoFocus * 0.18f
-                                scaleY = 0.86f + logoFocus * 0.18f
-                                rotationZ = -normalizedLogoOffset * 12f
-                                alpha = 0.62f + logoFocus * 0.38f
-                            }
                             .sharedElementTransition(
                                 transition = sharedTransition,
                                 key = SharedCardKeys.providerLogo(account.id)
@@ -263,6 +285,12 @@ fun AccountWalletCard(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
+                            .accountParallaxX(
+                                pageOffset = normalizedPageOffset,
+                                cardWidthPx = cardWidthPx,
+                                shiftFraction = 0.04f,
+                                motionEnabled = motionEnabled
+                            )
                             .clip(RoundedCornerShape(50))
                             .clickable {
                                 clipboard.setText(AnnotatedString(account.accountMask))
@@ -317,7 +345,16 @@ fun AccountWalletCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             Row(verticalAlignment = Alignment.Bottom) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .accountParallaxX(
+                            pageOffset = normalizedPageOffset,
+                            cardWidthPx = cardWidthPx,
+                            shiftFraction = 0.04f,
+                            motionEnabled = motionEnabled
+                        )
+                ) {
                     Text(
                         text = stringResource(R.string.available_balance),
                         style = MaterialTheme.typography.labelSmall,
