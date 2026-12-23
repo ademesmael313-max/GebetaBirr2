@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import kotlin.math.roundToInt
 
 /**
  * Motion tokens for the app's Material 3 1.2.1 theme. That pinned Material version predates
@@ -28,7 +29,7 @@ import androidx.compose.ui.platform.LocalContext
  */
 @Immutable
 class GebetaMotionScheme internal constructor(
-    private val systemAnimatorDurationScale: Float
+    val systemAnimatorDurationScale: Float
 ) {
     val animationsEnabled: Boolean
         get() = systemAnimatorDurationScale > 0f
@@ -73,8 +74,12 @@ class GebetaMotionScheme internal constructor(
         delayMillis: Int
     ): FiniteAnimationSpec<T> = if (animationsEnabled) {
         tween(
-            durationMillis = durationMillis,
-            delayMillis = delayMillis.coerceAtLeast(0),
+            durationMillis = (durationMillis * systemAnimatorDurationScale)
+                .roundToInt()
+                .coerceAtLeast(1),
+            delayMillis = (delayMillis.coerceAtLeast(0) * systemAnimatorDurationScale)
+                .roundToInt()
+                .coerceAtLeast(0),
             easing = FastOutSlowInEasing
         )
     } else {

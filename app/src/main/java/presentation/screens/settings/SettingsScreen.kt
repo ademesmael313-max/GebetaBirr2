@@ -98,6 +98,7 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.components.ExportUiState
 import com.gebetabirr.ethiopia.presentation.components.GebetaExportStatusButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
+import com.gebetabirr.ethiopia.presentation.components.GebetaWavyLinearProgress
 import com.gebetabirr.ethiopia.presentation.components.GebetaLanguageToggle
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
@@ -393,8 +394,43 @@ fun SettingsScreen(
                         SettingsRow(
                             icon = Icons.Default.Refresh,
                             title = stringResource(R.string.rescan_sms),
-                            subtitle = "${state.accountCount} accounts, ${state.transactionCount} transactions",
-                            onClick = { viewModel.rescanInbox() }
+                            subtitle = if (state.isRescanningInbox) {
+                                stringResource(
+                                    R.string.sms_scan_matched_status,
+                                    state.smsScanMatchedCount
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.settings_sms_scan_summary,
+                                    state.accountCount,
+                                    state.transactionCount
+                                )
+                            },
+                            onClick = { viewModel.rescanInbox() },
+                            progressContent = if (
+                                state.isRescanningInbox || state.smsScanProgress != null
+                            ) {
+                                {
+                                    GebetaWavyLinearProgress(
+                                        progress = state.smsScanProgress,
+                                        isCompleted = !state.isRescanningInbox &&
+                                            state.smsScanProgress == 1f,
+                                        accessibilityLabel = stringResource(
+                                            R.string.sms_scan_progress_accessibility,
+                                            state.smsScanMatchedCount
+                                        ),
+                                        completionDescription = stringResource(
+                                            R.string.sms_scan_complete_accessibility,
+                                            state.smsScanMatchedCount
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 7.dp)
+                                    )
+                                }
+                            } else {
+                                null
+                            }
                         )
                         GebetaExportStatusButton(
                             state = csvExportState,
@@ -842,36 +878,48 @@ private fun SettingsRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    progressContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressScaleClickable(onClick = onClick, role = Role.Button)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        SettingsIconBadge(icon)
-        Spacer(modifier = Modifier.width(13.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pressScaleClickable(onClick = onClick, role = Role.Button)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SettingsIconBadge(icon)
+            Spacer(modifier = Modifier.width(13.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier.size(18.dp)
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-            modifier = Modifier.size(18.dp)
-        )
+        progressContent?.let { content ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 70.dp, end = 14.dp, bottom = 12.dp)
+            ) {
+                content()
+            }
+        }
     }
 }
 

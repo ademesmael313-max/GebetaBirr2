@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +60,7 @@ import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeLogoBadge
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.presentation.components.CryptoAssetSnapshot
 import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
+import com.gebetabirr.ethiopia.presentation.components.GebetaWavyCircularProgress
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import com.gebetabirr.ethiopia.presentation.components.SharedCardKeys
 import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
@@ -96,10 +96,24 @@ fun CryptoBalancesScreen(
                             onClick = viewModel::refreshConnectedExchanges,
                             enabled = !state.isSyncing
                         ) {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = stringResource(R.string.crypto_refresh_balances)
-                            )
+                            if (state.isSyncing) {
+                                GebetaWavyCircularProgress(
+                                    progress = null,
+                                    modifier = Modifier.size(20.dp),
+                                    size = 20.dp,
+                                    accessibilityLabel = stringResource(
+                                        R.string.crypto_balance_refresh_accessibility
+                                    ),
+                                    completionDescription = stringResource(
+                                        R.string.crypto_balance_refresh_complete_accessibility
+                                    )
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Default.Refresh,
+                                    contentDescription = stringResource(R.string.crypto_refresh_balances)
+                                )
+                            }
                         }
                     }
                     if (state.balances.isNotEmpty() || state.transactions.isNotEmpty()) {
@@ -488,10 +502,17 @@ private fun CryptoActivityHeader(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (isSyncing) {
-                        CircularProgressIndicator(
+                        GebetaWavyCircularProgress(
+                            progress = null,
                             modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            size = 18.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            accessibilityLabel = stringResource(
+                                R.string.crypto_activity_refresh_accessibility
+                            ),
+                            completionDescription = stringResource(
+                                R.string.crypto_activity_refresh_complete_accessibility
+                            )
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.crypto_activity_syncing))

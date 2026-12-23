@@ -31,6 +31,8 @@ data class HomeUiState(
     val budget: BudgetUiState = BudgetUiState(),
     val hidden: Boolean = false,
     val isScanning: Boolean = false,
+    val smsScanProgress: Float? = null,
+    val smsScanMatchedCount: Int = 0,
     val pendingSmsReviews: List<SmsReviewItem> = emptyList()
 )
 
@@ -77,6 +79,8 @@ class HomeViewModel @Inject constructor(
                     state.copy(
                         budget = current.budget,
                         isScanning = current.isScanning,
+                        smsScanProgress = current.smsScanProgress,
+                        smsScanMatchedCount = current.smsScanMatchedCount,
                         pendingSmsReviews = current.pendingSmsReviews
                     )
                 }
@@ -120,10 +124,20 @@ class HomeViewModel @Inject constructor(
     }
 
     fun scanInbox() {
+        if (_uiState.value.isScanning) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanning = true) }
+            _uiState.update {
+                it.copy(isScanning = true, smsScanProgress = null, smsScanMatchedCount = 0)
+            }
             try {
-                scanner.scanInbox()
+                scanner.scanInbox { progress ->
+                    _uiState.update {
+                        it.copy(
+                            smsScanProgress = progress.progress,
+                            smsScanMatchedCount = progress.matchedMessages
+                        )
+                    }
+                }
             } finally {
                 _uiState.update { it.copy(isScanning = false) }
             }

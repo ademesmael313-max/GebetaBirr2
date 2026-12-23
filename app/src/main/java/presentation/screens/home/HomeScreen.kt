@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -47,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +59,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,12 +83,14 @@ import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.GebetaBudgetEditSheet
 import com.gebetabirr.ethiopia.presentation.components.GebetaBudgetProgressCard
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
+import com.gebetabirr.ethiopia.presentation.components.GebetaWavyCircularProgress
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
 import com.gebetabirr.ethiopia.presentation.components.MorphingEntryActionTypes
 import com.gebetabirr.ethiopia.presentation.components.PendingSmsBanner
 import com.gebetabirr.ethiopia.presentation.components.QuickDialAction
 import com.gebetabirr.ethiopia.presentation.components.ReceiptCaptureDialog
 import com.gebetabirr.ethiopia.presentation.components.SectionHeader
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
@@ -127,6 +131,8 @@ fun HomeScreen(
         topBar = {
             DashboardTopBar(
                 isScanning = state.isScanning,
+                scanProgress = state.smsScanProgress,
+                scanMatchedCount = state.smsScanMatchedCount,
                 balancesHidden = state.hidden,
                 onBalancesHiddenChange = viewModel::setBalancesHidden,
                 onScan = viewModel::scanInbox
@@ -348,10 +354,43 @@ private fun hasReadSmsPermission(context: Context): Boolean =
 @Composable
 private fun DashboardTopBar(
     isScanning: Boolean,
+    scanProgress: Float?,
+    scanMatchedCount: Int,
     balancesHidden: Boolean,
     onBalancesHiddenChange: (Boolean) -> Unit,
     onScan: () -> Unit
 ) {
+    var showScanCompletion by remember { mutableStateOf(false) }
+    LaunchedEffect(isScanning, scanProgress) {
+        if (isScanning) {
+            showScanCompletion = false
+        } else if (scanProgress == 1f) {
+            showScanCompletion = true
+            delay(SCAN_COMPLETION_BADGE_DURATION_MS)
+            showScanCompletion = false
+        } else {
+            showScanCompletion = false
+        }
+    }
+    val scanStatus = when {
+        isScanning -> 1
+        showScanCompletion && scanProgress == 1f -> 2
+        else -> 0
+    }
+    val scanProgressDescription = stringResource(
+        R.string.sms_scan_progress_accessibility,
+        scanMatchedCount
+    )
+    val scanCompletionDescription = stringResource(
+        R.string.sms_scan_complete_accessibility,
+        scanMatchedCount
+    )
+    val scanDescription = when (scanStatus) {
+        1 -> scanProgressDescription
+        2 -> scanCompletionDescription
+        else -> stringResource(R.string.scan_sms)
+    }
+
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
             modifier = Modifier
@@ -386,22 +425,19 @@ private fun DashboardTopBar(
                 )
             )
             val scanButtonWidth by animateDpAsState(
-                targetValue = if (isScanning) 108.dp else 44.dp,
+                targetValue = if (scanStatus != 0) 108.dp else 44.dp,
                 animationSpec = spring(dampingRatio = 0.82f, stiffness = 480f),
                 label = "scan-button-width"
             )
             val scanButtonCorner by animateDpAsState(
-                targetValue = if (isScanning) 22.dp else 15.dp,
+                targetValue = if (scanStatus != 0) 22.dp else 15.dp,
                 animationSpec = spring(dampingRatio = 0.86f, stiffness = 560f),
                 label = "scan-button-corner"
             )
             val scanButtonGlow by animateDpAsState(
-                targetValue = if (isScanning) 10.dp else 6.dp,
+                targetValue = if (scanStatus != 0) 10.dp else 6.dp,
                 animationSpec = spring(dampingRatio = 0.84f, stiffness = 520f),
                 label = "scan-button-glow"
-            )
-            val scanDescription = stringResource(
-                if (isScanning) R.string.scanning_sms else R.string.scan_sms
             )
             Box(
                 modifier = Modifier
@@ -417,30 +453,44 @@ private fun DashboardTopBar(
                     .clip(RoundedCornerShape(scanButtonCorner))
                     .background(MaterialTheme.colorScheme.primaryContainer)
                     .clickable(enabled = !isScanning, onClick = onScan)
-                    .semantics { contentDescription = scanDescription },
+                    .semantics {
+                        contentDescription = scanDescription
+                        if (scanStatus == 2) liveRegion = LiveRegionMode.Polite
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(
-                    targetState = isScanning,
+                    targetState = scanStatus,
                     contentAlignment = Alignment.Center,
                     transitionSpec = {
                         (fadeIn(tween(140)) + scaleIn(initialScale = 0.78f, animationSpec = tween(180))) togetherWith
                             (fadeOut(tween(110)) + scaleOut(targetScale = 0.84f, animationSpec = tween(140)))
                     },
                     label = "scan-button-progress-morph"
-                ) { scanning ->
-                    if (scanning) {
+                ) { status ->
+                    if (status != 0) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            CircularProgressIndicator(
+                            GebetaWavyCircularProgress(
+                                progress = if (status == 2) 1f else scanProgress,
                                 modifier = Modifier.size(18.dp),
+                                size = 18.dp,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                strokeWidth = 2.dp
+                                isCompleted = status == 2,
+                                accessibilityLabel = if (status == 2) {
+                                    scanCompletionDescription
+                                } else {
+                                    scanProgressDescription
+                                },
+                                completionDescription = scanCompletionDescription
                             )
                             Text(
-                                text = stringResource(R.string.scanning_sms),
+                                text = stringResource(
+                                    if (status == 2) R.string.sms_scan_complete_status
+                                    else R.string.scanning_sms
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -460,6 +510,8 @@ private fun DashboardTopBar(
         }
     }
 }
+
+private const val SCAN_COMPLETION_BADGE_DURATION_MS = 1_400L
 
 @Composable
 private fun EmptyBankTrackerCard(

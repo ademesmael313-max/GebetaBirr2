@@ -690,4 +690,23 @@
     <string name="category_breakdown_empty">በዚህ ወር የተመዘገበ ወጪ የለም።</string>
     <string name="category_breakdown_row_accessibility">%1$s፣ %2$s ወጪ፣ ከወርሃዊ የምድብ ወጪ %3$s። ግብይቶችን ለማጣራት ይንኩ።</string>
     <string name="category_breakdown_hidden_amount_accessibility">መጠኑ ተደብቋል</string>
+
+    <!-- Wavy progress indicators -->
+    <string name="wavy_progress_indicator_accessibility">የሂደት አመልካች</string>
+    <string name="wavy_progress_complete_accessibility">ሂደቱ ተጠናቋል</string>
+    <string name="wavy_progress_preview_indeterminate">ያልተወሰነ</string>
+    <string name="wavy_progress_preview_determinate">45% ተጠናቋል</string>
+    <string name="wavy_progress_preview_completed">ተጠናቋል</string>
+    <string name="wavy_progress_preview_linear">መስመራዊ ሂደት</string>
+    <string name="wavy_progress_preview_circular">ክብ ሂደት</string>
+    <string name="sms_scan_progress_accessibility">የኤስኤምኤስ ሳጥኑን በመቃኘት ላይ፤ %1$d ተዛማጅ መልዕክቶች ተገኝተዋል</string>
+    <string name="sms_scan_complete_accessibility">የኤስኤምኤስ ቅኝት ተጠናቋል፤ %1$d መልዕክቶች ተዛምደዋል</string>
+    <string name="sms_scan_matched_status">%1$d ተዛማጅ መልዕክቶች ተገኝተዋል</string>
+    <string name="settings_sms_scan_summary">%1$d ሂሳቦች · %2$d ግብይቶች</string>
+    <string name="crypto_balance_refresh_accessibility">የክሪፕቶ ልውውጥ ቀሪ ሂሳቦችን በማደስ ላይ</string>
+    <string name="crypto_balance_refresh_complete_accessibility">የክሪፕቶ ልውውጥ ቀሪ ሂሳቦች ታድሰዋል</string>
+    <string name="crypto_activity_refresh_accessibility">የBinance እንቅስቃሴን በማደስ ላይ</string>
+    <string name="crypto_activity_refresh_complete_accessibility">የBinance እንቅስቃሴ ታድሷል</string>
+    <!-- SMS scan completion -->
+    <string name="sms_scan_complete_status">ቅኝቱ ተጠናቋል</string>
 </resources>
