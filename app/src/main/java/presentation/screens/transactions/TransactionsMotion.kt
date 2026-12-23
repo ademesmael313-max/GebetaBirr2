@@ -7,12 +7,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,6 +72,10 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.BankLogoImage
+import com.gebetabirr.ethiopia.presentation.theme.defaultEffects
+import com.gebetabirr.ethiopia.presentation.theme.defaultSpatial
+import com.gebetabirr.ethiopia.presentation.theme.fastEffects
+import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
 
 private data class TransactionFilterOption(
     val type: TransactionType?,
@@ -104,7 +105,7 @@ fun GebetaTransactionFilterRail(
     }
     val indicatorColor by animateColorAsState(
         targetValue = indicatorColorTarget,
-        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+        animationSpec = defaultEffects(),
         label = "transaction-filter-indicator-color"
     )
     val activeLabel = stringResource(TransactionFilterOptions[selectedIndex].labelRes)
@@ -129,7 +130,7 @@ fun GebetaTransactionFilterRail(
         val optionWidth = maxWidth / TransactionFilterOptions.size.toFloat()
         val indicatorOffset by animateDpAsState(
             targetValue = optionWidth * selectedIndex.toFloat(),
-            animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
+            animationSpec = defaultSpatial(),
             label = "transaction-filter-indicator-position"
         )
 
@@ -149,7 +150,7 @@ fun GebetaTransactionFilterRail(
                 val isPressed by interactionSource.collectIsPressedAsState()
                 val scale by animateFloatAsState(
                     targetValue = if (isPressed) 0.95f else 1f,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+                    animationSpec = fastSpatial(),
                     label = "transaction-filter-press-scale-${option.type}"
                 )
                 val contentColorTarget = if (isSelected) {
@@ -163,7 +164,7 @@ fun GebetaTransactionFilterRail(
                 }
                 val contentColor by animateColorAsState(
                     targetValue = contentColorTarget,
-                    animationSpec = tween(durationMillis = 160),
+                    animationSpec = fastEffects(),
                     label = "transaction-filter-content-color-${option.type}"
                 )
 
@@ -221,7 +222,7 @@ fun GebetaSortToggleChip(
     val announcement = stringResource(R.string.transactions_sort_accessibility, label)
     val rotation by animateFloatAsState(
         targetValue = if (isAmountSort) 180f else 0f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
+        animationSpec = defaultSpatial(),
         label = "transaction-sort-icon-flip"
     )
 
@@ -244,7 +245,7 @@ fun GebetaSortToggleChip(
         Spacer(Modifier.width(8.dp))
         Crossfade(
             targetState = isAmountSort,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+            animationSpec = defaultEffects(),
             label = "transaction-sort-label"
         ) { amountSort ->
             Text(
@@ -276,17 +277,17 @@ internal fun TransactionProviderChip(
     val containerColor by animateColorAsState(
         targetValue = if (selected) scheme.secondaryContainer
         else scheme.surfaceVariant.copy(alpha = 0.42f),
-        animationSpec = tween(180),
+        animationSpec = defaultEffects(),
         label = "provider-chip-container-$bankCode"
     )
     val labelColor by animateColorAsState(
         targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-        animationSpec = tween(180),
+        animationSpec = defaultEffects(),
         label = "provider-chip-label-$bankCode"
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) scheme.primary else scheme.outline.copy(alpha = 0.48f),
-        animationSpec = tween(180),
+        animationSpec = defaultEffects(),
         label = "provider-chip-border-$bankCode"
     )
     val selectionStateDescription = stringResource(
@@ -309,9 +310,7 @@ internal fun TransactionProviderChip(
         Row(
             modifier = Modifier
                 .heightIn(min = 48.dp)
-                .animateContentSize(
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 480f)
-                )
+                .animateContentSize(animationSpec = defaultSpatial())
                 .clip(chipShape)
                 .background(containerColor, chipShape)
                 .border(BorderStroke(1.dp, borderColor), chipShape)
@@ -350,8 +349,10 @@ internal fun TransactionProviderChip(
             )
             AnimatedVisibility(
                 visible = selected,
-                enter = fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.72f),
-                exit = fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.72f)
+                enter = fadeIn(fastEffects()) +
+                    scaleIn(animationSpec = fastSpatial(), initialScale = 0.72f),
+                exit = fadeOut(fastEffects()) +
+                    scaleOut(animationSpec = fastSpatial(), targetScale = 0.72f)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(6.dp))
@@ -367,8 +368,10 @@ internal fun TransactionProviderChip(
 
         AnimatedVisibility(
             visible = selected,
-            enter = fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.72f),
-            exit = fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.72f)
+            enter = fadeIn(fastEffects()) +
+                scaleIn(animationSpec = fastSpatial(), initialScale = 0.72f),
+            exit = fadeOut(fastEffects()) +
+                scaleOut(animationSpec = fastSpatial(), targetScale = 0.72f)
         ) {
             IconButton(
                 onClick = onClear,

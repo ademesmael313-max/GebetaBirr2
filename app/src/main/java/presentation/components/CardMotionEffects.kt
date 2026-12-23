@@ -2,9 +2,6 @@ package com.gebetabirr.ethiopia.presentation.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -16,6 +13,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.gebetabirr.ethiopia.presentation.theme.defaultSpatial
+import com.gebetabirr.ethiopia.presentation.theme.fastEffects
+import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
+import com.gebetabirr.ethiopia.presentation.theme.isGebetaMotionEnabled
+import com.gebetabirr.ethiopia.presentation.theme.slowSpatial
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Small, one-shot rise-in for the first few rows of a freshly opened or filtered list. Capping the
@@ -27,21 +32,27 @@ fun Modifier.staggeredEntrance(
     index: Int,
     maxDelayItems: Int = 6
 ): Modifier {
-    val progress = remember(itemKey) { Animatable(0f) }
+    val spatialProgress = remember(itemKey) { Animatable(0f) }
+    val effectsProgress = remember(itemKey) { Animatable(0f) }
+    val staggerDelayMillis = index.coerceIn(0, maxDelayItems) * 24L
+    val motionEnabled = isGebetaMotionEnabled()
+    val spatialSpec = fastSpatial<Float>()
+    val effectsSpec = fastEffects<Float>()
 
-    LaunchedEffect(itemKey) {
-        kotlinx.coroutines.delay(index.coerceIn(0, maxDelayItems) * 24L)
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
-        )
+    LaunchedEffect(itemKey, motionEnabled) {
+        if (motionEnabled) delay(staggerDelayMillis)
+        coroutineScope {
+            launch { spatialProgress.animateTo(1f, animationSpec = spatialSpec) }
+            launch { effectsProgress.animateTo(1f, animationSpec = effectsSpec) }
+        }
     }
 
-    val fraction = progress.value
+    val spatialFraction = spatialProgress.value
+    val effectsFraction = effectsProgress.value
     return graphicsLayer {
-        alpha = fraction
-        translationY = (1f - fraction) * 10.dp.toPx()
-        val scale = 0.985f + fraction * 0.015f
+        alpha = effectsFraction
+        translationY = (1f - spatialFraction) * 10.dp.toPx()
+        val scale = 0.985f + spatialFraction * 0.015f
         scaleX = scale
         scaleY = scale
     }
@@ -54,18 +65,15 @@ fun rememberCardLogoBounce(
     isSelected: Boolean
 ): Animatable<Float, AnimationVector1D> {
     val scale = remember(key) { Animatable(1f) }
+    val motionEnabled = isGebetaMotionEnabled()
+    val bounceSpec = fastSpatial<Float>()
+    val settleSpec = defaultSpatial<Float>()
 
-    LaunchedEffect(key, isSelected) {
-        if (isSelected) {
+    LaunchedEffect(key, isSelected, motionEnabled) {
+        if (isSelected && motionEnabled) {
             scale.snapTo(0.82f)
-            scale.animateTo(
-                targetValue = 1.1f,
-                animationSpec = spring(dampingRatio = 0.64f, stiffness = 520f)
-            )
-            scale.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = 700f)
-            )
+            scale.animateTo(targetValue = 1.1f, animationSpec = bounceSpec)
+            scale.animateTo(targetValue = 1f, animationSpec = settleSpec)
         } else {
             scale.snapTo(1f)
         }
@@ -82,14 +90,13 @@ fun CardSelectionSheen(
     modifier: Modifier = Modifier
 ) {
     val progress = remember(key) { Animatable(1f) }
+    val motionEnabled = isGebetaMotionEnabled()
+    val sheenSpec = slowSpatial<Float>()
 
-    LaunchedEffect(key, isSelected) {
-        if (isSelected) {
+    LaunchedEffect(key, isSelected, motionEnabled) {
+        if (isSelected && motionEnabled) {
             progress.snapTo(0f)
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing)
-            )
+            progress.animateTo(targetValue = 1f, animationSpec = sheenSpec)
         } else {
             progress.snapTo(1f)
         }

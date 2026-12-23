@@ -5,10 +5,8 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.OverlayClip
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
@@ -20,6 +18,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gebetabirr.ethiopia.presentation.theme.defaultSpatial
+import com.gebetabirr.ethiopia.presentation.theme.fastEffects
+import com.gebetabirr.ethiopia.presentation.theme.slowSpatial
 
 /** Carries the nav destination's visibility scope into shared-card source and target composables. */
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -82,10 +83,9 @@ fun sharedCardShape(
 ): Shape {
     if (transition == null || !expanded) return RoundedCornerShape(collapsedCornerRadius)
 
+    val cornerRadiusSpec = slowSpatial<Dp>()
     val cornerRadius by transition.animatedVisibilityScope.transition.animateDp(
-        transitionSpec = {
-            tween(durationMillis = 360, easing = FastOutSlowInEasing)
-        },
+        transitionSpec = { cornerRadiusSpec },
         label = "shared-card-corner-radius"
     ) { state ->
         if (state == EnterExitState.Visible) expandedCornerRadius else collapsedCornerRadius
@@ -100,21 +100,20 @@ fun Modifier.sharedBoundsTransition(
     transition: SharedCardTransitionContext?,
     key: Any,
     clipShape: Shape = RectangleShape,
-    zIndexInOverlay: Float = 1f,
-    boundsDampingRatio: Float = 0.86f,
-    boundsStiffness: Float = 400f
+    zIndexInOverlay: Float = 1f
 ): Modifier {
     if (transition == null) return this
 
+    val boundsSpec = defaultSpatial<Rect>()
+    val fadeInSpec = fastEffects<Float>()
+    val fadeOutSpec = fastEffects<Float>()
     return with(transition.sharedTransitionScope) {
         this@sharedBoundsTransition.sharedBounds(
             sharedContentState = rememberSharedContentState(key),
             animatedVisibilityScope = transition.animatedVisibilityScope,
-            enter = fadeIn(animationSpec = tween(durationMillis = 150)),
-            exit = fadeOut(animationSpec = tween(durationMillis = 110)),
-            boundsTransform = { _, _ ->
-                spring(dampingRatio = boundsDampingRatio, stiffness = boundsStiffness)
-            },
+            enter = fadeIn(animationSpec = fadeInSpec),
+            exit = fadeOut(animationSpec = fadeOutSpec),
+            boundsTransform = { _, _ -> boundsSpec },
             zIndexInOverlay = zIndexInOverlay,
             clipInOverlayDuringTransition = OverlayClip(clipShape)
         ).clip(clipShape)
@@ -135,13 +134,12 @@ fun Modifier.sharedElementTransition(
 ): Modifier {
     if (transition == null) return this
 
+    val boundsSpec = defaultSpatial<Rect>()
     return with(transition.sharedTransitionScope) {
         this@sharedElementTransition.sharedElement(
             state = rememberSharedContentState(key),
             animatedVisibilityScope = transition.animatedVisibilityScope,
-            boundsTransform = { _, _ ->
-                spring(dampingRatio = 0.88f, stiffness = 440f)
-            },
+            boundsTransform = { _, _ -> boundsSpec },
             zIndexInOverlay = zIndexInOverlay,
             clipInOverlayDuringTransition = OverlayClip(clipShape)
         ).clip(clipShape)

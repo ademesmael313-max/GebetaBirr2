@@ -2,9 +2,7 @@ package com.gebetabirr.ethiopia.presentation.components
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
@@ -47,10 +45,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
+import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
+import com.gebetabirr.ethiopia.presentation.theme.isGebetaMotionEnabled
+import com.gebetabirr.ethiopia.presentation.theme.slowEffects
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import kotlinx.coroutines.delay
 
-private const val CurtainDurationMillis = 320
 private const val StaggerDelayMillis = 36L
 private const val MaxStaggerIndex = 20
 private val CurtainMaskShape = RoundedCornerShape(9.dp)
@@ -144,14 +144,12 @@ internal fun PrivacyBalanceCurtainFrame(
     val minWidth = with(density) { measuredSizes.width.toDp() }
     val minHeight = with(density) { measuredSizes.height.toDp() }
     val staggerDelay = staggerIndex.coerceIn(0, MaxStaggerIndex) * StaggerDelayMillis
+    val motionEnabled = isGebetaMotionEnabled()
+    val sweepSpatialSpec = fastSpatial<Float>()
 
     val privacyProgress by animateFloatAsState(
         targetValue = if (isHidden) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = CurtainDurationMillis,
-            delayMillis = staggerDelay.toInt(),
-            easing = FastOutSlowInEasing
-        ),
+        animationSpec = slowEffects(delayMillis = staggerDelay.toInt()),
         label = "privacy-curtain-crossfade"
     )
     val blurRadius = 12.dp * privacyProgress
@@ -162,7 +160,7 @@ internal fun PrivacyBalanceCurtainFrame(
     var previousHiddenState by remember { mutableStateOf(isHidden) }
     var isSweepRunning by remember { mutableStateOf(false) }
     var sweepHiding by remember { mutableStateOf(false) }
-    LaunchedEffect(isHidden, staggerDelay) {
+    LaunchedEffect(isHidden, staggerDelay, motionEnabled) {
         if (!hasObservedInitialState) {
             hasObservedInitialState = true
             previousHiddenState = isHidden
@@ -174,12 +172,16 @@ internal fun PrivacyBalanceCurtainFrame(
         sweepHiding = isHidden
         isSweepRunning = false
         sweepProgress.snapTo(0f)
+        if (!motionEnabled) {
+            sweepProgress.snapTo(1f)
+            return@LaunchedEffect
+        }
         delay(staggerDelay)
         isSweepRunning = true
         try {
             sweepProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(CurtainDurationMillis, easing = FastOutSlowInEasing)
+                animationSpec = sweepSpatialSpec
             )
         } finally {
             isSweepRunning = false

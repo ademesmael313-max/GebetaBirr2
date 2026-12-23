@@ -1,9 +1,7 @@
 package com.gebetabirr.ethiopia.presentation.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +43,8 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.BudgetProgress
 import com.gebetabirr.ethiopia.domain.model.BudgetThreshold
 import com.gebetabirr.ethiopia.domain.model.BudgetUiState
+import com.gebetabirr.ethiopia.presentation.theme.defaultEffects
+import com.gebetabirr.ethiopia.presentation.theme.slowSpatial
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import kotlin.math.abs
 
@@ -179,12 +179,12 @@ private fun BudgetProgressRow(
     val thresholdTint = budgetTint(progress.threshold)
     val animatedTint by animateColorAsState(
         targetValue = thresholdTint,
-        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        animationSpec = defaultEffects(),
         label = "budget-threshold-tint"
     )
     val animatedProgress by animateFloatAsState(
         targetValue = progress.progressFraction.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        animationSpec = slowSpatial(),
         label = "budget-progress-fraction"
     )
     val hiddenAmount = stringResource(R.string.balance_hidden_placeholder)

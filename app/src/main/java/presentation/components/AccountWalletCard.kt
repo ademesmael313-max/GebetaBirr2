@@ -2,8 +2,6 @@ package com.gebetabirr.ethiopia.presentation.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -45,11 +43,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BankAccount
+import com.gebetabirr.ethiopia.presentation.theme.defaultEffects
+import com.gebetabirr.ethiopia.presentation.theme.fastEffects
+import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
+import com.gebetabirr.ethiopia.presentation.theme.isGebetaMotionEnabled
+import com.gebetabirr.ethiopia.presentation.theme.slowEffects
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import kotlin.math.abs
 
@@ -83,18 +87,17 @@ fun AccountWalletCard(
     val logoBounce = rememberCardLogoBounce(account.id, isSelected)
     val density = LocalDensity.current.density
     val balancePulse = remember(account.id) { Animatable(0f) }
+    val motionEnabled = isGebetaMotionEnabled()
+    val balanceRevealSpec = slowEffects<Float>()
+    val balanceSettleSpec = defaultEffects<Float>()
 
-    LaunchedEffect(account.id, playBalanceReveal) {
-        if (playBalanceReveal) {
+    LaunchedEffect(account.id, playBalanceReveal, motionEnabled) {
+        if (playBalanceReveal && motionEnabled) {
             balancePulse.snapTo(0f)
-            balancePulse.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
-            )
-            balancePulse.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing)
-            )
+            balancePulse.animateTo(targetValue = 1f, animationSpec = balanceRevealSpec)
+            balancePulse.animateTo(targetValue = 0f, animationSpec = balanceSettleSpec)
+        } else {
+            balancePulse.snapTo(0f)
         }
     }
     val logoFocus = 1f - abs(normalizedLogoOffset)
@@ -424,6 +427,9 @@ fun AccountListRow(
     } else {
         rowShape
     }
+    val updatedLabelSpatialSpec = fastSpatial<IntOffset>()
+    val updatedLabelFadeInSpec = fastEffects<Float>()
+    val updatedLabelFadeOutSpec = fastEffects<Float>()
 
     Row(
         modifier = modifier
@@ -489,11 +495,11 @@ fun AccountListRow(
                 targetState = lastUpdatedLabel,
                 transitionSpec = {
                     (
-                        fadeIn(animationSpec = tween(170)) +
-                            slideInVertically(animationSpec = tween(180)) { height -> height / 2 }
+                        fadeIn(animationSpec = updatedLabelFadeInSpec) +
+                            slideInVertically(animationSpec = updatedLabelSpatialSpec) { height -> height / 2 }
                     ) togetherWith (
-                        fadeOut(animationSpec = tween(120)) +
-                            slideOutVertically(animationSpec = tween(150)) { height -> -height / 2 }
+                        fadeOut(animationSpec = updatedLabelFadeOutSpec) +
+                            slideOutVertically(animationSpec = updatedLabelSpatialSpec) { height -> -height / 2 }
                     )
                 },
                 label = "account-last-updated-${account.id}"

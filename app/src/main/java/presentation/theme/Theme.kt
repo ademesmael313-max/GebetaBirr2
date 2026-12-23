@@ -106,10 +106,12 @@ fun GebetaBirrTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = GebetaBirrShapes,
-        content = content
-    )
+    ProvideGebetaMotionScheme {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = GebetaBirrShapes,
+            content = content
+        )
+    }
 }
