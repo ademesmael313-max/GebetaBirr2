@@ -719,4 +719,8 @@
     <string name="crypto_activity_refresh_complete_accessibility">Binance activity refreshed</string>
     <!-- SMS scan completion -->
     <string name="sms_scan_complete_status">Scan complete</string>
+    <!-- Account carousel parallax previews -->
+    <string name="account_parallax_preview_centered">Centered card</string>
+    <string name="account_parallax_preview_swiping">Mid-swipe parallax</string>
+    <string name="account_parallax_preview_hidden">Balance hidden during swipe</string>
 </resources>

@@ -709,4 +709,8 @@
     <string name="crypto_activity_refresh_complete_accessibility">የBinance እንቅስቃሴ ታድሷል</string>
     <!-- SMS scan completion -->
     <string name="sms_scan_complete_status">ቅኝቱ ተጠናቋል</string>
+    <!-- Account carousel parallax previews -->
+    <string name="account_parallax_preview_centered">የተማከለ ካርድ</string>
+    <string name="account_parallax_preview_swiping">በማንሸራተት መካከል</string>
+    <string name="account_parallax_preview_hidden">በማንሸራተት ጊዜ ቀሪ ሂሳቡ ተደብቋል</string>
 </resources>

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -247,10 +249,7 @@ fun AccountDeckFanOut(
                                 val account = accounts.getOrNull(page)
                                 if (account != null) {
                                     val isCurrentPage = page == pagerState.currentPage
-                                    val logoSwipeOffset = (
-                                        pagerState.currentPage - page +
-                                            pagerState.currentPageOffsetFraction
-                                        ).coerceIn(-1f, 1f)
+                                    val pageOffset = pagerState.pageOffsetFor(page)
                                     AccountWalletCard(
                                         account = account,
                                         hidden = isBalanceHidden,
@@ -269,7 +268,7 @@ fun AccountDeckFanOut(
                                                 }
                                             }
                                         },
-                                        logoSwipeOffset = logoSwipeOffset,
+                                        pageOffset = pageOffset,
                                         isSelected = isCurrentPage,
                                         playBalanceReveal = playBalanceReveal && isCurrentPage,
                                         sharedTransition = sharedTransition.takeIf { !isExpanded },
@@ -500,4 +499,73 @@ private fun AccountDeckExpandedLightPreview() {
 @Composable
 private fun AccountDeckExpandedDarkPreview() {
     AccountDeckPreviewContent(isExpanded = true, themeMode = "dark")
+}
+
+@Composable
+private fun AccountParallaxPreviewContent(themeMode: String) {
+    val centeredLabel = stringResource(R.string.account_parallax_preview_centered)
+    val swipingLabel = stringResource(R.string.account_parallax_preview_swiping)
+    val hiddenLabel = stringResource(R.string.account_parallax_preview_hidden)
+    GebetaBirrTheme(themeMode = themeMode) {
+        androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.background) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(centeredLabel, style = MaterialTheme.typography.labelMedium)
+                AccountWalletCard(
+                    account = previewAccounts[1],
+                    hidden = false,
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    pageOffset = 0f,
+                    isSelected = true
+                )
+                Text(swipingLabel, style = MaterialTheme.typography.labelMedium)
+                AccountWalletCard(
+                    account = previewAccounts[2],
+                    hidden = false,
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    pageOffset = 0.45f,
+                    isSelected = false
+                )
+                Text(hiddenLabel, style = MaterialTheme.typography.labelMedium)
+                AccountWalletCard(
+                    account = previewAccounts[0],
+                    hidden = true,
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    pageOffset = -0.45f,
+                    isSelected = false
+                )
+            }
+        }
+    }
+}
+
+@Preview(
+    showBackground = true,
+    name = "Account parallax states · Light",
+    widthDp = 420,
+    heightDp = 900
+)
+@Composable
+private fun AccountParallaxLightPreview() {
+    AccountParallaxPreviewContent(themeMode = "light")
+}
+
+@Preview(
+    showBackground = true,
+    name = "Account parallax states · Dark",
+    widthDp = 420,
+    heightDp = 900,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun AccountParallaxDarkPreview() {
+    AccountParallaxPreviewContent(themeMode = "dark")
 }
