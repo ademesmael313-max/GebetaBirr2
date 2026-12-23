@@ -6,6 +6,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gebetabirr.ethiopia.data.local.AppDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
+import com.gebetabirr.ethiopia.data.local.dao.CustomTransactionTagDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoBalanceDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoTransactionDao
 import com.gebetabirr.ethiopia.data.local.dao.PropFirmDao
@@ -279,6 +280,22 @@ object DatabaseModule {
         }
     }
 
+    /** v15 → v16: add local transaction tags/notes and the custom-tag registry. */
+    private val MIGRATION_15_16 = object : Migration(15, 16) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN categoryId TEXT")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN note TEXT")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS custom_transaction_tags (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    name TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -300,7 +317,8 @@ object DatabaseModule {
             MIGRATION_11_12,
             MIGRATION_12_13,
             MIGRATION_13_14,
-            MIGRATION_14_15
+            MIGRATION_14_15,
+            MIGRATION_15_16
         ).build()
     }
 
@@ -309,6 +327,10 @@ object DatabaseModule {
 
     @Provides
     fun provideTransactionDao(db: AppDatabase): TransactionDao = db.transactionDao()
+
+    @Provides
+    fun provideCustomTransactionTagDao(db: AppDatabase): CustomTransactionTagDao =
+        db.customTransactionTagDao()
 
     @Provides
     fun provideSmsReviewDao(db: AppDatabase): SmsReviewDao = db.smsReviewDao()

@@ -106,12 +106,16 @@ fun ReviewSmsScreen(
             initialAmount = item.suggestedAmount,
             initialCounterpartyName = null,
             initialCounterpartyMask = null,
+            customTags = state.customTags,
+            onCreateCustomTag = viewModel::createCustomTransactionTag,
+            onRenameCustomTag = viewModel::renameCustomTransactionTag,
+            onDeleteCustomTag = viewModel::deleteCustomTransactionTag,
             requireTypeSelection = item.suggestedType == null ||
                 item.reason.contains("direction", ignoreCase = true),
             confirmLabel = stringResource(R.string.import_transaction),
-            onConfirm = { bank, type, amount, name, mask ->
+            onConfirm = { bank, type, amount, name, mask, categoryId, note ->
                 snackbarHostState.currentSnackbarData?.dismiss()
-                viewModel.importReviewed(item.id, bank, type, amount, name, mask)
+                viewModel.importReviewed(item.id, bank, type, amount, name, mask, categoryId, note)
                 selectedItem = null
             },
             onDismiss = { selectedItem = null }

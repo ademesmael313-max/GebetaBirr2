@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
+import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 
 @Composable
@@ -43,9 +44,15 @@ fun TransactionCorrectionDialog(
     initialAmount: Double?,
     initialCounterpartyName: String?,
     initialCounterpartyMask: String?,
+    initialCategoryId: String? = null,
+    initialNote: String? = null,
+    customTags: List<CustomTransactionTag> = emptyList(),
+    onCreateCustomTag: (String) -> Unit = {},
+    onRenameCustomTag: (String, String) -> Unit = { _, _ -> },
+    onDeleteCustomTag: (String) -> Unit = {},
     requireTypeSelection: Boolean = false,
     confirmLabel: String,
-    onConfirm: (String, TransactionType, Double, String?, String?) -> Unit,
+    onConfirm: (String, TransactionType, Double, String?, String?, String?, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
     var bankCode by remember(initialBankCode) { mutableStateOf(initialBankCode) }
@@ -62,6 +69,8 @@ fun TransactionCorrectionDialog(
     var counterpartyMask by remember(initialCounterpartyMask) {
         mutableStateOf(initialCounterpartyMask.orEmpty())
     }
+    var categoryId by remember(initialCategoryId) { mutableStateOf(initialCategoryId) }
+    var note by remember(initialNote) { mutableStateOf(initialNote.orEmpty()) }
     var bankMenuExpanded by remember { mutableStateOf(false) }
 
     val amount = amountText.trim().replace(",", "").toDoubleOrNull()
@@ -149,6 +158,18 @@ fun TransactionCorrectionDialog(
                     )
                 }
 
+                GebetaCategoryTagPicker(
+                    selectedCategoryId = categoryId,
+                    note = note,
+                    customTags = customTags,
+                    onCategorySelected = { categoryId = it },
+                    onNoteChanged = { note = it },
+                    onCreateCustomTag = onCreateCustomTag,
+                    onRenameCustomTag = onRenameCustomTag,
+                    onDeleteCustomTag = onDeleteCustomTag,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 OutlinedTextField(
                     value = counterpartyName,
                     onValueChange = { counterpartyName = it },
@@ -175,7 +196,9 @@ fun TransactionCorrectionDialog(
                             type,
                             validAmount,
                             counterpartyName.trim().takeIf { it.isNotEmpty() },
-                            counterpartyMask.trim().takeIf { it.isNotEmpty() }
+                            counterpartyMask.trim().takeIf { it.isNotEmpty() },
+                            categoryId,
+                            note.trim().takeIf { it.isNotEmpty() }
                         )
                     }
                 }

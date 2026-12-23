@@ -2,6 +2,7 @@ package com.gebetabirr.ethiopia.domain.repository
 
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.ParsedSms
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -18,6 +19,15 @@ interface FinanceRepository {
     fun getAccountsByBank(bankCode: String): Flow<List<BankAccount>>
 
     fun getAllTransactions(): Flow<List<BankTransaction>>
+
+    fun observeCustomTransactionTags(): Flow<List<CustomTransactionTag>>
+
+    suspend fun createCustomTransactionTag(name: String): CustomTransactionTag?
+
+    suspend fun renameCustomTransactionTag(id: String, name: String): Boolean
+
+    /** Removes a custom tag and detaches its historical transactions as Uncategorized. */
+    suspend fun deleteCustomTransactionTag(id: String): Boolean
 
     fun getTransactionsByBank(bankCode: String): Flow<List<BankTransaction>>
 
@@ -40,7 +50,9 @@ interface FinanceRepository {
         type: TransactionType,
         amount: Double,
         counterpartyName: String?,
-        counterpartyMask: String?
+        counterpartyMask: String?,
+        categoryId: String? = null,
+        note: String? = null
     )
 
     suspend fun dismissReviewedSms(reviewId: Long)

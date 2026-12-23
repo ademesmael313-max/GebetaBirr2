@@ -118,6 +118,14 @@ interface TransactionDao {
 
     @Query("""
         UPDATE transactions
+        SET categoryId = :categoryId,
+            note = :note
+        WHERE id = :id
+    """)
+    suspend fun updateCategoryAndNote(id: Long, categoryId: String?, note: String?): Int
+
+    @Query("""
+        UPDATE transactions
         SET bankCode = :bankCode,
             accountMask = :accountMask,
             type = :type,
@@ -125,7 +133,9 @@ interface TransactionDao {
             description = :description,
             counterpartyName = :counterpartyName,
             counterpartyMask = :counterpartyMask,
-            accountHolderName = COALESCE(:accountHolderName, accountHolderName)
+            accountHolderName = COALESCE(:accountHolderName, accountHolderName),
+            categoryId = :categoryId,
+            note = :note
         WHERE id = :id
     """)
     suspend fun updateCorrection(
@@ -137,7 +147,9 @@ interface TransactionDao {
         description: String,
         counterpartyName: String?,
         counterpartyMask: String?,
-        accountHolderName: String?
+        accountHolderName: String?,
+        categoryId: String?,
+        note: String?
     ): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

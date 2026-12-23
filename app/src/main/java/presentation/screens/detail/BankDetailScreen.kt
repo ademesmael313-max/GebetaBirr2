@@ -308,6 +308,10 @@ fun BankDetailScreen(
                     transaction = tx,
                     isInternalTransfer = tx.id in state.internalTransferIds,
                     onEdit = { viewModel.updateTransaction(it) },
+                    customTags = state.customTags,
+                    onCreateCustomTag = viewModel::createCustomTransactionTag,
+                    onRenameCustomTag = viewModel::renameCustomTransactionTag,
+                    onDeleteCustomTag = viewModel::deleteCustomTransactionTag,
                     linkedTransferPeerBankCode = state.linkedPeerProviderCodes[tx.id],
                     onUnlinkTransfer = { viewModel.unlinkInternalTransferPair(tx.id) }
                 )

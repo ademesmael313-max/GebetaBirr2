@@ -3,17 +3,21 @@ package com.gebetabirr.ethiopia.data.repository
 import androidx.room.withTransaction
 import com.gebetabirr.ethiopia.data.local.AppDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
+import com.gebetabirr.ethiopia.data.local.dao.CustomTransactionTagDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
 import com.gebetabirr.ethiopia.data.local.entity.BankAccountEntity
+import com.gebetabirr.ethiopia.data.local.entity.CustomTransactionTagEntity
 import com.gebetabirr.ethiopia.data.local.entity.SmsReviewEntity
 import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.data.sms.EthiopianSmsParser
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.ParsedSms
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
+import com.gebetabirr.ethiopia.domain.model.TransactionCategoryIds
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.domain.util.InternalTransferMatcher
@@ -32,6 +36,7 @@ class FinanceRepositoryImpl @Inject constructor(
     private val database: AppDatabase,
     private val accountDao: BankAccountDao,
     private val transactionDao: TransactionDao,
+    private val customTagDao: CustomTransactionTagDao,
     private val smsReviewDao: SmsReviewDao,
     private val smsParser: EthiopianSmsParser
 ) : FinanceRepository {
@@ -86,6 +91,46 @@ class FinanceRepositoryImpl @Inject constructor(
     override fun getAllTransactions(): Flow<List<BankTransaction>> =
         transactionDao.getAllTransactions().map { list -> list.map { it.toDomain() } }
 
+    override fun observeCustomTransactionTags(): Flow<List<CustomTransactionTag>> =
+        customTagDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun createCustomTransactionTag(name: String): CustomTransactionTag? {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty() || cleanName.length > TransactionCategoryIds.MAX_CUSTOM_NAME_LENGTH) {
+            return null
+        }
+        return database.withTransaction {
+            if (customTagDao.hasName(cleanName)) return@withTransaction null
+            val entity = CustomTransactionTagEntity(
+                id = TransactionCategoryIds.CUSTOM_PREFIX + UUID.randomUUID().toString(),
+                name = cleanName
+            )
+            customTagDao.insert(entity)
+            entity.toDomain()
+        }
+    }
+
+    override suspend fun renameCustomTransactionTag(id: String, name: String): Boolean {
+        val cleanName = name.trim()
+        if (!id.startsWith(TransactionCategoryIds.CUSTOM_PREFIX) || cleanName.isEmpty() ||
+            cleanName.length > TransactionCategoryIds.MAX_CUSTOM_NAME_LENGTH
+        ) return false
+        return database.withTransaction {
+            if (customTagDao.getById(id) == null || customTagDao.hasOtherName(cleanName, id)) {
+                return@withTransaction false
+            }
+            customTagDao.rename(id, cleanName) > 0
+        }
+    }
+
+    override suspend fun deleteCustomTransactionTag(id: String): Boolean = database.withTransaction {
+        if (!id.startsWith(TransactionCategoryIds.CUSTOM_PREFIX) || customTagDao.getById(id) == null) {
+            return@withTransaction false
+        }
+        customTagDao.clearCategoryFromTransactions(id)
+        customTagDao.deleteById(id) > 0
+    }
+
     override fun getTransactionsByBank(bankCode: String): Flow<List<BankTransaction>> =
         transactionDao.getTransactionsByBank(bankCode).map { list -> list.map { it.toDomain() } }
 
@@ -132,7 +177,9 @@ class FinanceRepositoryImpl @Inject constructor(
         type: TransactionType,
         amount: Double,
         counterpartyName: String?,
-        counterpartyMask: String?
+        counterpartyMask: String?,
+        categoryId: String?,
+        note: String?
     ) {
         transactionInsertMutex.withLock {
             val undoSnapshot = database.withTransaction {
@@ -147,6 +194,8 @@ class FinanceRepositoryImpl @Inject constructor(
                 val cleanedMask = counterpartyMask?.trim()?.takeIf { it.isNotEmpty() }
                 val accountHolderName = smsParser.extractAccountHolderName(pending.body)
                 val existing = transactionDao.findBySmsMessage(pending.body, pending.timestamp)
+                val resolvedCategoryId = normalizeCategoryId(categoryId ?: existing?.categoryId)
+                val normalizedNote = normalizeNote(note ?: existing?.note)
                 val previousTransferPeers = existing?.let { original ->
                     original.linkedTransferGroupId?.let { groupId ->
                         transactionDao.getTransactionsInTransferGroup(groupId)
@@ -167,7 +216,9 @@ class FinanceRepositoryImpl @Inject constructor(
                         description = description,
                         counterpartyName = cleanedName,
                         counterpartyMask = cleanedMask,
-                        accountHolderName = accountHolderName
+                        accountHolderName = accountHolderName,
+                        categoryId = resolvedCategoryId,
+                        note = normalizedNote
                     )
                     null
                 } else {
@@ -183,7 +234,9 @@ class FinanceRepositoryImpl @Inject constructor(
                             runningBalance = null,
                             counterpartyName = cleanedName,
                             counterpartyMask = cleanedMask,
-                            accountHolderName = accountHolderName
+                            accountHolderName = accountHolderName,
+                            categoryId = resolvedCategoryId,
+                            note = normalizedNote
                         )
                     )
                 }
@@ -232,7 +285,19 @@ class FinanceRepositoryImpl @Inject constructor(
     override suspend fun updateTransaction(transaction: BankTransaction) {
         database.withTransaction {
             val original = transactionDao.getById(transaction.id)
-            original?.linkedTransferGroupId?.let { transactionDao.unlinkTransferGroup(it) }
+            val correctionAffectsTransferMatch = original != null && (
+                original.bankCode != transaction.bankCode ||
+                    original.type != transaction.type.name ||
+                    original.amount != transaction.amount ||
+                    original.description != transaction.description ||
+                    original.counterpartyName != transaction.counterpartyName ||
+                    original.counterpartyMask != transaction.counterpartyMask
+                )
+            if (correctionAffectsTransferMatch) {
+                original?.linkedTransferGroupId?.let { transactionDao.unlinkTransferGroup(it) }
+            }
+            val resolvedCategoryId = normalizeCategoryId(transaction.categoryId)
+            val normalizedNote = normalizeNote(transaction.note)
             val accountRows = accountDao.getAccountsByBankOnce(transaction.bankCode)
             val canonical = chooseCanonicalAccount(accountRows)
             val accountMask = canonical?.accountMask ?: if (original?.bankCode == transaction.bankCode) {
@@ -249,7 +314,9 @@ class FinanceRepositoryImpl @Inject constructor(
                 description = transaction.description,
                 counterpartyName = transaction.counterpartyName,
                 counterpartyMask = transaction.counterpartyMask,
-                accountHolderName = transaction.accountHolderName
+                accountHolderName = transaction.accountHolderName,
+                categoryId = resolvedCategoryId,
+                note = normalizedNote
             )
             smsReviewDao.deleteMatching(transaction.smsBody, transaction.timestamp)
         }
@@ -687,7 +754,9 @@ class FinanceRepositoryImpl @Inject constructor(
             counterpartyMask = transaction.counterpartyMask,
             accountHolderName = transaction.accountHolderName,
             linkedTransferGroupId = transaction.linkedTransferGroupId,
-            isInternalTransfer = transaction.isInternalTransfer
+            isInternalTransfer = transaction.isInternalTransfer,
+            categoryId = normalizeCategoryId(transaction.categoryId),
+            note = normalizeNote(transaction.note)
         )
         insertTransactionIfNew(entity)
     }
@@ -703,6 +772,7 @@ class FinanceRepositoryImpl @Inject constructor(
 
     override suspend fun deleteAllData() {
         transactionDao.deleteAll()
+        customTagDao.deleteAll()
         accountDao.deleteAll()
         smsReviewDao.deleteAll()
     }
@@ -714,6 +784,27 @@ class FinanceRepositoryImpl @Inject constructor(
 
     override suspend fun getAccountSnapshot(): List<BankAccount> =
         oneAccountPerBank(accountDao.getAllAccountsOnce()).map { it.toDomain() }
+
+    private suspend fun normalizeCategoryId(categoryId: String?): String? {
+        val candidate = categoryId?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        return when {
+            candidate == TransactionCategoryIds.UNCATEGORIZED -> null
+            candidate in TransactionCategoryIds.defaultIds -> candidate
+            candidate.startsWith(TransactionCategoryIds.CUSTOM_PREFIX) &&
+                customTagDao.getById(candidate) != null -> candidate
+            else -> null
+        }
+    }
+
+    private fun normalizeNote(note: String?): String? = note
+        ?.trim()
+        ?.take(TransactionCategoryIds.MAX_NOTE_LENGTH)
+        ?.takeIf(String::isNotEmpty)
+
+    private fun CustomTransactionTagEntity.toDomain() = CustomTransactionTag(
+        id = id,
+        name = name
+    )
 
     private fun BankAccountEntity.toDomain() = BankAccount(
         id = id,
@@ -755,6 +846,8 @@ class FinanceRepositoryImpl @Inject constructor(
         counterpartyMask = counterpartyMask,
         accountHolderName = accountHolderName ?: smsParser.extractAccountHolderName(smsBody.ifBlank { description }),
         linkedTransferGroupId = linkedTransferGroupId,
-        isInternalTransfer = isInternalTransfer
+        isInternalTransfer = isInternalTransfer,
+        categoryId = categoryId,
+        note = note
     )
 }

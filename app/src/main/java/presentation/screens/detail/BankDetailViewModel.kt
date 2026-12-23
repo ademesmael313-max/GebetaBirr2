@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.domain.util.FinancialInsights
@@ -25,6 +26,7 @@ data class DetailUiState(
     val accounts: List<BankAccount> = emptyList(),
     val selectedAccount: BankAccount? = null,
     val transactions: List<BankTransaction> = emptyList(),
+    val customTags: List<CustomTransactionTag> = emptyList(),
     val internalTransferIds: Set<Long> = emptySet(),
     val linkedPeerProviderCodes: Map<Long, String> = emptyMap(),
     val monthCredit: Double = 0.0,
@@ -56,8 +58,9 @@ class BankDetailViewModel @Inject constructor(
                 repository.getAccountsByBank(bankCode),
                 repository.getTransactionsByBank(bankCode),
                 repository.getAllTransactions(),
+                repository.observeCustomTransactionTags(),
                 prefs.areBalancesHidden
-            ) { accounts, transactions, allTransactions, hidden ->
+            ) { accounts, transactions, allTransactions, customTags, hidden ->
                 val internalTransferIds = FinancialInsights.internalTransferIds(allTransactions)
                 val cal = Calendar.getInstance()
                 cal.set(Calendar.DAY_OF_MONTH, 1)
@@ -83,6 +86,7 @@ class BankDetailViewModel @Inject constructor(
                         accounts.firstOrNull { it.id == selectedId }
                     } ?: if (accountId == null) accounts.firstOrNull() else null,
                     transactions = transactions,
+                    customTags = customTags,
                     internalTransferIds = internalTransferIds,
                     linkedPeerProviderCodes =
                         InternalTransferMatcher.linkedPeerProviderCodes(allTransactions),
@@ -100,6 +104,18 @@ class BankDetailViewModel @Inject constructor(
 
     fun updateTransaction(transaction: BankTransaction) {
         viewModelScope.launch { repository.updateTransaction(transaction) }
+    }
+
+    fun createCustomTransactionTag(name: String) {
+        viewModelScope.launch { repository.createCustomTransactionTag(name) }
+    }
+
+    fun renameCustomTransactionTag(id: String, name: String) {
+        viewModelScope.launch { repository.renameCustomTransactionTag(id, name) }
+    }
+
+    fun deleteCustomTransactionTag(id: String) {
+        viewModelScope.launch { repository.deleteCustomTransactionTag(id) }
     }
 
     fun unlinkInternalTransferPair(transactionId: Long) {

@@ -24,5 +24,9 @@ data class TransactionEntity(
     /** Shared ID for an explicitly user-linked debit/credit pair. */
     val linkedTransferGroupId: String? = null,
     /** Null = use the conservative matcher; false = user declined/unlinked; true = internal. */
-    val isInternalTransfer: Boolean? = null
+    val isInternalTransfer: Boolean? = null,
+    /** Stable built-in ID or custom tag ID; null means Uncategorized. */
+    val categoryId: String? = null,
+    /** Optional user-authored local note. */
+    val note: String? = null
 )

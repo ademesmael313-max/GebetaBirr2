@@ -3,6 +3,7 @@ package com.gebetabirr.ethiopia.presentation.screens.review
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
+import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
@@ -11,11 +12,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ReviewSmsUiState(
-    val items: List<SmsReviewItem> = emptyList()
+    val items: List<SmsReviewItem> = emptyList(),
+    val customTags: List<CustomTransactionTag> = emptyList()
 )
 
 @HiltViewModel
@@ -35,9 +38,11 @@ class ReviewSmsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            repository.getSmsReviewQueue().collect { items ->
-                _uiState.value = ReviewSmsUiState(items)
-            }
+            combine(
+                repository.getSmsReviewQueue(),
+                repository.observeCustomTransactionTags()
+            ) { items, tags -> ReviewSmsUiState(items, tags) }
+                .collect { state -> _uiState.value = state }
         }
     }
 
@@ -47,7 +52,9 @@ class ReviewSmsViewModel @Inject constructor(
         type: TransactionType,
         amount: Double,
         counterpartyName: String?,
-        counterpartyMask: String?
+        counterpartyMask: String?,
+        categoryId: String?,
+        note: String?
     ) {
         enqueueReviewMutation {
             repository.importReviewedSms(
@@ -56,7 +63,9 @@ class ReviewSmsViewModel @Inject constructor(
                 type = type,
                 amount = amount,
                 counterpartyName = counterpartyName,
-                counterpartyMask = counterpartyMask
+                counterpartyMask = counterpartyMask,
+                categoryId = categoryId,
+                note = note
             )
         }
     }
@@ -81,6 +90,18 @@ class ReviewSmsViewModel @Inject constructor(
 
     fun dismiss(itemId: Long) {
         enqueueReviewMutation { repository.dismissReviewedSms(itemId) }
+    }
+
+    fun createCustomTransactionTag(name: String) {
+        viewModelScope.launch { repository.createCustomTransactionTag(name) }
+    }
+
+    fun renameCustomTransactionTag(id: String, name: String) {
+        viewModelScope.launch { repository.renameCustomTransactionTag(id, name) }
+    }
+
+    fun deleteCustomTransactionTag(id: String) {
+        viewModelScope.launch { repository.deleteCustomTransactionTag(id) }
     }
 
     fun undoLastReviewAction(itemId: Long) {

@@ -50,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.presentation.components.GebetaCategoryBreakdownCard
+import com.gebetabirr.ethiopia.presentation.components.GebetaCategoryFilterRail
 import com.gebetabirr.ethiopia.presentation.components.GebetaTransferPairCard
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
 import com.gebetabirr.ethiopia.presentation.components.staggeredEntrance
@@ -70,6 +72,7 @@ fun TransactionsScreen(
             .toList()
     }
     val providerListState = rememberLazyListState()
+    val transactionListState = rememberLazyListState()
     val clearSearchDescription = stringResource(R.string.transactions_clear_search)
     val transferSuggestions = remember(state.transferSuggestions, state.recentlyLinkedSuggestion) {
         val feedback = state.recentlyLinkedSuggestion
@@ -92,6 +95,19 @@ fun TransactionsScreen(
         }
     }
 
+    LaunchedEffect(state.categoryFilter, providerCodes, transferSuggestions.size) {
+        if (state.categoryFilter != null) {
+            val firstTransactionIndex =
+                6 + (if (providerCodes.isNotEmpty()) 1 else 0) + transferSuggestions.size
+            val targetIndex = if (state.filteredTransactions.isEmpty()) {
+                firstTransactionIndex - 1
+            } else {
+                firstTransactionIndex
+            }
+            transactionListState.animateScrollToItem(targetIndex)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -111,6 +127,7 @@ fun TransactionsScreen(
         }
     ) { padding ->
         LazyColumn(
+            state = transactionListState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -162,6 +179,15 @@ fun TransactionsScreen(
                 )
             }
 
+            item(key = "transactions-category-filter", contentType = "category-filter-rail") {
+                GebetaCategoryFilterRail(
+                    selectedCategoryId = state.categoryFilter,
+                    customTags = state.customTags,
+                    onCategorySelected = viewModel::setCategoryFilter,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                )
+            }
+
             if (providerCodes.isNotEmpty()) {
                 item(key = "transactions-provider-filters", contentType = "provider-filters") {
                     LazyRow(
@@ -189,6 +215,16 @@ fun TransactionsScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "transactions-category-breakdown", contentType = "category-breakdown") {
+                GebetaCategoryBreakdownCard(
+                    items = state.monthlyCategoryBreakdown,
+                    customTags = state.customTags,
+                    isBalanceHidden = state.isBalanceHidden,
+                    onCategoryClick = viewModel::setCategoryFilter,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
 
             item(key = "transactions-sort", contentType = "sort-toggle") {
@@ -264,6 +300,10 @@ fun TransactionsScreen(
                     transaction = transaction,
                     isInternalTransfer = transaction.id in state.internalTransferIds,
                     onEdit = viewModel::updateTransaction,
+                    customTags = state.customTags,
+                    onCreateCustomTag = viewModel::createCustomTransactionTag,
+                    onRenameCustomTag = viewModel::renameCustomTransactionTag,
+                    onDeleteCustomTag = viewModel::deleteCustomTransactionTag,
                     linkedTransferPeerBankCode = state.linkedPeerProviderCodes[transaction.id],
                     onUnlinkTransfer = {
                         viewModel.unlinkInternalTransferPair(transaction.id)
