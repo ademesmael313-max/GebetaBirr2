@@ -3,12 +3,14 @@ package com.gebetabirr.ethiopia.data.local
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
+import com.gebetabirr.ethiopia.data.local.dao.CustomTransactionTagDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoBalanceDao
 import com.gebetabirr.ethiopia.data.local.dao.CryptoTransactionDao
 import com.gebetabirr.ethiopia.data.local.dao.PropFirmDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
 import com.gebetabirr.ethiopia.data.local.entity.BankAccountEntity
+import com.gebetabirr.ethiopia.data.local.entity.CustomTransactionTagEntity
 import com.gebetabirr.ethiopia.data.local.entity.CryptoBalanceEntity
 import com.gebetabirr.ethiopia.data.local.entity.CryptoTransactionEntity
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmAccountEntity
@@ -21,6 +23,7 @@ import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
     entities = [
         BankAccountEntity::class,
         TransactionEntity::class,
+        CustomTransactionTagEntity::class,
         SmsReviewEntity::class,
         CryptoBalanceEntity::class,
         CryptoTransactionEntity::class,
@@ -28,12 +31,13 @@ import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
         PropFirmEventEntity::class,
         PropFirmPaymentEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun bankAccountDao(): BankAccountDao
     abstract fun transactionDao(): TransactionDao
+    abstract fun customTransactionTagDao(): CustomTransactionTagDao
     abstract fun smsReviewDao(): SmsReviewDao
     abstract fun cryptoBalanceDao(): CryptoBalanceDao
     abstract fun cryptoTransactionDao(): CryptoTransactionDao

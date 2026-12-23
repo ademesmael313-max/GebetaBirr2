@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
 import com.gebetabirr.ethiopia.presentation.theme.DebitRed
@@ -64,6 +65,10 @@ fun TransactionItem(
     modifier: Modifier = Modifier,
     isInternalTransfer: Boolean = false,
     onEdit: ((BankTransaction) -> Unit)? = null,
+    customTags: List<CustomTransactionTag> = emptyList(),
+    onCreateCustomTag: ((String) -> Unit)? = null,
+    onRenameCustomTag: ((String, String) -> Unit)? = null,
+    onDeleteCustomTag: ((String) -> Unit)? = null,
     spotlightOnLaunch: Boolean = false,
     linkedTransferPeerBankCode: String? = null,
     onUnlinkTransfer: (() -> Unit)? = null
@@ -124,6 +129,34 @@ fun TransactionItem(
                         .heightIn(max = 400.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
+                    Text(
+                        text = stringResource(R.string.transaction_category),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    GebetaCategoryTagBadge(
+                        categoryId = transaction.categoryId,
+                        customTags = customTags,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                    if (!transaction.note.isNullOrBlank()) {
+                        Text(
+                            text = stringResource(R.string.transaction_note),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = transaction.note.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.full_sms_message),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                    )
                     SelectionContainer {
                         Text(
                             text = fullMessage,
@@ -159,15 +192,23 @@ fun TransactionItem(
             initialAmount = transaction.amount,
             initialCounterpartyName = transaction.counterpartyName,
             initialCounterpartyMask = transaction.counterpartyMask,
+            initialCategoryId = transaction.categoryId,
+            initialNote = transaction.note,
+            customTags = customTags,
+            onCreateCustomTag = onCreateCustomTag ?: {},
+            onRenameCustomTag = onRenameCustomTag ?: { _, _ -> },
+            onDeleteCustomTag = onDeleteCustomTag ?: {},
             confirmLabel = stringResource(R.string.edit_transaction),
-            onConfirm = { bankCode, type, amount, name, mask ->
+            onConfirm = { bankCode, type, amount, name, mask, categoryId, note ->
                 onEdit(
                     transaction.copy(
                         bankCode = bankCode,
                         type = type,
                         amount = amount,
                         counterpartyName = name,
-                        counterpartyMask = mask
+                        counterpartyMask = mask,
+                        categoryId = categoryId,
+                        note = note
                     )
                 )
                 showEditDialog = false
@@ -302,6 +343,29 @@ fun TransactionItem(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.padding(top = 4.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GebetaCategoryTagBadge(
+                            categoryId = transaction.categoryId,
+                            customTags = customTags
+                        )
+                        if (!transaction.note.isNullOrBlank()) {
+                            Text(
+                                text = stringResource(
+                                    R.string.transaction_note_preview,
+                                    transaction.note.orEmpty()
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
