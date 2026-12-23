@@ -458,7 +458,43 @@ class PropFirmEmailClassifierTest {
             "EQUITY_EDGE",
             registry.fromSenderEmail("support@equityedge.io")?.code
         )
-        assertEquals("Equity Edge", registry.displayName("EQUITY_EDGE"))
+        assertEquals(
+            com.gebetabirr.ethiopia.R.string.prop_firm_name_equity_edge,
+            registry.fromCode("EQUITY_EDGE")?.displayNameResId
+        )
+    }
+
+    @Test
+    fun `logo lookup remains null when no firm asset has cleared redistribution`() {
+        val registry = com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+
+        assertNull(registry.logoResIdForFirmId("fundednext"))
+        assertNull(registry.logoResIdForSenderDomain("mail.FUNDEDNEXT.com"))
+        assertNull(registry.logoResIdForSenderEmail("support@fundednext.com"))
+        assertNull(registry.logoResIdForFirmId("not-a-registered-firm"))
+        assertNull(registry.logoResIdForSenderDomain("unknown.example"))
+        assertTrue(registry.all().all { it.logoResId == null })
+        assertEquals(
+            com.gebetabirr.ethiopia.R.string.prop_firm_unknown_name,
+            registry.displayNameResId("unregistered")
+        )
+    }
+
+    @Test
+    fun `alpha trader and alpha funded domains remain distinct`() {
+        val registry = com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+
+        assertEquals("ALPHA_TRADER", registry.fromSenderEmail("mail@alphatraderfutures.com")?.code)
+        assertEquals("ALPHA_FUNDED", registry.fromSenderEmail("mail@alphafunded.com")?.code)
+    }
+
+    @Test
+    fun `FundingPips Ultra and Funded Pips retain separate registry entries`() {
+        val registry = com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+
+        assertEquals("FUNDINGPIPS", registry.fromSenderEmail("mail@fundingpips.com")?.code)
+        assertEquals("FUNDINGPIPS_ULTRA", registry.fromSenderEmail("mail@fundingpipsultra.com")?.code)
+        assertEquals("FUNDED_PIPS", registry.fromSenderEmail("mail@fundedpips.com")?.code)
     }
 
     @Test

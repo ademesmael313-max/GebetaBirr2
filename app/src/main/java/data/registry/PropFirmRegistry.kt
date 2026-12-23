@@ -1,5 +1,9 @@
 package com.gebetabirr.ethiopia.data.registry
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import com.gebetabirr.ethiopia.R
+
 /**
  * A proprietary-trading firm whose transactional email GebetaBirr can recognise.
  *
@@ -9,19 +13,19 @@ package com.gebetabirr.ethiopia.data.registry
  */
 data class PropFirmInfo(
     val code: String,
-    val displayName: String,
+    @StringRes val displayNameResId: Int,
     /** Domains owned by the firm. Matched against the sender's domain, never against the body. */
     val senderDomains: List<String>,
     /** Lower-case fragments that must never appear in a subject for it to count as transactional. */
     val marketingSubjectFragments: List<String> = defaultMarketingFragments(),
-    /**
-     * Short mark drawn on the firm's tile, e.g. "FP" or "5%". The firms' own artwork is
-     * trademarked and cannot be bundled, so each firm is identified by a monogram in its own
-     * brand colour instead of an approximated logo.
-     */
-    val monogram: String = displayName.take(2).uppercase(),
-    /** Brand colour the tile and the monogram are drawn in. */
-    val brandColorHex: String = "#5E6A75"
+    /** Short mark used as a fallback if no bundled logo is available. */
+    val monogram: String = code.take(2).uppercase(),
+    /** Brand colour the tile and fallback monogram are drawn in. */
+    val brandColorHex: String = "#5E6A75",
+    /** Verified, permitted-to-bundle logo asset; null deliberately keeps the brand-colour monogram. */
+    @DrawableRes val logoResId: Int? = null,
+    /** Optional background for a transparent mark, chosen to preserve its native contrast. */
+    val logoBackgroundColorHex: String? = null
 )
 
 private fun defaultMarketingFragments() = listOf(
@@ -37,163 +41,171 @@ object PropFirmRegistry {
     private val defaultFirms = listOf(
         PropFirmInfo(
             code = "FUNDINGPIPS",
-            displayName = "FundingPips",
+            displayNameResId = R.string.prop_firm_name_fundingpips,
             senderDomains = listOf("fundingpips.com"),
             monogram = "FP",
-            brandColorHex = "#1B5AF0"
+            brandColorHex = "#1B5AF0",
         ),
         PropFirmInfo(
             code = "FTMO",
-            displayName = "FTMO",
+            displayNameResId = R.string.prop_firm_name_ftmo,
             senderDomains = listOf("ftmo.com"),
             monogram = "FTMO",
-            brandColorHex = "#0E2A47"
+            brandColorHex = "#0E2A47",
         ),
         PropFirmInfo(
             code = "ALPHA_TRADER",
-            displayName = "Alpha Trader / Alpha Funded",
+            displayNameResId = R.string.prop_firm_name_alpha_trader,
+            // Keep these domains distinct from the separately registered Alpha Funded brand.
             senderDomains = listOf("alphatraderfutures.com", "alphatraderfirm.com"),
             monogram = "AT",
             brandColorHex = "#F5A623"
         ),
         PropFirmInfo(
+            code = "ALPHA_FUNDED",
+            displayNameResId = R.string.prop_firm_name_alpha_funded,
+            senderDomains = listOf("alphafunded.com"),
+            monogram = "AF",
+            brandColorHex = "#33384F"
+        ),
+        PropFirmInfo(
             code = "THE5ERS",
-            displayName = "The5ers",
+            displayNameResId = R.string.prop_firm_name_the5ers,
             senderDomains = listOf("the5ers.com"),
             monogram = "5%",
-            brandColorHex = "#0B6E4F"
+            brandColorHex = "#0B6E4F",
         ),
         PropFirmInfo(
             code = "FUNDEDNEXT",
-            displayName = "FundedNext",
+            displayNameResId = R.string.prop_firm_name_fundednext,
             senderDomains = listOf("fundednext.com"),
             monogram = "FN",
             brandColorHex = "#7C3AED"
         ),
         PropFirmInfo(
             code = "FUNDINGPIPS_ULTRA",
-            displayName = "FundingPips Ultra",
+            displayNameResId = R.string.prop_firm_name_fundingpips_ultra,
             senderDomains = listOf("fundingpipsultra.com"),
             monogram = "FP+",
             brandColorHex = "#0A2C8C"
         ),
         PropFirmInfo(
             code = "FUNDED_PIPS",
-            displayName = "FundedPips",
+            displayNameResId = R.string.prop_firm_name_funded_pips,
             senderDomains = listOf("fundedpips.com"),
             monogram = "FPd",
             brandColorHex = "#12694A"
         ),
         PropFirmInfo(
             code = "ALPHA_CAPITAL_GROUP",
-            displayName = "Alpha Capital Group",
+            displayNameResId = R.string.prop_firm_name_alpha_capital_group,
             senderDomains = listOf("alphacapitalgroup.uk", "alphacapitalgroup.com"),
             monogram = "AC",
-            brandColorHex = "#123A6B"
+            brandColorHex = "#123A6B",
         ),
         PropFirmInfo(
             code = "BRIGHT_FUNDED",
-            displayName = "BrightFunded",
+            displayNameResId = R.string.prop_firm_name_brightfunded,
             senderDomains = listOf("brightfunded.com"),
             monogram = "BF",
-            brandColorHex = "#E0A800"
+            brandColorHex = "#E0A800",
         ),
         PropFirmInfo(
             code = "INSTANT_FUNDING",
-            displayName = "Instant Funding",
+            displayNameResId = R.string.prop_firm_name_instant_funding,
             senderDomains = listOf("instantfunding.com"),
             monogram = "IF",
-            brandColorHex = "#0E7C86"
+            brandColorHex = "#0E7C86",
         ),
         PropFirmInfo(
             code = "FUNDED_TRADING_PLUS",
-            displayName = "Funded Trading Plus",
+            displayNameResId = R.string.prop_firm_name_funded_trading_plus,
             senderDomains = listOf("fundedtradingplus.com"),
             monogram = "F+",
-            brandColorHex = "#B02A37"
+            brandColorHex = "#B02A37",
         ),
         PropFirmInfo(
             code = "E8_MARKETS",
-            displayName = "E8 Markets",
+            displayNameResId = R.string.prop_firm_name_e8_markets,
             senderDomains = listOf("e8markets.com"),
             monogram = "E8",
-            brandColorHex = "#0F172A"
+            brandColorHex = "#0F172A",
         ),
         PropFirmInfo(
             code = "MENT_FUNDING",
-            displayName = "Ment Funding",
+            displayNameResId = R.string.prop_firm_name_ment_funding,
             senderDomains = listOf("mentfunding.com"),
             monogram = "MF",
-            brandColorHex = "#1F6FEB"
+            brandColorHex = "#1F6FEB",
         ),
         PropFirmInfo(
             code = "FUNDING_TICKS",
-            displayName = "FundingTicks",
+            displayNameResId = R.string.prop_firm_name_funding_ticks,
             senderDomains = listOf("fundingticks.com"),
             monogram = "FT",
             brandColorHex = "#1D4ED8"
         ),
         PropFirmInfo(
             code = "GOAT_FUNDED",
-            displayName = "Goat Funded Trader",
+            displayNameResId = R.string.prop_firm_name_goat_funded,
             senderDomains = listOf("goatfundedtrader.com"),
             monogram = "GF",
-            brandColorHex = "#374151"
+            brandColorHex = "#374151",
         ),
         PropFirmInfo(
             code = "BLUEBERRY_FUND",
-            displayName = "Blueberry Funded",
+            displayNameResId = R.string.prop_firm_name_blueberry_funded,
             senderDomains = listOf("blueberryfunded.com"),
             monogram = "BB",
-            brandColorHex = "#1E40AF"
+            brandColorHex = "#1E40AF",
         ),
         PropFirmInfo(
             code = "HYRO_TRAILER",
-            displayName = "HYRO Trader",
+            displayNameResId = R.string.prop_firm_name_hyro_trader,
             senderDomains = listOf("hyrotrader.com"),
             monogram = "HY",
-            brandColorHex = "#0891B2"
+            brandColorHex = "#0891B2",
         ),
         PropFirmInfo(
             code = "FINTONEI",
-            displayName = "Fintokei",
+            displayNameResId = R.string.prop_firm_name_fintokei,
             senderDomains = listOf("fintokei.com"),
             monogram = "FK",
-            brandColorHex = "#C2410C"
+            brandColorHex = "#C2410C",
         ),
         PropFirmInfo(
             code = "REDXFUNDED",
-            displayName = "RedXFunder",
+            displayNameResId = R.string.prop_firm_name_redxfunder,
             senderDomains = listOf("redxfunder.com", "redxfunded.com"),
             monogram = "RX",
             brandColorHex = "#DC2626"
         ),
         PropFirmInfo(
             code = "OANDA_PROP_TRADER",
-            displayName = "OANDA Prop Trader",
+            displayNameResId = R.string.prop_firm_name_oanda_prop_trader,
             senderDomains = listOf("oanda.com"),
             monogram = "OA",
             brandColorHex = "#0B5FFF"
         ),
         PropFirmInfo(
             code = "GFT_FUNDING",
-            displayName = "GFT Funding",
+            displayNameResId = R.string.prop_firm_name_gft_funding,
             senderDomains = listOf("gftfunding.com"),
             monogram = "GFT",
             brandColorHex = "#047857"
         ),
         PropFirmInfo(
             code = "EQUITY_EDGE",
-            displayName = "Equity Edge",
+            displayNameResId = R.string.prop_firm_name_equity_edge,
             // equityedge.io is the client area/support domain; equityedge.co.uk carries the
             // marketing mail. Both are the same firm, so both must resolve.
             senderDomains = listOf("equityedge.io", "equityedge.co.uk"),
             monogram = "EE",
-            brandColorHex = "#6D28D9"
+            brandColorHex = "#6D28D9",
         ),
         PropFirmInfo(
             code = "FUNDED_TRADER_EN",
-            displayName = "FundedTrader",
+            displayNameResId = R.string.prop_firm_name_funded_trader,
             senderDomains = listOf("fundedtrader.com", "fundedtrader.io"),
             monogram = "FDE",
             brandColorHex = "#334155"
@@ -207,15 +219,18 @@ object PropFirmRegistry {
     }
 
     private val byCode: Map<String, PropFirmInfo> =
-        defaultFirms.associateBy { it.code }
+        defaultFirms.associateBy { it.code.uppercase() }
 
-    private val byDisplayName: Map<String, PropFirmInfo> =
-        defaultFirms.associateBy { it.displayName.lowercase() }
+    fun fromSenderEmail(email: String): PropFirmInfo? =
+        fromSenderDomain(email.substringAfterLast('@', ""))
 
-    fun fromSenderEmail(email: String): PropFirmInfo? {
-        val domain = email.substringAfterLast('@', "")
+    /** Resolve an exact or sub-domain sender host, case-insensitively. */
+    fun fromSenderDomain(senderDomain: String): PropFirmInfo? {
+        val domain = senderDomain.substringAfterLast('@', senderDomain)
             .substringBefore('>')
             .trim()
+            .trimStart('@', '.')
+            .trimEnd('.')
             .lowercase()
         if (domain.isEmpty()) return null
 
@@ -228,11 +243,22 @@ object PropFirmRegistry {
             ?.value
     }
 
-    fun fromCode(code: String): PropFirmInfo? = byCode[code]
+    fun fromCode(code: String): PropFirmInfo? = byCode[code.trim().uppercase()]
 
-    fun fromDisplayName(name: String): PropFirmInfo? = byDisplayName[name.lowercase()]
+    @StringRes
+    fun displayNameResId(firmId: String): Int =
+        fromCode(firmId)?.displayNameResId ?: R.string.prop_firm_unknown_name
+
+    @DrawableRes
+    fun logoResIdForFirmId(firmId: String): Int? = fromCode(firmId)?.logoResId
+
+    @DrawableRes
+    fun logoResIdForSenderDomain(senderDomain: String): Int? =
+        fromSenderDomain(senderDomain)?.logoResId
+
+    @DrawableRes
+    fun logoResIdForSenderEmail(senderEmail: String): Int? =
+        fromSenderEmail(senderEmail)?.logoResId
 
     fun all(): List<PropFirmInfo> = defaultFirms
-
-    fun displayName(code: String): String = byCode[code]?.displayName ?: code
 }

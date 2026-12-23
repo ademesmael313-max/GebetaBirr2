@@ -136,21 +136,22 @@ fun BreakevenCard(
             }
             insights.bestPayoutUsd?.let { best ->
                 insights.bestPayoutFirm?.let { firm ->
+                    val firmName = stringResource(PropFirmRegistry.displayNameResId(firm))
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        GebetaFirmMonogramTile(firmCode = firm, staggerIndex = 0, size = 22.dp)
+                        GebetaPropFirmLogo(firmCode = firm, staggerIndex = 0, size = 22.dp)
                         Spacer(Modifier.width(7.dp))
                         GebetaPrivacyBalanceText(
                             text = stringResource(
                                 R.string.prop_firm_best_payout,
                                 money(best),
-                                PropFirmRegistry.displayName(firm)
+                                firmName
                             ),
                             isHidden = isHidden,
                             hiddenPlaceholder = stringResource(
                                 R.string.prop_firm_best_payout,
                                 hiddenAmount,
-                                PropFirmRegistry.displayName(firm)
+                                firmName
                             ),
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -251,7 +252,7 @@ private fun FirmRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(16.dp)
             )
-            GebetaFirmMonogramTile(
+            GebetaPropFirmLogo(
                 firmCode = firm.firmCode,
                 staggerIndex = rank - 1,
                 size = 34.dp
@@ -259,7 +260,7 @@ private fun FirmRow(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    PropFirmRegistry.displayName(firm.firmCode),
+                    stringResource(PropFirmRegistry.displayNameResId(firm.firmCode)),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -455,7 +456,7 @@ fun PayoutWindowCard(windows: List<PropFirmPayoutWindow>) {
                         Spacer(Modifier.width(19.dp))
                     }
                     Spacer(Modifier.width(7.dp))
-                    GebetaFirmMonogramTile(
+                    GebetaPropFirmLogo(
                         firmCode = window.firmCode,
                         staggerIndex = index,
                         size = 32.dp
@@ -463,7 +464,7 @@ fun PayoutWindowCard(windows: List<PropFirmPayoutWindow>) {
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            PropFirmRegistry.displayName(window.firmCode),
+                            stringResource(PropFirmRegistry.displayNameResId(window.firmCode)),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
