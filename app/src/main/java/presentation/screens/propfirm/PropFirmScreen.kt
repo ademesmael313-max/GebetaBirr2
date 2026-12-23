@@ -414,7 +414,7 @@ internal fun PurchaseRow(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            GebetaFirmMonogramTile(
+            GebetaPropFirmLogo(
                 firmCode = payment.firmCode,
                 staggerIndex = staggerIndex,
                 size = 36.dp
@@ -422,7 +422,7 @@ internal fun PurchaseRow(
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    PropFirmRegistry.displayName(payment.firmCode),
+                    stringResource(PropFirmRegistry.displayNameResId(payment.firmCode)),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -544,7 +544,7 @@ internal fun PayoutRow(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            GebetaFirmMonogramTile(
+            GebetaPropFirmLogo(
                 firmCode = payment.firmCode,
                 staggerIndex = staggerIndex,
                 size = 36.dp
@@ -552,7 +552,7 @@ internal fun PayoutRow(
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    PropFirmRegistry.displayName(payment.firmCode),
+                    stringResource(PropFirmRegistry.displayNameResId(payment.firmCode)),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -638,6 +638,12 @@ internal fun PayoutRow(
 
 @Composable
 internal fun MarketingOnlyCard(firms: List<String>) {
+    val localizedFirmNames = mutableListOf<String>()
+    for (firmCode in firms) {
+        localizedFirmNames += stringResource(PropFirmRegistry.displayNameResId(firmCode))
+    }
+    val firmNames = localizedFirmNames.joinToString(" · ")
+
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -661,7 +667,7 @@ internal fun MarketingOnlyCard(firms: List<String>) {
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                firms.joinToString(" · ") { PropFirmRegistry.displayName(it) },
+                firmNames,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -686,7 +692,7 @@ internal fun AdRow(ad: PropFirmEvent, staggerIndex: Int = 0) {
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        GebetaFirmMonogramTile(
+        GebetaPropFirmLogo(
             firmCode = ad.firmCode,
             staggerIndex = staggerIndex,
             size = 24.dp
@@ -700,7 +706,7 @@ internal fun AdRow(ad: PropFirmEvent, staggerIndex: Int = 0) {
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                PropFirmRegistry.displayName(ad.firmCode),
+                stringResource(PropFirmRegistry.displayNameResId(ad.firmCode)),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -730,7 +736,7 @@ internal fun AccountRow(account: PropFirmAccount, staggerIndex: Int = 0) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GebetaFirmMonogramTile(
+                GebetaPropFirmLogo(
                     firmCode = account.firmCode,
                     staggerIndex = staggerIndex,
                     size = 34.dp
@@ -744,7 +750,7 @@ internal fun AccountRow(account: PropFirmAccount, staggerIndex: Int = 0) {
                 )
                 Spacer(Modifier.width(7.dp))
                 Text(
-                    PropFirmRegistry.displayName(account.firmCode),
+                    stringResource(PropFirmRegistry.displayNameResId(account.firmCode)),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)

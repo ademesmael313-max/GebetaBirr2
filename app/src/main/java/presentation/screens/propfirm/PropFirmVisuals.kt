@@ -9,13 +9,16 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,83 +29,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.sp
+import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.data.registry.PropFirmInfo
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 
 /**
- * A firm's tile: its monogram on its own brand colour.
- *
- * The firms' real artwork is trademarked and cannot be bundled, so each firm is identified by a
- * two-to-three letter mark in its brand colour rather than an approximated logo. The tile keeps a
- * white-on-colour or dark-on-light contrast automatically, chosen from the colour's luminance.
+ * Reusable prop-firm logo tile. A licensed, identifiable asset is shown when available;
+ * every other registered or unknown firm gets a high-contrast monogram fallback.
  */
 @Composable
-fun FirmLogo(
+fun GebetaPropFirmLogo(
     firmCode: String,
     size: Dp = 40.dp,
     modifier: Modifier = Modifier,
-    /** Optional one-shot scale pop, e.g. when a card first appears. */
-    popScale: Float = 1f
-) {
-    val firm = PropFirmRegistry.fromCode(firmCode)
-    val brand = runCatching { Color(android.graphics.Color.parseColor(firm?.brandColorHex)) }
-        .getOrDefault(MaterialTheme.colorScheme.primary)
-    val monogram = firm?.monogram?.takeIf { it.isNotBlank() }
-        ?: firmCode.take(2).uppercase()
-    val onBrand = if (brand.luminance() > 0.55f) Color(0xFF101418) else Color.White
-    val shape = RoundedCornerShape(size * 0.3f)
-
-    Box(
-        modifier = modifier
-            .size(size)
-            .scale(popScale)
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(brand, brand.copy(alpha = 0.82f)),
-                    start = Offset.Zero,
-                    end = Offset.Infinite
-                )
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        // A faint inner ring gives the flat colour some depth without another asset.
-        Canvas(Modifier.fillMaxSize()) {
-            drawRoundRect(
-                color = onBrand.copy(alpha = 0.16f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                    size.toPx() * 0.3f,
-                    size.toPx() * 0.3f
-                ),
-                style = Stroke(width = size.toPx() * 0.05f)
-            )
-        }
-        Text(
-            text = monogram,
-            color = onBrand,
-            fontWeight = FontWeight.Black,
-            fontSize = monogramFontSize(monogram, size),
-            maxLines = 1
-        )
-    }
-}
-
-/** Brand monogram with a short fade-and-rise entrance for ranked and recent-item lists. */
-@Composable
-fun GebetaFirmMonogramTile(
-    firmCode: String,
     staggerIndex: Int = 0,
-    size: Dp = 40.dp,
-    modifier: Modifier = Modifier
+    popScale: Float = 1f
 ) {
     val delayMillis = (staggerIndex.coerceAtLeast(0) * 36).coerceAtMost(300)
     val entrance = remember(firmCode, staggerIndex) { Animatable(0f) }
@@ -114,18 +70,157 @@ fun GebetaFirmMonogramTile(
             animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
         )
     }
-    val entranceProgress = entrance.value
-    FirmLogo(
+    val progress = entrance.value
+    val firm = PropFirmRegistry.fromCode(firmCode)
+    val firmName = stringResource(PropFirmRegistry.displayNameResId(firmCode))
+    val logoResId = PropFirmRegistry.logoResIdForFirmId(firmCode)
+    val description = stringResource(
+        if (logoResId != null) {
+            R.string.prop_firm_logo_content_description
+        } else {
+            R.string.prop_firm_monogram_content_description
+        },
+        firmName
+    )
+
+    PropFirmLogoSurface(
+        firm = firm,
         firmCode = firmCode,
+        logoResId = logoResId,
+        contentDescription = description,
         size = size,
         modifier = modifier
-            .alpha(entranceProgress)
-            .offset(y = 10.dp * (1f - entranceProgress))
-            .scale(0.96f + 0.04f * entranceProgress)
+            .alpha(progress)
+            .offset(y = 10.dp * (1f - progress))
+            .scale(popScale * (0.96f + 0.04f * progress))
     )
 }
 
-/** A 1.6x FTMO needs a smaller font than a 2-letter mark to fit the same tile. */
+@Composable
+private fun PropFirmLogoSurface(
+    firm: PropFirmInfo?,
+    firmCode: String,
+    logoResId: Int?,
+    contentDescription: String,
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    val brandColor = firm?.brandColorHex?.toGebetaColor()
+        ?: MaterialTheme.colorScheme.primary
+    val logoBackground = firm?.logoBackgroundColorHex?.toGebetaColor()
+        ?: MaterialTheme.colorScheme.surfaceVariant
+    val fallbackMonogram = firmCode.trim().take(2).uppercase()
+    val monogram = firm?.monogram?.takeIf(String::isNotBlank)
+        ?: if (fallbackMonogram.isNotBlank()) {
+            fallbackMonogram
+        } else {
+            stringResource(R.string.prop_firm_unknown_monogram)
+        }
+    val onBrand = if (brandColor.luminance() > 0.55f) Color(0xFF101418) else Color.White
+    val shape = RoundedCornerShape(size * 0.3f)
+    val tileModifier = modifier
+        .size(size)
+        .clip(shape)
+        .background(if (logoResId != null) logoBackground else brandColor)
+        .clearAndSetSemantics { this.contentDescription = contentDescription }
+
+    Box(modifier = tileModifier, contentAlignment = Alignment.Center) {
+        if (logoResId != null) {
+            Image(
+                painter = painterResource(logoResId),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(size * 0.08f)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(brandColor, brandColor.copy(alpha = 0.82f))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = monogram,
+                    color = onBrand,
+                    fontWeight = FontWeight.Black,
+                    fontSize = monogramFontSize(monogram, size),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+private fun String.toGebetaColor(): Color = runCatching {
+    Color(android.graphics.Color.parseColor(this))
+}.getOrDefault(Color(0xFF5E6A75))
+
+@Preview(name = "Firm tile · light", showBackground = true)
+@Composable
+private fun PropFirmTileLightPreview() {
+    GebetaBirrTheme(themeMode = "light") {
+        Surface(
+            modifier = Modifier.padding(16.dp),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            GebetaPropFirmLogo(firmCode = "FUNDEDNEXT", size = 56.dp)
+        }
+    }
+}
+
+@Preview(
+    name = "Firm tile · dark",
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun PropFirmTileDarkPreview() {
+    GebetaBirrTheme(themeMode = "dark") {
+        Surface(
+            modifier = Modifier.padding(16.dp),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            GebetaPropFirmLogo(firmCode = "FUNDEDNEXT", size = 56.dp)
+        }
+    }
+}
+
+@Preview(name = "Firm monogram fallback · light", showBackground = true)
+@Composable
+private fun PropFirmMonogramLightPreview() {
+    GebetaBirrTheme(themeMode = "light") {
+        Surface(
+            modifier = Modifier.padding(16.dp),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            GebetaPropFirmLogo(firmCode = "FUNDINGPIPS_ULTRA", size = 56.dp)
+        }
+    }
+}
+
+@Preview(
+    name = "Firm monogram fallback · dark",
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun PropFirmMonogramDarkPreview() {
+    GebetaBirrTheme(themeMode = "dark") {
+        Surface(
+            modifier = Modifier.padding(16.dp),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            GebetaPropFirmLogo(firmCode = "FUNDINGPIPS_ULTRA", size = 56.dp)
+        }
+    }
+}
+
 private fun monogramFontSize(monogram: String, size: Dp): TextUnit {
     val scale = when {
         monogram.length >= 4 -> 0.26f
@@ -134,9 +229,6 @@ private fun monogramFontSize(monogram: String, size: Dp): TextUnit {
     }
     return (size.value * scale).sp
 }
-
-/** Relative luminance, used to pick a readable monogram colour. */
-private fun Color.luminance(): Float = 0.299f * red + 0.587f * green + 0.114f * blue
 
 /**
  * A one-shot entrance for a dashboard card: it fades and rises into place.

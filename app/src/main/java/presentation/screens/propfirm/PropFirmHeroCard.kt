@@ -146,7 +146,7 @@ fun PropFirmHeroCard(state: PropFirmUiState, modifier: Modifier = Modifier) {
                             stringResource(
                                 R.string.prop_firm_hero_ready_detail,
                                 ready.size,
-                                PropFirmRegistry.displayName(ready.first().firmCode)
+                                stringResource(PropFirmRegistry.displayNameResId(ready.first().firmCode))
                             ),
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontFeatureSettings = "tnum"
@@ -174,7 +174,7 @@ fun FirmAvatarCluster(firmCodes: List<String>, modifier: Modifier = Modifier) {
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(2.dp)
             ) {
-                GebetaFirmMonogramTile(
+                GebetaPropFirmLogo(
                     firmCode = code,
                     staggerIndex = index,
                     size = 26.dp

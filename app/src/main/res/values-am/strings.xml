@@ -441,6 +441,34 @@
     <string name="transaction_date">የግብይት ቀን</string>
 
     <!-- Prop firm -->
+    <string name="prop_firm_unknown_name">ያልታወቀ የፕሮፕ ፈርም</string>
+    <string name="prop_firm_unknown_monogram">?</string>
+    <string name="prop_firm_logo_content_description">የ%1$s አርማ</string>
+    <string name="prop_firm_monogram_content_description">ለ%1$s የተዘጋጀ አጭር ምልክት</string>
+    <string name="prop_firm_name_fundingpips">FundingPips</string>
+    <string name="prop_firm_name_ftmo">FTMO</string>
+    <string name="prop_firm_name_alpha_trader">Alpha Trader</string>
+    <string name="prop_firm_name_alpha_funded">Alpha Funded</string>
+    <string name="prop_firm_name_the5ers">The5ers</string>
+    <string name="prop_firm_name_fundednext">FundedNext</string>
+    <string name="prop_firm_name_fundingpips_ultra">FundingPips Ultra</string>
+    <string name="prop_firm_name_funded_pips">Funded Pips</string>
+    <string name="prop_firm_name_alpha_capital_group">Alpha Capital Group</string>
+    <string name="prop_firm_name_brightfunded">BrightFunded</string>
+    <string name="prop_firm_name_instant_funding">Instant Funding</string>
+    <string name="prop_firm_name_funded_trading_plus">Funded Trading Plus</string>
+    <string name="prop_firm_name_e8_markets">E8 Markets</string>
+    <string name="prop_firm_name_ment_funding">Ment Funding</string>
+    <string name="prop_firm_name_funding_ticks">FundingTicks</string>
+    <string name="prop_firm_name_goat_funded">Goat Funded Trader</string>
+    <string name="prop_firm_name_blueberry_funded">Blueberry Funded</string>
+    <string name="prop_firm_name_hyro_trader">HYRO Trader</string>
+    <string name="prop_firm_name_fintokei">Fintokei</string>
+    <string name="prop_firm_name_redxfunder">RedXFunder</string>
+    <string name="prop_firm_name_oanda_prop_trader">OANDA Prop Trader</string>
+    <string name="prop_firm_name_gft_funding">GFT Funding</string>
+    <string name="prop_firm_name_equity_edge">Equity Edge</string>
+    <string name="prop_firm_name_funded_trader">FundedTrader</string>
     <string name="prop_firm_open_dashboard">የፕሮፕ ፈርም ዳሽቦርድ ይመልከቱ</string>
     <string name="prop_firm_withdraw_consent_title">ፈቃድዎን ይሰርዙ?</string>
     <string name="prop_firm_withdraw">አስወግድ</string>
