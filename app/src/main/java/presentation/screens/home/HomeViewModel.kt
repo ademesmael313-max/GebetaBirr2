@@ -2,6 +2,7 @@ package com.gebetabirr.ethiopia.presentation.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gebetabirr.ethiopia.data.budget.MonthlyBudgetNotifier
 import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
@@ -9,10 +10,12 @@ import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.BudgetUiState
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
+import com.gebetabirr.ethiopia.domain.repository.MonthlyBudgetRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +28,7 @@ import javax.inject.Inject
 data class HomeUiState(
     val accounts: List<BankAccount> = emptyList(),
     val cryptoBalances: List<CryptoBalance> = emptyList(),
+    val budget: BudgetUiState = BudgetUiState(),
     val hidden: Boolean = false,
     val isScanning: Boolean = false,
     val pendingSmsReviews: List<SmsReviewItem> = emptyList()
@@ -35,7 +39,9 @@ class HomeViewModel @Inject constructor(
     private val repository: FinanceRepository,
     private val cryptoBalanceRepository: CryptoBalanceRepository,
     private val scanner: SmsInboxScanner,
-    private val prefs: UserPreferences
+    private val prefs: UserPreferences,
+    private val budgetRepository: MonthlyBudgetRepository,
+    private val budgetNotifier: MonthlyBudgetNotifier
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -69,6 +75,7 @@ class HomeViewModel @Inject constructor(
             }.collect { state ->
                 _uiState.update { current ->
                     state.copy(
+                        budget = current.budget,
                         isScanning = current.isScanning,
                         pendingSmsReviews = current.pendingSmsReviews
                     )
@@ -77,9 +84,28 @@ class HomeViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            budgetRepository.observeBudget().collect { budget ->
+                _uiState.update { it.copy(budget = budget) }
+                budgetNotifier.notifyThresholds(budget)
+            }
+        }
+
+        viewModelScope.launch {
             repository.getSmsReviewQueue().collect { items ->
                 _uiState.update { it.copy(pendingSmsReviews = items) }
             }
+        }
+    }
+
+    fun setMonthlyBudgetLimit(providerCode: String?, amountEtb: Double?) {
+        viewModelScope.launch {
+            budgetRepository.setMonthlyLimit(providerCode, amountEtb)
+        }
+    }
+
+    fun notifyBudgetThresholds() {
+        viewModelScope.launch {
+            budgetNotifier.notifyThresholds(_uiState.value.budget)
         }
     }
 

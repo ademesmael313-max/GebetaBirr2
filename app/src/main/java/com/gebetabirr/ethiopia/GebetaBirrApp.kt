@@ -23,12 +23,21 @@ class GebetaBirrApp : Application() {
             ).apply {
                 description = "Notifications for new bank balance updates"
             }
+            val budgetChannel = NotificationChannel(
+                BUDGET_ALERT_CHANNEL_ID,
+                getString(R.string.budget_notification_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = getString(R.string.budget_notification_channel_description)
+            }
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(channel)
+            manager.createNotificationChannel(budgetChannel)
         }
     }
 
     companion object {
         const val CHANNEL_ID = "gebeta_birr_balance_updates"
+        const val BUDGET_ALERT_CHANNEL_ID = "gebeta_birr_monthly_budget_alerts"
     }
 }

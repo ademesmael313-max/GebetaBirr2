@@ -7,10 +7,14 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.gebetabirr.ethiopia.data.registry.BankRegistry
+import com.gebetabirr.ethiopia.domain.model.BudgetThreshold
+import com.gebetabirr.ethiopia.domain.model.MonthlyBudgetTargets
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,6 +41,9 @@ class UserPreferences @Inject constructor(
         val NOTIFICATION_CAPTURE_ENABLED = booleanPreferencesKey("notification_capture_enabled")
         val PROP_FIRM_IMPORT_CONSENT = booleanPreferencesKey("prop_firm_import_consent")
         val PROP_FIRM_LAST_IMPORT_AT = stringPreferencesKey("prop_firm_last_import_at")
+        val MONTHLY_BUDGET_OVERALL = stringPreferencesKey("monthly_budget_overall_etb")
+        const val MONTHLY_BUDGET_PROVIDER_PREFIX = "monthly_budget_provider_"
+        const val MONTHLY_BUDGET_ALERT_PREFIX = "monthly_budget_alert_"
     }
 
     val isOnboardingComplete: Flow<Boolean> = context.dataStore.data.map {
@@ -95,6 +102,20 @@ class UserPreferences @Inject constructor(
     /** Epoch millis of the last successful import, or 0 when never imported. */
     val propFirmLastImportAt: Flow<Long> = context.dataStore.data.map {
         it[Keys.PROP_FIRM_LAST_IMPORT_AT]?.toLongOrNull() ?: 0L
+    }
+
+    /** Optional overall and registered-provider targets; all values remain on this device. */
+    val monthlyBudgetTargets: Flow<MonthlyBudgetTargets> = context.dataStore.data.map { preferences ->
+        val overall = preferences[Keys.MONTHLY_BUDGET_OVERALL].validBudgetLimit()
+        val providerLimits = BankRegistry.allBanks.mapNotNull { bank ->
+            preferences[providerBudgetKey(bank.code)]
+                .validBudgetLimit()
+                ?.let { bank.code to it }
+        }.toMap()
+        MonthlyBudgetTargets(
+            overallLimitEtb = overall,
+            providerLimitsEtb = providerLimits
+        )
     }
 
     suspend fun isDemoDataLoaded(): Boolean =
@@ -167,7 +188,53 @@ class UserPreferences @Inject constructor(
     suspend fun setPropFirmLastImportAt(epochMillis: Long) {
         context.dataStore.edit { it[Keys.PROP_FIRM_LAST_IMPORT_AT] = epochMillis.toString() }
     }
+
+    suspend fun setMonthlyBudgetLimit(providerCode: String?, amountEtb: Double?) {
+        if (amountEtb != null && (!amountEtb.isFinite() || amountEtb <= 0.0)) return
+        val key = if (providerCode == null) {
+            Keys.MONTHLY_BUDGET_OVERALL
+        } else {
+            val normalizedCode = providerCode.trim().uppercase(Locale.ROOT)
+            if (BankRegistry.findByCode(normalizedCode) == null) return
+            providerBudgetKey(normalizedCode)
+        }
+        context.dataStore.edit { preferences ->
+            if (amountEtb == null) {
+                preferences.remove(key)
+            } else {
+                preferences[key] = amountEtb.toString()
+            }
+        }
+    }
+
+    /** Atomically claims an alert slot so it can be posted once per target/month/threshold. */
+    suspend fun claimMonthlyBudgetAlert(
+        providerCode: String,
+        monthStartEpochMillis: Long,
+        threshold: BudgetThreshold
+    ): Boolean {
+        val key = booleanPreferencesKey(
+            "${Keys.MONTHLY_BUDGET_ALERT_PREFIX}${providerCode.trim().uppercase(Locale.ROOT)}_" +
+                "${monthStartEpochMillis}_${threshold.name}"
+        )
+        var claimed = false
+        context.dataStore.edit { preferences ->
+            if (preferences[key] != true) {
+                preferences[key] = true
+                claimed = true
+            }
+        }
+        return claimed
+    }
+
+    private fun providerBudgetKey(code: String) =
+        stringPreferencesKey(
+            "${Keys.MONTHLY_BUDGET_PROVIDER_PREFIX}${code.trim().uppercase(Locale.ROOT)}"
+        )
 }
+
+private fun String?.validBudgetLimit(): Double? =
+    this?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
 
 private fun String.isValidFourDigitPin(): Boolean =
     length == 4 && all { it in '0'..'9' }
