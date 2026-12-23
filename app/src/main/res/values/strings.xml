@@ -700,4 +700,23 @@
     <string name="category_breakdown_empty">No spending recorded this month.</string>
     <string name="category_breakdown_row_accessibility">%1$s, %2$s spent, %3$s of monthly category spending. Tap to filter transactions.</string>
     <string name="category_breakdown_hidden_amount_accessibility">amount hidden</string>
+
+    <!-- Wavy progress indicators -->
+    <string name="wavy_progress_indicator_accessibility">Progress indicator</string>
+    <string name="wavy_progress_complete_accessibility">Progress complete</string>
+    <string name="wavy_progress_preview_indeterminate">Indeterminate</string>
+    <string name="wavy_progress_preview_determinate">45% complete</string>
+    <string name="wavy_progress_preview_completed">Completed</string>
+    <string name="wavy_progress_preview_linear">Linear progress</string>
+    <string name="wavy_progress_preview_circular">Circular progress</string>
+    <string name="sms_scan_progress_accessibility">Scanning SMS inbox; %1$d matches found</string>
+    <string name="sms_scan_complete_accessibility">SMS scan complete; %1$d messages matched</string>
+    <string name="sms_scan_matched_status">%1$d matching messages found</string>
+    <string name="settings_sms_scan_summary">%1$d accounts · %2$d transactions</string>
+    <string name="crypto_balance_refresh_accessibility">Refreshing exchange balances</string>
+    <string name="crypto_balance_refresh_complete_accessibility">Exchange balances refreshed</string>
+    <string name="crypto_activity_refresh_accessibility">Refreshing Binance activity</string>
+    <string name="crypto_activity_refresh_complete_accessibility">Binance activity refreshed</string>
+    <!-- SMS scan completion -->
+    <string name="sms_scan_complete_status">Scan complete</string>
 </resources>

@@ -11,9 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -55,13 +53,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -96,12 +90,6 @@ fun GebetaImportProgressRibbon(
         is TakeoutImportUiState.Completed -> 1f
         else -> 0f
     }
-    val animatedProgress by animateFloatAsState(
-        targetValue = progressTarget,
-        animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
-        label = "takeout-ribbon-progress"
-    )
-
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -213,11 +201,16 @@ fun GebetaImportProgressRibbon(
                 TakeoutImportUiState.Ready -> Unit
             }
 
-            ImportProgressTrack(
-                progress = animatedProgress,
-                isImporting = state is TakeoutImportUiState.Importing,
-                fillColor = palette.accent,
-                trackColor = palette.track
+            GebetaWavyLinearProgress(
+                progress = progressTarget,
+                isCompleted = state is TakeoutImportUiState.Completed,
+                color = palette.accent,
+                trackColor = palette.track,
+                accessibilityLabel = stringResource(R.string.prop_firm_import_ribbon_progress_accessibility),
+                completionDescription = stringResource(
+                    R.string.prop_firm_import_ribbon_phase_complete_accessibility,
+                    stringResource(R.string.prop_firm_import_ribbon_phase_done)
+                )
             )
 
             PhaseTimeline(state = state, accent = palette.accent, contentColor = palette.content)
@@ -366,69 +359,6 @@ private fun CompletionRippleBadge(accent: Color, foreground: Color) {
                 modifier = Modifier.size(21.dp),
                 tint = foreground
             )
-        }
-    }
-}
-
-@Composable
-private fun ImportProgressTrack(
-    progress: Float,
-    isImporting: Boolean,
-    fillColor: Color,
-    trackColor: Color
-) {
-    val transition = rememberInfiniteTransition(label = "takeout-progress-shimmer")
-    val shimmerOffset by transition.animateFloat(
-        initialValue = -0.5f,
-        targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1450, easing = LinearEasing)
-        ),
-        label = "takeout-progress-shimmer-offset"
-    )
-    val progressDescription = stringResource(R.string.prop_firm_import_ribbon_progress_accessibility)
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(8.dp)
-            .clip(RoundedCornerShape(50))
-            .clearAndSetSemantics {
-                contentDescription = progressDescription
-                progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
-            }
-    ) {
-        drawRoundRect(
-            color = trackColor,
-            cornerRadius = CornerRadius(size.height / 2f)
-        )
-        val fillWidth = size.width * progress.coerceIn(0f, 1f)
-        if (fillWidth > 0f) {
-            drawRoundRect(
-                color = fillColor,
-                size = Size(fillWidth, size.height),
-                cornerRadius = CornerRadius(size.height / 2f)
-            )
-            if (isImporting) {
-                val shimmerWidth = size.width * 0.28f
-                val shimmerCenter = shimmerOffset * size.width
-                val left = shimmerCenter - shimmerWidth / 2f
-                clipRect(right = fillWidth) {
-                    drawRoundRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.24f),
-                                Color.Transparent
-                            ),
-                            start = androidx.compose.ui.geometry.Offset(left, 0f),
-                            end = androidx.compose.ui.geometry.Offset(left + shimmerWidth, size.height)
-                        ),
-                        topLeft = androidx.compose.ui.geometry.Offset(left, 0f),
-                        size = Size(shimmerWidth, size.height),
-                        cornerRadius = CornerRadius(size.height / 2f)
-                    )
-                }
-            }
         }
     }
 }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -31,6 +32,9 @@ data class SettingsUiState(
     val pinCode: String = "",
     val accountCount: Int = 0,
     val transactionCount: Int = 0,
+    val isRescanningInbox: Boolean = false,
+    val smsScanProgress: Float? = null,
+    val smsScanMatchedCount: Int = 0,
     val cryptoEnabled: Boolean = true,
     val notificationCaptureEnabled: Boolean = false
 )
@@ -72,7 +76,15 @@ class SettingsViewModel @Inject constructor(
                 prefs.isNotificationCaptureEnabled
             ) { settings, notificationCaptureEnabled ->
                 settings.copy(notificationCaptureEnabled = notificationCaptureEnabled)
-            }.collect { _uiState.value = it }
+            }.collect { settings ->
+                _uiState.update { current ->
+                    settings.copy(
+                        isRescanningInbox = current.isRescanningInbox,
+                        smsScanProgress = current.smsScanProgress,
+                        smsScanMatchedCount = current.smsScanMatchedCount
+                    )
+                }
+            }
         }
     }
 
@@ -107,7 +119,35 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun rescanInbox() {
-        viewModelScope.launch { scanner.scanInbox() }
+        if (_uiState.value.isRescanningInbox) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isRescanningInbox = true,
+                    smsScanProgress = null,
+                    smsScanMatchedCount = 0
+                )
+            }
+            var completed = false
+            try {
+                scanner.scanInbox { progress ->
+                    _uiState.update {
+                        it.copy(
+                            smsScanProgress = progress.progress,
+                            smsScanMatchedCount = progress.matchedMessages
+                        )
+                    }
+                }
+                completed = true
+            } finally {
+                _uiState.update {
+                    it.copy(
+                        isRescanningInbox = false,
+                        smsScanProgress = if (completed) it.smsScanProgress else null
+                    )
+                }
+            }
+        }
     }
 
     fun loadDemoData() {
