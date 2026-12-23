@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.presentation.components.GebetaTransferPairCard
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
 import com.gebetabirr.ethiopia.presentation.components.staggeredEntrance
 
@@ -70,6 +71,11 @@ fun TransactionsScreen(
     }
     val providerListState = rememberLazyListState()
     val clearSearchDescription = stringResource(R.string.transactions_clear_search)
+    val transferSuggestions = remember(state.transferSuggestions, state.recentlyLinkedSuggestion) {
+        val feedback = state.recentlyLinkedSuggestion
+        state.transferSuggestions
+            .filterNot { it.pairKey == feedback?.pairKey } + listOfNotNull(feedback)
+    }
 
     LaunchedEffect(state.bankFilter, providerCodes) {
         val selectedCode = state.bankFilter ?: return@LaunchedEffect
@@ -200,6 +206,23 @@ fun TransactionsScreen(
                 }
             }
 
+            items(
+                items = transferSuggestions,
+                key = { suggestion -> "transfer-pair-${suggestion.pairKey}" },
+                contentType = { "transfer-pair-suggestion" }
+            ) { suggestion ->
+                GebetaTransferPairCard(
+                    suggestion = suggestion,
+                    isBalanceHidden = state.isBalanceHidden,
+                    isLinked = state.recentlyLinkedSuggestion?.pairKey == suggestion.pairKey,
+                    onLink = { viewModel.linkInternalTransferPair(suggestion) },
+                    onNotTransfer = {
+                        viewModel.dismissInternalTransferSuggestion(suggestion)
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+
             item(key = "transactions-empty-state", contentType = "empty-state") {
                 Crossfade(
                     targetState = state.filteredTransactions.isEmpty(),
@@ -240,7 +263,11 @@ fun TransactionsScreen(
                         .then(entrance),
                     transaction = transaction,
                     isInternalTransfer = transaction.id in state.internalTransferIds,
-                    onEdit = viewModel::updateTransaction
+                    onEdit = viewModel::updateTransaction,
+                    linkedTransferPeerBankCode = state.linkedPeerProviderCodes[transaction.id],
+                    onUnlinkTransfer = {
+                        viewModel.unlinkInternalTransferPair(transaction.id)
+                    }
                 )
             }
 

@@ -44,6 +44,30 @@ class FinancialInsightsTest {
     }
 
     @Test
+    fun `explicit not-transfer decision blocks automatic mask matching`() {
+        val debit = transaction(
+            1,
+            "CBE",
+            TransactionType.DEBIT,
+            "****1234",
+            "****5678",
+            500.0,
+            DAY
+        ).copy(isInternalTransfer = false)
+        val credit = transaction(
+            2,
+            "BOA",
+            TransactionType.CREDIT,
+            "****5678",
+            "****1234",
+            500.0,
+            DAY + 60_000
+        )
+
+        assertTrue(FinancialInsights.internalTransferIds(listOf(debit, credit)).isEmpty())
+    }
+
+    @Test
     fun amountAndTimeAloneDoNotMatchAnInternalTransfer() {
         val transactions = listOf(
             transaction(1, "CBE", TransactionType.DEBIT, "****1111", null, 250.0, DAY),

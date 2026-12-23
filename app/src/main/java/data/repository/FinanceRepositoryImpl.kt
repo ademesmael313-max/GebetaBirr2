@@ -1,5 +1,7 @@
 package com.gebetabirr.ethiopia.data.repository
 
+import androidx.room.withTransaction
+import com.gebetabirr.ethiopia.data.local.AppDatabase
 import com.gebetabirr.ethiopia.data.local.dao.BankAccountDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
@@ -14,17 +16,20 @@ import com.gebetabirr.ethiopia.domain.model.ParsedSms
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
+import com.gebetabirr.ethiopia.domain.util.InternalTransferMatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class FinanceRepositoryImpl @Inject constructor(
+    private val database: AppDatabase,
     private val accountDao: BankAccountDao,
     private val transactionDao: TransactionDao,
     private val smsReviewDao: SmsReviewDao,
@@ -50,6 +55,7 @@ class FinanceRepositoryImpl @Inject constructor(
         data class Imported(
             override val review: SmsReviewEntity,
             val previousTransaction: TransactionEntity?,
+            val previousTransferPeers: List<TransactionEntity>,
             val insertedTransactionId: Long?
         ) : SmsReviewUndoSnapshot
     }
@@ -129,57 +135,67 @@ class FinanceRepositoryImpl @Inject constructor(
         counterpartyMask: String?
     ) {
         transactionInsertMutex.withLock {
-            val pending = smsReviewDao.getById(reviewId) ?: return@withLock
-            if (BankRegistry.shouldIgnoreSmsSender(pending.sender)) {
-                smsReviewDao.deleteById(reviewId)
-                latestSmsReviewUndo = SmsReviewUndoSnapshot.Dismissed(pending)
-                return@withLock
-            }
-            val canonical = chooseCanonicalAccount(accountDao.getAccountsByBankOnce(bankCode))
-            val description = pending.body.replace(Regex("\\s+"), " ").trim().take(80)
-            val cleanedName = counterpartyName?.trim()?.takeIf { it.isNotEmpty() }
-            val cleanedMask = counterpartyMask?.trim()?.takeIf { it.isNotEmpty() }
-            val accountHolderName = smsParser.extractAccountHolderName(pending.body)
-            val existing = transactionDao.findBySmsMessage(pending.body, pending.timestamp)
-            val accountMask = canonical?.accountMask
-                ?: if (existing?.bankCode == bankCode) existing.accountMask else UNKNOWN_MASK
+            val undoSnapshot = database.withTransaction {
+                val pending = smsReviewDao.getById(reviewId) ?: return@withTransaction null
+                if (BankRegistry.shouldIgnoreSmsSender(pending.sender)) {
+                    smsReviewDao.deleteById(reviewId)
+                    return@withTransaction SmsReviewUndoSnapshot.Dismissed(pending)
+                }
+                val canonical = chooseCanonicalAccount(accountDao.getAccountsByBankOnce(bankCode))
+                val description = pending.body.replace(Regex("\\s+"), " ").trim().take(80)
+                val cleanedName = counterpartyName?.trim()?.takeIf { it.isNotEmpty() }
+                val cleanedMask = counterpartyMask?.trim()?.takeIf { it.isNotEmpty() }
+                val accountHolderName = smsParser.extractAccountHolderName(pending.body)
+                val existing = transactionDao.findBySmsMessage(pending.body, pending.timestamp)
+                val previousTransferPeers = existing?.let { original ->
+                    original.linkedTransferGroupId?.let { groupId ->
+                        transactionDao.getTransactionsInTransferGroup(groupId)
+                            .filterNot { it.id == original.id }
+                    }
+                }.orEmpty()
+                val accountMask = canonical?.accountMask
+                    ?: if (existing?.bankCode == bankCode) existing.accountMask else UNKNOWN_MASK
 
-            val insertedTransactionId = if (existing != null) {
-                transactionDao.updateCorrection(
-                    id = existing.id,
-                    bankCode = bankCode,
-                    accountMask = accountMask,
-                    type = type.name,
-                    amount = amount,
-                    description = description,
-                    counterpartyName = cleanedName,
-                    counterpartyMask = cleanedMask,
-                    accountHolderName = accountHolderName
-                )
-                null
-            } else {
-                transactionDao.insert(
-                    TransactionEntity(
+                val insertedTransactionId = if (existing != null) {
+                    existing.linkedTransferGroupId?.let { transactionDao.unlinkTransferGroup(it) }
+                    transactionDao.updateCorrection(
+                        id = existing.id,
                         bankCode = bankCode,
                         accountMask = accountMask,
                         type = type.name,
                         amount = amount,
                         description = description,
-                        timestamp = pending.timestamp,
-                        smsBody = pending.body,
-                        runningBalance = null,
                         counterpartyName = cleanedName,
                         counterpartyMask = cleanedMask,
                         accountHolderName = accountHolderName
                     )
+                    null
+                } else {
+                    transactionDao.insert(
+                        TransactionEntity(
+                            bankCode = bankCode,
+                            accountMask = accountMask,
+                            type = type.name,
+                            amount = amount,
+                            description = description,
+                            timestamp = pending.timestamp,
+                            smsBody = pending.body,
+                            runningBalance = null,
+                            counterpartyName = cleanedName,
+                            counterpartyMask = cleanedMask,
+                            accountHolderName = accountHolderName
+                        )
+                    )
+                }
+                smsReviewDao.deleteById(reviewId)
+                SmsReviewUndoSnapshot.Imported(
+                    review = pending,
+                    previousTransaction = existing,
+                    previousTransferPeers = previousTransferPeers,
+                    insertedTransactionId = insertedTransactionId
                 )
             }
-            smsReviewDao.deleteById(reviewId)
-            latestSmsReviewUndo = SmsReviewUndoSnapshot.Imported(
-                review = pending,
-                previousTransaction = existing,
-                insertedTransactionId = insertedTransactionId
-            )
+            if (undoSnapshot != null) latestSmsReviewUndo = undoSnapshot
         }
     }
 
@@ -194,16 +210,19 @@ class FinanceRepositoryImpl @Inject constructor(
     override suspend fun undoLastSmsReviewAction(reviewId: Long) {
         transactionInsertMutex.withLock {
             val undo = latestSmsReviewUndo?.takeIf { it.review.id == reviewId } ?: return@withLock
-            when (undo) {
-                is SmsReviewUndoSnapshot.Dismissed -> smsReviewDao.restore(undo.review)
-                is SmsReviewUndoSnapshot.Imported -> {
-                    val previousTransaction = undo.previousTransaction
-                    if (previousTransaction != null) {
-                        transactionDao.insert(previousTransaction)
-                    } else {
-                        undo.insertedTransactionId?.let { transactionDao.deleteById(it) }
+            database.withTransaction {
+                when (undo) {
+                    is SmsReviewUndoSnapshot.Dismissed -> smsReviewDao.restore(undo.review)
+                    is SmsReviewUndoSnapshot.Imported -> {
+                        val previousTransaction = undo.previousTransaction
+                        if (previousTransaction != null) {
+                            transactionDao.insert(previousTransaction)
+                            undo.previousTransferPeers.forEach { transactionDao.insert(it) }
+                        } else {
+                            undo.insertedTransactionId?.let { transactionDao.deleteById(it) }
+                        }
+                        smsReviewDao.restore(undo.review)
                     }
-                    smsReviewDao.restore(undo.review)
                 }
             }
             latestSmsReviewUndo = null
@@ -211,27 +230,73 @@ class FinanceRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateTransaction(transaction: BankTransaction) {
-        val original = transactionDao.getById(transaction.id)
-        val accountRows = accountDao.getAccountsByBankOnce(transaction.bankCode)
-        val canonical = chooseCanonicalAccount(accountRows)
-        val accountMask = canonical?.accountMask ?: if (original?.bankCode == transaction.bankCode) {
-            original.accountMask
-        } else {
-            UNKNOWN_MASK
+        database.withTransaction {
+            val original = transactionDao.getById(transaction.id)
+            original?.linkedTransferGroupId?.let { transactionDao.unlinkTransferGroup(it) }
+            val accountRows = accountDao.getAccountsByBankOnce(transaction.bankCode)
+            val canonical = chooseCanonicalAccount(accountRows)
+            val accountMask = canonical?.accountMask ?: if (original?.bankCode == transaction.bankCode) {
+                original.accountMask
+            } else {
+                UNKNOWN_MASK
+            }
+            transactionDao.updateCorrection(
+                id = transaction.id,
+                bankCode = transaction.bankCode,
+                accountMask = accountMask,
+                type = transaction.type.name,
+                amount = transaction.amount,
+                description = transaction.description,
+                counterpartyName = transaction.counterpartyName,
+                counterpartyMask = transaction.counterpartyMask,
+                accountHolderName = transaction.accountHolderName
+            )
+            smsReviewDao.deleteMatching(transaction.smsBody, transaction.timestamp)
         }
-        transactionDao.updateCorrection(
-            id = transaction.id,
-            bankCode = transaction.bankCode,
-            accountMask = accountMask,
-            type = transaction.type.name,
-            amount = transaction.amount,
-            description = transaction.description,
-            counterpartyName = transaction.counterpartyName,
-            counterpartyMask = transaction.counterpartyMask,
-            accountHolderName = transaction.accountHolderName
-        )
-        smsReviewDao.deleteMatching(transaction.smsBody, transaction.timestamp)
     }
+
+    override suspend fun linkInternalTransferPair(
+        debitTransactionId: Long,
+        creditTransactionId: Long
+    ): Boolean = database.withTransaction {
+        val debitEntity = transactionDao.getById(debitTransactionId) ?: return@withTransaction false
+        val creditEntity = transactionDao.getById(creditTransactionId) ?: return@withTransaction false
+        val debit = debitEntity.toDomain()
+        val credit = creditEntity.toDomain()
+        if (InternalTransferMatcher.matchPair(debit, credit) == null) return@withTransaction false
+
+        val groupId = UUID.randomUUID().toString()
+        val updatedRows = transactionDao.assignTransferGroup(
+            debitId = debitTransactionId,
+            creditId = creditTransactionId,
+            groupId = groupId
+        )
+        if (updatedRows == 2) {
+            true
+        } else {
+            transactionDao.unlinkTransferGroup(groupId)
+            false
+        }
+    }
+
+    override suspend fun dismissInternalTransferSuggestion(
+        debitTransactionId: Long,
+        creditTransactionId: Long
+    ): Boolean = database.withTransaction {
+        val debitEntity = transactionDao.getById(debitTransactionId) ?: return@withTransaction false
+        val creditEntity = transactionDao.getById(creditTransactionId) ?: return@withTransaction false
+        if (InternalTransferMatcher.matchPair(debitEntity.toDomain(), creditEntity.toDomain()) == null) {
+            return@withTransaction false
+        }
+        transactionDao.markPairNotInternal(debitTransactionId, creditTransactionId) == 2
+    }
+
+    override suspend fun unlinkInternalTransferPair(transactionId: Long): Boolean =
+        database.withTransaction {
+            val groupId = transactionDao.getById(transactionId)?.linkedTransferGroupId
+                ?: return@withTransaction false
+            transactionDao.unlinkTransferGroup(groupId) > 0
+        }
 
     override suspend fun processParsedSms(parsed: ParsedSms) {
         val parsedOwnMask = normalizeMask(parsed.accountMask)
@@ -620,7 +685,9 @@ class FinanceRepositoryImpl @Inject constructor(
             runningBalance = transaction.runningBalance,
             counterpartyName = transaction.counterpartyName,
             counterpartyMask = transaction.counterpartyMask,
-            accountHolderName = transaction.accountHolderName
+            accountHolderName = transaction.accountHolderName,
+            linkedTransferGroupId = transaction.linkedTransferGroupId,
+            isInternalTransfer = transaction.isInternalTransfer
         )
         insertTransactionIfNew(entity)
     }
@@ -686,6 +753,8 @@ class FinanceRepositoryImpl @Inject constructor(
         runningBalance = runningBalance,
         counterpartyName = counterpartyName,
         counterpartyMask = counterpartyMask,
-        accountHolderName = accountHolderName ?: smsParser.extractAccountHolderName(smsBody.ifBlank { description })
+        accountHolderName = accountHolderName ?: smsParser.extractAccountHolderName(smsBody.ifBlank { description }),
+        linkedTransferGroupId = linkedTransferGroupId,
+        isInternalTransfer = isInternalTransfer
     )
 }

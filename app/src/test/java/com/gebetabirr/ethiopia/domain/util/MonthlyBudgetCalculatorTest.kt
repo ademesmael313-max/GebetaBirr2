@@ -84,6 +84,41 @@ class MonthlyBudgetCalculatorTest {
     }
 
     @Test
+    fun `explicitly linked transfer is excluded without counterparty mask evidence`() {
+        val state = MonthlyBudgetCalculator.calculate(
+            transactions = listOf(
+                transaction(
+                    id = 10,
+                    bank = "CBE",
+                    type = TransactionType.DEBIT,
+                    amount = 600.0,
+                    timestamp = monthStart + DAY_MS,
+                    linkedGroupId = "transfer-1",
+                    isInternalTransfer = true
+                ),
+                transaction(
+                    id = 11,
+                    bank = "TELEBIRR",
+                    type = TransactionType.CREDIT,
+                    amount = 598.0,
+                    timestamp = monthStart + DAY_MS + 60_000,
+                    linkedGroupId = "transfer-1",
+                    isInternalTransfer = true
+                ),
+                transaction(12, "CBE", TransactionType.DEBIT, 100.0, monthStart + 2 * DAY_MS)
+            ),
+            targets = MonthlyBudgetTargets(
+                overallLimitEtb = 1_000.0,
+                providerLimitsEtb = mapOf("CBE" to 1_000.0)
+            ),
+            now = now
+        )
+
+        assertEquals(100.0, state.overall.spentEtb, 0.001)
+        assertEquals(1, state.overall.debitCount)
+    }
+
+    @Test
     fun `thresholds switch at 80 and 100 percent and cap drawn progress`() {
         val belowWarning = progressFor(79.99)
         val warning = progressFor(80.0)
@@ -135,7 +170,9 @@ class MonthlyBudgetCalculatorTest {
         amount: Double,
         timestamp: Long,
         accountMask: String = "****1111",
-        counterpartyMask: String? = null
+        counterpartyMask: String? = null,
+        linkedGroupId: String? = null,
+        isInternalTransfer: Boolean? = null
     ) = BankTransaction(
         id = id,
         bankCode = bank,
@@ -145,7 +182,9 @@ class MonthlyBudgetCalculatorTest {
         description = "Test transaction",
         timestamp = timestamp,
         smsBody = "Test transaction",
-        counterpartyMask = counterpartyMask
+        counterpartyMask = counterpartyMask,
+        linkedTransferGroupId = linkedGroupId,
+        isInternalTransfer = isInternalTransfer
     )
 
     private companion object {

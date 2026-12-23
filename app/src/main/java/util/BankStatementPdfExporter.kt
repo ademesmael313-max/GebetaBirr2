@@ -16,6 +16,7 @@ import com.gebetabirr.ethiopia.domain.model.BankCategory
 import com.gebetabirr.ethiopia.domain.model.BankInfo
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.TransactionType
+import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -176,8 +177,10 @@ object BankStatementPdfExporter {
         account: BankAccount,
         transactions: List<BankTransaction>
     ) {
-        val creditTotal = transactions.filter { it.type == TransactionType.CREDIT }.sumOf { it.amount }
-        val debitTotal = transactions.filter { it.type == TransactionType.DEBIT }.sumOf { it.amount }
+        val internalTransferIds = FinancialInsights.internalTransferIds(transactions)
+        val totalsTransactions = transactions.filter { it.id !in internalTransferIds }
+        val creditTotal = totalsTransactions.filter { it.type == TransactionType.CREDIT }.sumOf { it.amount }
+        val debitTotal = totalsTransactions.filter { it.type == TransactionType.DEBIT }.sumOf { it.amount }
         val cardTop = 169f
         val cardHeight = 77f
         val gap = 10f

@@ -20,5 +20,9 @@ data class TransactionEntity(
     /** Sender/receiver masked account number — belongs to the transaction, never to the account list. */
     val counterpartyMask: String? = null,
     /** Account-holder name read from the bank's greeting, when present in the SMS. */
-    val accountHolderName: String? = null
+    val accountHolderName: String? = null,
+    /** Shared ID for an explicitly user-linked debit/credit pair. */
+    val linkedTransferGroupId: String? = null,
+    /** Null = use the conservative matcher; false = user declined/unlinked; true = internal. */
+    val isInternalTransfer: Boolean? = null
 )

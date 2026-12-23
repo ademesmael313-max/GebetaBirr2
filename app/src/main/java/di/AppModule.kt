@@ -271,6 +271,14 @@ object DatabaseModule {
         }
     }
 
+    /** v14 → v15: persist explicit internal-transfer links and user overrides. */
+    private val MIGRATION_14_15 = object : Migration(14, 15) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN linkedTransferGroupId TEXT")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN isInternalTransfer INTEGER")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -291,7 +299,8 @@ object DatabaseModule {
             MIGRATION_10_11,
             MIGRATION_11_12,
             MIGRATION_12_13,
-            MIGRATION_13_14
+            MIGRATION_13_14,
+            MIGRATION_14_15
         ).build()
     }
 

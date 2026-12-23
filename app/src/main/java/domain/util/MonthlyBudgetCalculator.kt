@@ -35,6 +35,7 @@ object MonthlyBudgetCalculator {
             transaction.type == TransactionType.DEBIT &&
                 transaction.timestamp >= monthStart &&
                 transaction.timestamp < nextMonthStart &&
+                transaction.linkedTransferGroupId == null &&
                 transaction.id !in internalTransferIds &&
                 transaction.amount.isFinite() &&
                 transaction.amount > 0.0
