@@ -3,6 +3,9 @@ package com.gebetabirr.ethiopia.presentation.screens.home
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -75,6 +78,8 @@ import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
 import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
 import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
+import com.gebetabirr.ethiopia.presentation.components.GebetaBudgetEditSheet
+import com.gebetabirr.ethiopia.presentation.components.GebetaBudgetProgressCard
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
 import com.gebetabirr.ethiopia.presentation.components.MorphingEntryActionTypes
@@ -96,10 +101,17 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val smsPermissionGranted = rememberReadSmsPermission()
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.notifyBudgetThresholds()
+    }
+    val context = LocalContext.current
     val accountCardCount = state.accounts.size
 
     var showAllAccounts by rememberSaveable { mutableStateOf(false) }
     var selectedAccountIndex by rememberSaveable { mutableStateOf(0) }
+    var showBudgetEditSheet by rememberSaveable { mutableStateOf(false) }
     var showManualEntry by remember { mutableStateOf(false) }
     var showReceiptCapture by remember { mutableStateOf(false) }
     var manualEntryType by remember { mutableStateOf(TransactionType.DEBIT) }
@@ -178,6 +190,15 @@ fun HomeScreen(
                     }
                 }
 
+                item(key = "home-monthly-budget") {
+                    GebetaBudgetProgressCard(
+                        state = state.budget,
+                        balancesHidden = state.hidden,
+                        onEdit = { showBudgetEditSheet = true },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+
                 if (state.accounts.isEmpty()) {
                     item(key = "home-bank-heading") {
                         SectionHeader(title = stringResource(R.string.accounts_and_wallets))
@@ -246,6 +267,27 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showBudgetEditSheet) {
+        GebetaBudgetEditSheet(
+            targets = state.budget.targets,
+            balancesHidden = state.hidden,
+            onSave = { providerCode, amountEtb ->
+                viewModel.setMonthlyBudgetLimit(providerCode, amountEtb)
+                showBudgetEditSheet = false
+                if (amountEtb != null &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+            onDismiss = { showBudgetEditSheet = false }
+        )
     }
 
     if (showReceiptCapture) {

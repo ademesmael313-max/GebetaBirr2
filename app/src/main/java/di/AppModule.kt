@@ -12,8 +12,10 @@ import com.gebetabirr.ethiopia.data.local.dao.PropFirmDao
 import com.gebetabirr.ethiopia.data.local.dao.SmsReviewDao
 import com.gebetabirr.ethiopia.data.local.dao.TransactionDao
 import com.gebetabirr.ethiopia.data.repository.FinanceRepositoryImpl
+import com.gebetabirr.ethiopia.data.repository.MonthlyBudgetRepositoryImpl
 import com.gebetabirr.ethiopia.data.repository.PropFirmRepositoryImpl
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
+import com.gebetabirr.ethiopia.domain.repository.MonthlyBudgetRepository
 import com.gebetabirr.ethiopia.domain.repository.PropFirmRepository
 import dagger.Binds
 import dagger.Module
@@ -324,4 +326,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindPropFirmRepository(impl: PropFirmRepositoryImpl): PropFirmRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMonthlyBudgetRepository(
+        impl: MonthlyBudgetRepositoryImpl
+    ): MonthlyBudgetRepository
 }
