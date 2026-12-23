@@ -78,6 +78,7 @@ import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
+import com.gebetabirr.ethiopia.presentation.theme.LocalGebetaMotionScheme
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import com.gebetabirr.ethiopia.util.DateUtils
 import kotlinx.coroutines.launch
@@ -148,6 +149,7 @@ private fun SmsReviewDeckContent(
     var outgoingAction by remember { mutableStateOf<SmsReviewDeckAction?>(null) }
     var outgoingVelocity by remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
+    val confirmationHaptics = LocalHapticFeedback.current
     val latestOnApprove by rememberUpdatedState(onApprove)
     val latestOnDismiss by rememberUpdatedState(onDismiss)
     val latestOnCorrect by rememberUpdatedState(onCorrect)
@@ -204,6 +206,7 @@ private fun SmsReviewDeckContent(
                 SmsReviewDeckAction.APPROVE -> latestOnApprove(item)
                 SmsReviewDeckAction.DISMISS -> latestOnDismiss(item)
             }
+            confirmationHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             scope.launch {
                 val result = snackbarHostState.showSnackbar(
                     message = if (action == SmsReviewDeckAction.APPROVE) {
@@ -382,11 +385,8 @@ private fun SwipeableSmsReviewCard(
     val offsetX = remember(item.id) { Animatable(0f) }
     val cardWidthPx = remember(item.id) { mutableFloatStateOf(1f) }
     var expandedOriginal by remember(item.id) { mutableStateOf(false) }
-    var thresholdHapticFired by remember(item.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
     val latestWidth by rememberUpdatedState(cardWidthPx.floatValue)
-    val latestThreshold by rememberUpdatedState((cardWidthPx.floatValue * 0.35f).coerceAtLeast(1f))
     val latestPeelRequest by rememberUpdatedState(onPeelRequested)
     val latestPeelFinished by rememberUpdatedState(onPeelFinished)
     val commitThresholdPx = (latestWidth * 0.35f).coerceAtLeast(1f)
@@ -395,10 +395,6 @@ private fun SwipeableSmsReviewCard(
     val draggableState = rememberDraggableState { delta ->
         val nextOffset = (offsetX.value + delta).coerceIn(-latestWidth * 1.5f, latestWidth * 1.5f)
         scope.launch { offsetX.snapTo(nextOffset) }
-        if (!thresholdHapticFired && abs(nextOffset) >= latestThreshold) {
-            thresholdHapticFired = true
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
     }
 
     LaunchedEffect(isLeaving, leaveAction, item.id, latestWidth) {
@@ -433,7 +429,6 @@ private fun SwipeableSmsReviewCard(
                     Modifier.draggable(
                         state = draggableState,
                         orientation = Orientation.Horizontal,
-                        onDragStarted = { thresholdHapticFired = false },
                         onDragStopped = { velocity ->
                             val currentOffset = offsetX.value
                             if (abs(currentOffset) >= commitThresholdPx) {
@@ -790,13 +785,22 @@ private fun ReviewActionStamp(
             R.string.sms_review_dismissed_stamp
         }
     )
+    val badgeAccessibilityDescription = stringResource(
+        if (action == SmsReviewDeckAction.APPROVE) {
+            R.string.sms_review_approved_accessibility
+        } else {
+            R.string.sms_review_dismissed_accessibility
+        }
+    )
     val stampColor = if (action == SmsReviewDeckAction.APPROVE) {
         MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.error
     }
+    val motion = LocalGebetaMotionScheme.current
     val animatedColor by animateColorAsState(
         targetValue = stampColor,
+        animationSpec = motion.defaultEffects(),
         label = "sms-review-stamp-color"
     )
     Row(
@@ -818,11 +822,26 @@ private fun ReviewActionStamp(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Icon(
-            imageVector = if (action == SmsReviewDeckAction.APPROVE) Icons.Filled.Check else Icons.Filled.Close,
-            contentDescription = null,
-            tint = animatedColor,
-            modifier = Modifier.size(18.dp)
+        MorphingStatusBadge(
+            state = MorphingBadgeState.Success,
+            accessibilityDescription = badgeAccessibilityDescription,
+            modifier = Modifier.size(18.dp),
+            size = 18.dp,
+            successIcon = if (action == SmsReviewDeckAction.APPROVE) {
+                Icons.Filled.Check
+            } else {
+                Icons.Filled.Close
+            },
+            containerColorOverride = if (action == SmsReviewDeckAction.APPROVE) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.errorContainer
+            },
+            iconColorOverride = if (action == SmsReviewDeckAction.APPROVE) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onErrorContainer
+            }
         )
         Text(
             text = stampLabel,

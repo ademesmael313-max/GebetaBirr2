@@ -29,6 +29,8 @@ data class CryptoBalancesUiState(
     val connectedExchanges: Set<CryptoExchange> = emptySet(),
     val isSyncing: Boolean = false,
     val isRefreshingActivity: Boolean = false,
+    val snapshotRefreshFailed: Boolean = false,
+    val activityRefreshFailed: Boolean = false,
     val pullRefreshFailed: Boolean = false,
     val connectedExchange: CryptoExchange? = null,
     val connectedBalanceCount: Int? = null,
@@ -80,6 +82,7 @@ class CryptoBalancesViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     isSyncing = true,
+                    snapshotRefreshFailed = false,
                     connectedExchange = null,
                     connectedBalanceCount = null,
                     refreshSummary = null,
@@ -92,6 +95,7 @@ class CryptoBalancesViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
+                        snapshotRefreshFailed = false,
                         connectedExchanges = repository.connectedExchanges(),
                         connectedExchange = exchange,
                         connectedBalanceCount = count
@@ -100,11 +104,14 @@ class CryptoBalancesViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: CryptoApiException) {
-                _uiState.update { it.copy(isSyncing = false, errorMessage = error.userMessage) }
+                _uiState.update {
+                    it.copy(isSyncing = false, snapshotRefreshFailed = true, errorMessage = error.userMessage)
+                }
             } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
+                        snapshotRefreshFailed = true,
                         errorMessage = "Could not connect this exchange. Verify the read-only API credentials and try again."
                     )
                 }
@@ -118,6 +125,7 @@ class CryptoBalancesViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     isSyncing = true,
+                    snapshotRefreshFailed = false,
                     connectedExchange = null,
                     connectedBalanceCount = null,
                     refreshSummary = null,
@@ -130,6 +138,7 @@ class CryptoBalancesViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
+                        snapshotRefreshFailed = summary.failures.isNotEmpty(),
                         connectedExchanges = repository.connectedExchanges(),
                         refreshSummary = summary,
                         errorMessage = summary.failures.takeIf { it.isNotEmpty() }?.joinToString("\n")
@@ -141,6 +150,7 @@ class CryptoBalancesViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
+                        snapshotRefreshFailed = true,
                         errorMessage = "Could not refresh exchange balances. Check your connection and try again."
                     )
                 }
@@ -157,6 +167,8 @@ class CryptoBalancesViewModel @Inject constructor(
                 it.copy(
                     isSyncing = true,
                     isRefreshingActivity = false,
+                    snapshotRefreshFailed = false,
+                    activityRefreshFailed = false,
                     connectedExchange = null,
                     connectedBalanceCount = null,
                     refreshSummary = null,
@@ -169,27 +181,42 @@ class CryptoBalancesViewModel @Inject constructor(
             var summary: RefreshSummary? = null
             var activityResult: CryptoActivityFetchResult? = null
             var refreshFailed = false
+            var snapshotRefreshFailed = false
+            var activityRefreshFailed = false
 
             try {
                 summary = repository.refreshConnectedExchanges()
+                snapshotRefreshFailed = summary?.failures?.isNotEmpty() == true
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: CryptoApiException) {
                 refreshFailed = true
+                snapshotRefreshFailed = true
             } catch (_: Exception) {
                 refreshFailed = true
+                snapshotRefreshFailed = true
+            }
+            _uiState.update {
+                it.copy(
+                    refreshSummary = summary,
+                    snapshotRefreshFailed = snapshotRefreshFailed
+                )
             }
 
             if (shouldRefreshBinanceActivity) {
                 _uiState.update { it.copy(isRefreshingActivity = true) }
                 try {
                     activityResult = repository.refreshBinanceTransactions()
+                    activityRefreshFailed = activityResult?.failedSources?.isNotEmpty() == true
+                    refreshFailed = refreshFailed || activityRefreshFailed
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: CryptoApiException) {
                     refreshFailed = true
+                    activityRefreshFailed = true
                 } catch (_: Exception) {
                     refreshFailed = true
+                    activityRefreshFailed = true
                 }
             }
 
@@ -197,11 +224,15 @@ class CryptoBalancesViewModel @Inject constructor(
                 it.copy(
                     isSyncing = false,
                     isRefreshingActivity = false,
+                    snapshotRefreshFailed = snapshotRefreshFailed,
+                    activityRefreshFailed = activityRefreshFailed,
                     connectedExchanges = repository.connectedExchanges(),
                     refreshSummary = summary,
                     activityRefreshResult = activityResult,
                     errorMessage = null,
-                    pullRefreshFailed = refreshFailed || summary?.failures?.isNotEmpty() == true
+                    pullRefreshFailed = refreshFailed ||
+                        summary?.failures?.isNotEmpty() == true ||
+                        activityRefreshFailed
                 )
             }
         }
@@ -214,6 +245,7 @@ class CryptoBalancesViewModel @Inject constructor(
                 it.copy(
                     isSyncing = true,
                     isRefreshingActivity = true,
+                    activityRefreshFailed = false,
                     activityRefreshResult = null,
                     errorMessage = null,
                     pullRefreshFailed = false
@@ -222,7 +254,12 @@ class CryptoBalancesViewModel @Inject constructor(
             try {
                 val result = repository.refreshBinanceTransactions()
                 _uiState.update {
-                    it.copy(isSyncing = false, isRefreshingActivity = false, activityRefreshResult = result)
+                    it.copy(
+                        isSyncing = false,
+                        isRefreshingActivity = false,
+                        activityRefreshFailed = result.failedSources.isNotEmpty(),
+                        activityRefreshResult = result
+                    )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -231,6 +268,7 @@ class CryptoBalancesViewModel @Inject constructor(
                     it.copy(
                         isSyncing = false,
                         isRefreshingActivity = false,
+                        activityRefreshFailed = true,
                         errorMessage = error.userMessage
                     )
                 }
@@ -239,6 +277,7 @@ class CryptoBalancesViewModel @Inject constructor(
                     it.copy(
                         isSyncing = false,
                         isRefreshingActivity = false,
+                        activityRefreshFailed = true,
                         errorMessage = "Could not fetch Binance history. Check the read-only key permissions and connection."
                     )
                 }
@@ -268,6 +307,8 @@ class CryptoBalancesViewModel @Inject constructor(
                     connectedBalanceCount = null,
                     refreshSummary = null,
                     isRefreshingActivity = false,
+                    snapshotRefreshFailed = false,
+                    activityRefreshFailed = false,
                     activityRefreshResult = null,
                     errorMessage = null,
                     pullRefreshFailed = false

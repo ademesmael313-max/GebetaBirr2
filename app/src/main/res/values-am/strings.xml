@@ -713,4 +713,14 @@
     <string name="account_parallax_preview_centered">የተማከለ ካርድ</string>
     <string name="account_parallax_preview_swiping">በማንሸራተት መካከል</string>
     <string name="account_parallax_preview_hidden">በማንሸራተት ጊዜ ቀሪ ሂሳቡ ተደብቋል</string>
+    <string name="sms_review_approved_accessibility">ግብይቱ ጸድቋል</string>
+    <string name="sms_review_dismissed_accessibility">መልዕክቱ ተወግዷል</string>
+    <string name="crypto_balance_refresh_error_accessibility">የክሪፕቶ ልውውጥ ቀሪ ሂሳቦችን ማደስ አልተሳካም</string>
+    <string name="crypto_activity_refresh_error_accessibility">የBinance እንቅስቃሴን ማደስ አልተሳካም</string>
+    <string name="vault_badge_locked_accessibility">የገንዘብ ማስቀመጫው ተቆልፏል</string>
+    <string name="vault_badge_error_accessibility">ፒኑ አልተረጋገጠም</string>
+    <string name="vault_badge_verified_accessibility">የገንዘብ ማስቀመጫው ማንነት ተረጋግጧል፤ አሁን በመክፈት ላይ ነው</string>
+    <string name="morph_badge_preview_idle_accessibility">የዝግጁነት ሁኔታ ባጅ ቅድመ እይታ</string>
+    <string name="morph_badge_preview_syncing_accessibility">የማመሳሰል ሁኔታ ባጅ ቅድመ እይታ</string>
+    <string name="morph_badge_preview_success_accessibility">የተረጋገጠ ሁኔታ ባጅ ቅድመ እይታ</string>
 </resources>
