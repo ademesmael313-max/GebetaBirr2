@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -169,7 +170,7 @@ fun FirmAvatarCluster(firmCodes: List<String>, modifier: Modifier = Modifier) {
         firmCodes.take(4).forEachIndexed { index, code ->
             Box(
                 Modifier
-                    .padding(start = if (index == 0) 0.dp else (-10).dp)
+                    .overlapAvatar(index)
                     .clip(RoundedCornerShape(percent = 50))
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(2.dp)
@@ -192,6 +193,21 @@ fun FirmAvatarCluster(firmCodes: List<String>, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Shrinks each later avatar's measured slot so the marks overlap without illegal negative padding. */
+private fun Modifier.overlapAvatar(index: Int): Modifier =
+    if (index == 0) {
+        this
+    } else {
+        layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            val overlapPx = 10.dp.roundToPx().coerceAtMost(placeable.width)
+            val slotWidth = (placeable.width - overlapPx).coerceAtLeast(constraints.minWidth)
+            layout(slotWidth, placeable.height) {
+                placeable.placeRelative(0, 0)
+            }
+        }
+    }
 
 @Composable
 private fun HeroPill(
