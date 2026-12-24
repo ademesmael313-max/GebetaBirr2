@@ -32,6 +32,9 @@
     <string name="hide_balances">Hide balances</string>
     <string name="balance_hidden_placeholder">••••••</string>
     <string name="balance_hidden_accessibility">Balance hidden</string>
+    <string name="balance_visible_accessibility">Balance visible: %1$s</string>
+    <string name="balance_hidden_state">Hidden</string>
+    <string name="balance_visible_state">Visible</string>
     <string name="monthly_credited">Credited this month</string>
     <string name="monthly_debited">Debited this month</string>
 

@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
-import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
+import com.gebetabirr.ethiopia.presentation.components.GebetaCipherBalance
 import com.gebetabirr.ethiopia.presentation.components.GebetaPrivacyBalanceText
 import com.gebetabirr.ethiopia.domain.util.PayoutStanding
 import com.gebetabirr.ethiopia.domain.util.PropFirmEquityPoint
@@ -277,14 +277,14 @@ private fun FirmRow(
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                GebetaOdometerText(
+                GebetaCipherBalance(
                     formattedValue = signed(firm.netUsd),
                     isHidden = isHidden,
                     hiddenPlaceholder = hiddenAmount,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = color,
-                    numericValue = firm.netUsd,
-                    staggerIndex = staggerIndex
+                    staggerIndex = staggerIndex,
+                    hapticOnLock = false
                 )
                 GebetaPrivacyBalanceText(
                     text = stringResource(
@@ -379,7 +379,7 @@ fun EquityCurveCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                GebetaOdometerText(
+                GebetaCipherBalance(
                     formattedValue = signed(points.last().cumulativeUsd),
                     isHidden = isHidden,
                     hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
@@ -387,7 +387,7 @@ fun EquityCurveCard(
                         fontWeight = FontWeight.Bold
                     ),
                     color = endColor,
-                    numericValue = points.last().cumulativeUsd
+                    hapticOnLock = false
                 )
                 Text(
                     formatDate(points.last().at),

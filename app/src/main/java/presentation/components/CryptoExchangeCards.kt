@@ -272,7 +272,7 @@ private fun CryptoExchangePortfolioCard(
                                 color = Color.White
                             )
                             Spacer(Modifier.weight(1f))
-                            GebetaOdometerText(
+                            GebetaCipherBalance(
                                 formattedValue = snapshot.amount,
                                 isHidden = hidden,
                                 hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
@@ -288,8 +288,8 @@ private fun CryptoExchangePortfolioCard(
                                     fontWeight = FontWeight.SemiBold
                                 ),
                                 color = Color.White,
-                                numericValue = snapshot.amount.toDoubleOrNull(),
-                                staggerIndex = assetIndex
+                                staggerIndex = assetIndex,
+                                hapticOnLock = isSelected && assetIndex == 0
                             )
                         }
                     }
