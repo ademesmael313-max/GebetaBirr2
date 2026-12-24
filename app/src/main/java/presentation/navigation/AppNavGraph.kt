@@ -278,20 +278,6 @@ fun AppNavGraph(
                 },
                 popExitTransition = {
                     gebetaPopExitTransition(sharedAxisOffsetPx, motionSpecs)
-                },
-                predictivePopEnterTransition = { swipeEdge ->
-                    gebetaPredictivePopEnterTransition(
-                        swipeEdge = swipeEdge,
-                        offsetPx = sharedAxisOffsetPx,
-                        specs = motionSpecs
-                    )
-                },
-                predictivePopExitTransition = { swipeEdge ->
-                    gebetaPredictivePopExitTransition(
-                        swipeEdge = swipeEdge,
-                        offsetPx = sharedAxisOffsetPx,
-                        specs = motionSpecs
-                    )
                 }
             ) {
                 composable(Screen.Home.route) {
