@@ -465,15 +465,35 @@ class PropFirmEmailClassifierTest {
     }
 
     @Test
-    fun `logo lookup remains null when no firm asset has cleared redistribution`() {
+    fun `approved prop firm logos resolve by id and sender while other firms use monograms`() {
         val registry = com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+        val approvedLogos = mapOf(
+            "FUNDINGPIPS" to com.gebetabirr.ethiopia.R.drawable.ic_logo_prop_fundingpips,
+            "EQUITY_EDGE" to com.gebetabirr.ethiopia.R.drawable.ic_logo_prop_equity_edge,
+            "E8_MARKETS" to com.gebetabirr.ethiopia.R.drawable.ic_logo_prop_e8_markets,
+            "FUNDEDNEXT" to com.gebetabirr.ethiopia.R.drawable.ic_logo_prop_fundednext,
+            "MENT_FUNDING" to com.gebetabirr.ethiopia.R.drawable.ic_logo_prop_ment_funding
+        )
 
-        assertNull(registry.logoResIdForFirmId("fundednext"))
-        assertNull(registry.logoResIdForSenderDomain("mail.FUNDEDNEXT.com"))
-        assertNull(registry.logoResIdForSenderEmail("support@fundednext.com"))
+        approvedLogos.forEach { (code, logoResId) ->
+            assertEquals(logoResId, registry.logoResIdForFirmId(code.lowercase()))
+        }
+        assertEquals(
+            com.gebetabirr.ethiopia.R.drawable.ic_logo_prop_fundednext,
+            registry.logoResIdForSenderDomain("mail.FUNDEDNEXT.com")
+        )
+        assertEquals(
+            com.gebetabirr.ethiopia.R.drawable.ic_logo_prop_fundednext,
+            registry.logoResIdForSenderEmail("support@fundednext.com")
+        )
+        assertEquals(
+            approvedLogos.keys,
+            registry.all().filter { it.logoResId != null }.map { it.code }.toSet()
+        )
+        assertNull(registry.logoResIdForFirmId("FTMO"))
+        assertNull(registry.logoResIdForFirmId("FUNDINGPIPS_ULTRA"))
         assertNull(registry.logoResIdForFirmId("not-a-registered-firm"))
         assertNull(registry.logoResIdForSenderDomain("unknown.example"))
-        assertTrue(registry.all().all { it.logoResId == null })
         assertEquals(
             com.gebetabirr.ethiopia.R.string.prop_firm_unknown_name,
             registry.displayNameResId("unregistered")
