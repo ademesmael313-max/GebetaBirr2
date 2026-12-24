@@ -365,6 +365,7 @@ fun AccountWalletCard(
                     Row(verticalAlignment = Alignment.Bottom) {
                         Box(
                             modifier = Modifier
+                                .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color.White.copy(alpha = balancePulse.value * 0.2f))
                                 .padding(horizontal = 4.dp, vertical = 1.dp)
@@ -400,6 +401,9 @@ fun AccountWalletCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = Color.White.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(Color.White.copy(alpha = 0.18f))
