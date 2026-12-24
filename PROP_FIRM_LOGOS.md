@@ -4,17 +4,21 @@ Prop-firm artwork is shown only to identify a firm associated with a user's loca
 
 ## Bundled firm logos
 
-There are currently **no bundled third-party prop-firm logos**. Every registry entry has a null `logoResId`, so `GebetaPropFirmLogo` renders its localized monogram fallback. This is intentional: a public website, search result, aggregator listing, or downloadable press kit alone is not proof that a particular file may be redistributed in an app.
+The five PNGs below were supplied by the user, who confirmed the firm mapping and that the marks are current official assets cleared for inclusion in this app. They are bundled without image editing. No first-party source URLs or firm-published usage terms were supplied; the permission record is the user's confirmation, not an independent legal review.
 
 | Firm | Android asset | Source / format | Usage permission | Trademark ownership |
 | --- | --- | --- | --- | --- |
-| None | — | — | No firm-specific logo asset has cleared both asset-level provenance and app redistribution review. | — |
+| FundingPips | `ic_logo_prop_fundingpips.png` | User attachment `image-2.png`; PNG, 512 × 512, RGBA. | User confirmed current official asset and permission to bundle in the app. | FundingPips mark; exact legal entity not independently verified. |
+| Equity Edge | `ic_logo_prop_equity_edge.png` | User attachment `image-3.png`; PNG, 547 × 365, RGB. | User confirmed current official asset and permission to bundle in the app. | Equity Edge mark; exact legal entity not independently verified. |
+| E8 Markets | `ic_logo_prop_e8_markets.png` | User attachment `image-4.png`; PNG, 512 × 512, RGB. | User confirmed current official asset and permission to bundle in the app. | E8 Markets mark; exact legal entity not independently verified. |
+| FundedNext | `ic_logo_prop_fundednext.png` | User attachment `image-5.png`; PNG, 447 × 447, RGB. | User confirmed current official asset and permission to bundle in the app. | FundedNext mark; exact legal entity not independently verified. |
+| Ment Funding | `ic_logo_prop_ment_funding.png` | User attachment `image-6.png`; PNG, 900 × 900, RGB. | User confirmed current official asset and permission to bundle in the app. | Ment Funding mark; exact legal entity not independently verified. |
 
-## Reviewed but not bundled
+## Previously reviewed but not bundled
 
 | Candidate | Provenance / format | Review outcome |
 | --- | --- | --- |
-| FundedNext | Candidate downloaded from [Brandfetch — fundednext.com](https://brandfetch.com/fundednext.com); PNG, 180 × 180 px, RGBA. | **Not bundled.** FundedNext's [official press page](https://fundednext.com/press) says media-kit logos and brand assets are free to use with attribution and must not be altered. That statement does not verify that this particular Brandfetch-hosted PNG is the current, unaltered media-kit asset. Its exact provenance and applicability of the permission remain unverified. The candidate has been removed from Android resources. FundedNext is identified as a GrowthNext F.Z.E. brand/trademark on the [official FundedNext site](https://fundednext.com/). |
+| FundedNext Brandfetch candidate | Candidate downloaded from [Brandfetch — fundednext.com](https://brandfetch.com/fundednext.com); PNG, 180 × 180 px, RGBA. | **Not bundled.** FundedNext's [official press page](https://fundednext.com/press) says media-kit logos and brand assets are free to use with attribution and must not be altered. That statement did not verify that this particular Brandfetch-hosted PNG was the current, unaltered media-kit asset. It remains excluded; the separately supplied user asset listed above is the bundled FundedNext image. FundedNext is identified as a GrowthNext F.Z.E. brand/trademark on the [official FundedNext site](https://fundednext.com/). |
 
 ## Other registered firms
 
@@ -24,4 +28,4 @@ Keep distinct brands and domains distinct unless the relationship is verified. I
 
 ## Adding an asset
 
-Before adding a `logoResId`, verify the exact current asset and the right to bundle it in GebetaBirr. Update this file with the first-party or clearly licensed source URL, original format and any conversion, the applicable use terms and required attribution, and the trademark owner. If any of those are unclear, leave `logoResId` null.
+Before adding a `logoResId`, verify the exact current asset and the right to bundle it in GebetaBirr. Record the first-party or clearly licensed source URL, original format and any conversion, applicable use terms and required attribution, and trademark owner. For user-provided artwork, record the asset filename and the user's explicit confirmation of permission. If provenance or permission is unclear, leave `logoResId` null.

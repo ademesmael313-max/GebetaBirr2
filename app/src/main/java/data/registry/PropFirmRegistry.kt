@@ -45,6 +45,8 @@ object PropFirmRegistry {
             senderDomains = listOf("fundingpips.com"),
             monogram = "FP",
             brandColorHex = "#1B5AF0",
+            logoResId = R.drawable.ic_logo_prop_fundingpips,
+            logoBackgroundColorHex = "#141361"
         ),
         PropFirmInfo(
             code = "FTMO",
@@ -80,7 +82,9 @@ object PropFirmRegistry {
             displayNameResId = R.string.prop_firm_name_fundednext,
             senderDomains = listOf("fundednext.com"),
             monogram = "FN",
-            brandColorHex = "#7C3AED"
+            brandColorHex = "#7C3AED",
+            logoResId = R.drawable.ic_logo_prop_fundednext,
+            logoBackgroundColorHex = "#FFFFFF"
         ),
         PropFirmInfo(
             code = "FUNDINGPIPS_ULTRA",
@@ -130,6 +134,8 @@ object PropFirmRegistry {
             senderDomains = listOf("e8markets.com"),
             monogram = "E8",
             brandColorHex = "#0F172A",
+            logoResId = R.drawable.ic_logo_prop_e8_markets,
+            logoBackgroundColorHex = "#262729"
         ),
         PropFirmInfo(
             code = "MENT_FUNDING",
@@ -137,6 +143,8 @@ object PropFirmRegistry {
             senderDomains = listOf("mentfunding.com"),
             monogram = "MF",
             brandColorHex = "#1F6FEB",
+            logoResId = R.drawable.ic_logo_prop_ment_funding,
+            logoBackgroundColorHex = "#0D2141"
         ),
         PropFirmInfo(
             code = "FUNDING_TICKS",
@@ -202,6 +210,8 @@ object PropFirmRegistry {
             senderDomains = listOf("equityedge.io", "equityedge.co.uk"),
             monogram = "EE",
             brandColorHex = "#6D28D9",
+            logoResId = R.drawable.ic_logo_prop_equity_edge,
+            logoBackgroundColorHex = "#34D868"
         ),
         PropFirmInfo(
             code = "FUNDED_TRADER_EN",
