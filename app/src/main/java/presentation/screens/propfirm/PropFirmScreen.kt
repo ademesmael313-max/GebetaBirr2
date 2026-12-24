@@ -64,6 +64,7 @@ import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentSource
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
+import com.gebetabirr.ethiopia.presentation.components.GebetaCipherBalance
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
@@ -323,14 +324,14 @@ private fun MiniOdometerStat(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        GebetaOdometerText(
+        GebetaCipherBalance(
             formattedValue = amount.takeIf { it > 0.0 }?.let { usd(it) } ?: "—",
             isHidden = isHidden,
             hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
-            numericValue = amount,
-            staggerIndex = staggerIndex
+            staggerIndex = staggerIndex,
+            hapticOnLock = false
         )
     }
 }
@@ -573,7 +574,7 @@ internal fun PayoutRow(
                         color = MaterialTheme.colorScheme.primary
                     )
                 } else {
-                    GebetaOdometerText(
+                    GebetaCipherBalance(
                         formattedValue = "+${usd(amount)}",
                         isHidden = isHidden,
                         hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
@@ -581,8 +582,8 @@ internal fun PayoutRow(
                             fontWeight = FontWeight.Bold
                         ),
                         color = Color(0xFF2E7D32),
-                        numericValue = amount,
-                        staggerIndex = staggerIndex
+                        staggerIndex = staggerIndex,
+                        hapticOnLock = false
                     )
                 }
                 Text(

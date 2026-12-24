@@ -76,7 +76,7 @@ import androidx.compose.ui.unit.sp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.util.PropFirmEquityPoint
 import com.gebetabirr.ethiopia.domain.util.PropFirmSpending
-import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
+import com.gebetabirr.ethiopia.presentation.components.GebetaCipherBalance
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -465,7 +465,7 @@ fun GebetaAnimatedEquityChart(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        GebetaOdometerText(
+                        GebetaCipherBalance(
                             formattedValue = motionMoneyText(point.cumulativeUsd, signed = true),
                             isHidden = isHidden,
                             hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
@@ -473,7 +473,7 @@ fun GebetaAnimatedEquityChart(
                                 fontWeight = FontWeight.Bold
                             ),
                             color = lineColor,
-                            numericValue = point.cumulativeUsd
+                            hapticOnLock = false
                         )
                     }
                 }
@@ -611,7 +611,7 @@ fun GebetaAnimatedSpendingBars(
                     maxLines = 1,
                     softWrap = false
                 )
-                GebetaOdometerText(
+                GebetaCipherBalance(
                     formattedValue = knownAmountText,
                     isHidden = isHidden,
                     hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
@@ -620,9 +620,9 @@ fun GebetaAnimatedSpendingBars(
                         fontSize = 9.sp
                     ),
                     color = if (month.spendIncomplete) markerColor else spendColor,
-                    numericValue = month.spentUsd,
                     modifier = Modifier.fillMaxWidth(),
                     staggerIndex = index,
+                    hapticOnLock = false
                 )
                 if (month.spendIncomplete) {
                     androidx.compose.material3.Icon(
@@ -635,15 +635,15 @@ fun GebetaAnimatedSpendingBars(
                     Spacer(Modifier.height(12.dp))
                 }
                 if (month.payoutsUsd > 0.0) {
-                    GebetaOdometerText(
+                    GebetaCipherBalance(
                         formattedValue = "+${motionMoneyText(month.payoutsUsd)}",
                         isHidden = isHidden,
                         hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                         color = MaterialTheme.colorScheme.primary,
-                        numericValue = month.payoutsUsd,
                         modifier = Modifier.fillMaxWidth(),
-                        staggerIndex = index + 6
+                        staggerIndex = index + 6,
+                        hapticOnLock = false
                     )
                 } else {
                     Text(

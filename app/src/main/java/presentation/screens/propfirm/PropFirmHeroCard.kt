@@ -35,7 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
-import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
+import com.gebetabirr.ethiopia.presentation.components.GebetaCipherBalance
 import com.gebetabirr.ethiopia.presentation.components.GebetaPrivacyBalanceText
 import java.text.NumberFormat
 import java.util.Locale
@@ -102,14 +102,14 @@ fun PropFirmHeroCard(state: PropFirmUiState, modifier: Modifier = Modifier) {
                 }
 
                 Spacer(Modifier.height(8.dp))
-                GebetaOdometerText(
+                GebetaCipherBalance(
                     formattedValue = moneyText(net, signed = true),
                     isHidden = state.balancesHidden,
                     hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                     style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Black),
                     color = MaterialTheme.colorScheme.onSurface,
-                    numericValue = net,
-                    staggerIndex = 0
+                    staggerIndex = 0,
+                    hapticOnLock = true
                 )
                 Text(
                     stringResource(R.string.prop_firm_hero_net_caption),
@@ -230,14 +230,14 @@ private fun HeroPill(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            GebetaOdometerText(
+            GebetaCipherBalance(
                 formattedValue = moneyText(amount),
                 isHidden = isHidden,
                 hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = accent,
-                numericValue = amount,
-                staggerIndex = staggerIndex
+                staggerIndex = staggerIndex,
+                hapticOnLock = false
             )
         }
     }

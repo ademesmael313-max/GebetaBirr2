@@ -30,6 +30,9 @@
     <string name="hide_balances">ቀሪ ሂሳቦችን ደብቅ</string>
     <string name="balance_hidden_placeholder">••••••</string>
     <string name="balance_hidden_accessibility">ቀሪ ሂሳቡ ተደብቋል</string>
+    <string name="balance_visible_accessibility">ቀሪ ሂሳቡ ይታያል፦ %1$s</string>
+    <string name="balance_hidden_state">ተደብቋል</string>
+    <string name="balance_visible_state">ይታያል</string>
     <string name="monthly_credited">በዚህ ወር የገባ</string>
     <string name="monthly_debited">በዚህ ወር የወጣ</string>
 
