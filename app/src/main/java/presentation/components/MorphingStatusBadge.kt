@@ -213,8 +213,9 @@ fun MorphingStatusBadge(
             morph.forEachCubic(progress, reusableCubic, pathWriter.onCubic)
             pathWriter.close()
 
-            val badgeSide = size.minDimension * 0.92f
-            val inset = (size.minDimension - badgeSide) / 2f
+            val canvasSize = this.size
+            val badgeSide = canvasSize.minDimension * 0.92f
+            val inset = (canvasSize.minDimension - badgeSide) / 2f
             withTransform({
                 translate(left = inset, top = inset)
                 scale(scaleX = badgeSide, scaleY = badgeSide, pivot = Offset.Zero)
