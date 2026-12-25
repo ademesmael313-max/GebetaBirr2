@@ -26,10 +26,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
@@ -51,12 +53,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -83,6 +88,8 @@ import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.GebetaBudgetEditSheet
 import com.gebetabirr.ethiopia.presentation.components.GebetaBudgetProgressCard
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
+import com.gebetabirr.ethiopia.presentation.components.GebetaProgressiveBackdrop
+import com.gebetabirr.ethiopia.presentation.components.captureGebetaProgressiveBackdrop
 import com.gebetabirr.ethiopia.presentation.components.GebetaWavyCircularProgress
 import com.gebetabirr.ethiopia.presentation.components.ManualTransactionDialog
 import com.gebetabirr.ethiopia.presentation.components.MorphingEntryActionTypes
@@ -91,6 +98,8 @@ import com.gebetabirr.ethiopia.presentation.components.QuickDialAction
 import com.gebetabirr.ethiopia.presentation.components.ReceiptCaptureDialog
 import com.gebetabirr.ethiopia.presentation.components.SectionHeader
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun HomeScreen(
@@ -101,10 +110,24 @@ fun HomeScreen(
     cryptoEnabled: Boolean = true,
     onCryptoClick: () -> Unit = {},
     onCryptoExchangeClick: (CryptoExchange, Boolean) -> Unit = { _, _ -> },
-    sharedTransition: SharedCardTransitionContext? = null
+    sharedTransition: SharedCardTransitionContext? = null,
+    progressiveBackdrop: GebetaProgressiveBackdrop? = null,
+    onChromeScrollProgressChanged: (Float) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val smsPermissionGranted = rememberReadSmsPermission()
+    val dashboardListState = rememberLazyListState()
+    val scrollRampPx = with(LocalDensity.current) { 48.dp.toPx().coerceAtLeast(1f) }
+    val currentScrollProgressCallback by rememberUpdatedState(onChromeScrollProgressChanged)
+
+    LaunchedEffect(dashboardListState, scrollRampPx) {
+        snapshotFlow {
+            dashboardListState.firstVisibleItemIndex.toFloat() +
+                dashboardListState.firstVisibleItemScrollOffset / scrollRampPx
+        }
+            .distinctUntilChanged()
+            .collect { progress -> currentScrollProgressCallback(progress.coerceAtLeast(0f)) }
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -139,34 +162,53 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            ContextualActionDial(
-                actions = listOf(
-                    QuickDialAction(MorphingEntryActionTypes.TRANSFER, stringResource(R.string.quick_transfer), Icons.Rounded.SwapHoriz),
-                    QuickDialAction(MorphingEntryActionTypes.RECEIPT, stringResource(R.string.scan_receipt), Icons.Rounded.ReceiptLong),
-                    QuickDialAction(MorphingEntryActionTypes.MANUAL, stringResource(R.string.add_manual_entry), Icons.Rounded.Edit)
-                ),
-                onAction = { action ->
-                    when (action) {
-                        MorphingEntryActionTypes.TRANSFER -> {
-                            manualEntryActionType = MorphingEntryActionTypes.TRANSFER
-                            manualEntryType = TransactionType.DEBIT
-                            manualEntryDescription = transferEntryDescription
-                            showManualEntry = true
+            Box(
+                modifier = Modifier.offset(
+                    // Keep the quick-action dial above the overlaid Home navigation pill.
+                    y = if (progressiveBackdrop != null) (-90).dp else 0.dp
+                )
+            ) {
+                ContextualActionDial(
+                    actions = listOf(
+                        QuickDialAction(
+                            MorphingEntryActionTypes.TRANSFER,
+                            stringResource(R.string.quick_transfer),
+                            Icons.Rounded.SwapHoriz
+                        ),
+                        QuickDialAction(
+                            MorphingEntryActionTypes.RECEIPT,
+                            stringResource(R.string.scan_receipt),
+                            Icons.Rounded.ReceiptLong
+                        ),
+                        QuickDialAction(
+                            MorphingEntryActionTypes.MANUAL,
+                            stringResource(R.string.add_manual_entry),
+                            Icons.Rounded.Edit
+                        )
+                    ),
+                    onAction = { action ->
+                        when (action) {
+                            MorphingEntryActionTypes.TRANSFER -> {
+                                manualEntryActionType = MorphingEntryActionTypes.TRANSFER
+                                manualEntryType = TransactionType.DEBIT
+                                manualEntryDescription = transferEntryDescription
+                                showManualEntry = true
+                            }
+                            MorphingEntryActionTypes.RECEIPT -> {
+                                manualEntryActionType = MorphingEntryActionTypes.RECEIPT
+                                showReceiptCapture = true
+                            }
+                            MorphingEntryActionTypes.MANUAL -> {
+                                manualEntryActionType = MorphingEntryActionTypes.MANUAL
+                                manualEntryType = TransactionType.DEBIT
+                                manualEntryDescription = ""
+                                showManualEntry = true
+                            }
                         }
-                        MorphingEntryActionTypes.RECEIPT -> {
-                            manualEntryActionType = MorphingEntryActionTypes.RECEIPT
-                            showReceiptCapture = true
-                        }
-                        MorphingEntryActionTypes.MANUAL -> {
-                            manualEntryActionType = MorphingEntryActionTypes.MANUAL
-                            manualEntryType = TransactionType.DEBIT
-                            manualEntryDescription = ""
-                            showManualEntry = true
-                        }
-                    }
-                },
-                sharedTransition = sharedTransition
-            )
+                    },
+                    sharedTransition = sharedTransition
+                )
+            }
         }
     ) { padding ->
         GebetaElasticRefreshBox(
@@ -177,9 +219,17 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            val dashboardListModifier = if (progressiveBackdrop != null) {
+                Modifier
+                    .fillMaxSize()
+                    .captureGebetaProgressiveBackdrop(progressiveBackdrop)
+            } else {
+                Modifier.fillMaxSize()
+            }
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 10.dp, bottom = 28.dp),
+                state = dashboardListState,
+                modifier = dashboardListModifier,
+                contentPadding = PaddingValues(top = 10.dp, bottom = 120.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 state.pendingSmsReviews.firstOrNull()?.let { review ->

@@ -28,7 +28,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -48,7 +51,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
+import com.gebetabirr.ethiopia.presentation.components.GebetaBlurEdge
 import com.gebetabirr.ethiopia.presentation.components.GebetaLocaleTransitionContainer
+import com.gebetabirr.ethiopia.presentation.components.GebetaProgressiveBackdrop
+import com.gebetabirr.ethiopia.presentation.components.GebetaProgressiveChromeSurface
+import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveBackdrop
 import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
 import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionNamespaces
 import com.gebetabirr.ethiopia.presentation.screens.detail.BankDetailScreen
@@ -134,6 +141,8 @@ fun AppNavGraph(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val homeBackdrop = rememberGebetaProgressiveBackdrop()
+    val homeScrollProgress = remember { mutableFloatStateOf(0f) }
 
     val bottomNavItems = remember(cryptoEnabled) {
         buildList<Screen> {
@@ -159,6 +168,7 @@ fun AppNavGraph(
     } ?: Screen.Home
 
     val showBottomBar = bottomNavItems.any { it.route == currentDestination?.route }
+    val showingHome = selectedBottomScreen.route == Screen.Home.route
 
     LaunchedEffect(cryptoEnabled, currentDestination?.route) {
         val disabledCryptoRoute = !cryptoEnabled && (
@@ -178,340 +188,400 @@ fun AppNavGraph(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (showBottomBar) {
-                Box(
+            if (showBottomBar && !showingHome) {
+                AppNavigationChrome(
+                    items = bottomBarItems,
+                    selectedRoute = selectedBottomScreen.route,
+                    onItemClick = { item ->
+                        navController.navigate(item.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    falloffHeight = 0.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 10.dp)
+                )
+            }
+        }
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            SharedTransitionLayout(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                val sharedTransitionScope = this
+                val motionSpecs = rememberGebetaNavTransitionSpecs()
+                val sharedAxisOffsetPx = with(LocalDensity.current) { 28.dp.roundToPx() }
+                NavHost(
+                    navController = navController,
+                    startDestination = Screen.Home.route,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                    enterTransition = {
+                        gebetaEnterTransition(sharedAxisOffsetPx, motionSpecs)
+                    },
+                    exitTransition = {
+                        gebetaExitTransition(sharedAxisOffsetPx, motionSpecs)
+                    },
+                    popEnterTransition = {
+                        gebetaPopEnterTransition(sharedAxisOffsetPx, motionSpecs)
+                    },
+                    popExitTransition = {
+                        gebetaPopExitTransition(sharedAxisOffsetPx, motionSpecs)
+                    }
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(26.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                        shadowElevation = 14.dp,
-                        border = BorderStroke(
-                            1.dp,
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
-                                )
+                    composable(Screen.Home.route) {
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = false
+                        ) {
+                            val viewModel: HomeViewModel = hiltViewModel()
+                            val sharedTransition = SharedCardTransitionContext(
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = this,
+                                keyNamespace = SharedCardTransitionNamespaces.HOME
                             )
-                        )
-                    ) {
-                        Box {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.16f),
-                                                MaterialTheme.colorScheme.surface.copy(alpha = 0.02f),
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                            HomeScreen(
+                                sharedTransition = sharedTransition,
+                                viewModel = viewModel,
+                                cryptoEnabled = cryptoEnabled,
+                                onCryptoClick = {
+                                    if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
+                                },
+                                onCryptoExchangeClick = { exchange, balancesHidden ->
+                                    if (cryptoEnabled) {
+                                        navController.navigate(
+                                            Screen.CryptoExchangeDetail.createRoute(
+                                                exchange,
+                                                balancesHidden,
+                                                SharedCardTransitionNamespaces.HOME
                                             )
                                         )
-                                    )
-                            )
-                            GebetaLiquidBottomBar(
-                                items = bottomBarItems,
-                                selectedRoute = selectedBottomScreen.route,
-                                onItemClick = { item ->
-                                    navController.navigate(item.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
                                 },
-                                modifier = Modifier.fillMaxWidth()
+                                playLaunchMotion = playLaunchMotion,
+                                progressiveBackdrop = homeBackdrop,
+                                onChromeScrollProgressChanged = { homeScrollProgress.floatValue = it },
+                                onAccountClick = { accountId, bankCode, balancesHidden ->
+                                    navController.navigate(
+                                        Screen.Detail.createRoute(bankCode, accountId, balancesHidden)
+                                    )
+                                },
+                                onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
                             )
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 28.dp)
-                                    .height(1.dp)
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color.Transparent,
-                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
-                                                Color.Transparent
+                        }
+                    }
+
+                    composable(Screen.Transactions.route) {
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = false
+                        ) {
+                            val viewModel: TransactionsViewModel = hiltViewModel()
+                            TransactionsScreen(
+                                viewModel = viewModel,
+                                onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
+                            )
+                        }
+                    }
+
+                    composable(Screen.ReviewSms.route) {
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = true
+                        ) {
+                            val viewModel: ReviewSmsViewModel = hiltViewModel()
+                            ReviewSmsScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                    }
+
+                    composable(Screen.CryptoBalances.route) {
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = false
+                        ) {
+                            if (cryptoEnabled) {
+                                val sharedTransition = SharedCardTransitionContext(
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = this,
+                                    keyNamespace = SharedCardTransitionNamespaces.CRYPTO_BALANCES
+                                )
+                                CryptoBalancesScreen(
+                                    sharedTransition = sharedTransition,
+                                    onExchangeClick = { exchange, balancesHidden ->
+                                        navController.navigate(
+                                            Screen.CryptoExchangeDetail.createRoute(
+                                                exchange,
+                                                balancesHidden,
+                                                SharedCardTransitionNamespaces.CRYPTO_BALANCES
                                             )
                                         )
-                                    )
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    composable(
+                        route = Screen.CryptoExchangeDetail.route,
+                        arguments = listOf(
+                            navArgument("exchangeCode") { type = NavType.StringType },
+                            navArgument("balancesHidden") {
+                                type = NavType.BoolType
+                                defaultValue = false
+                            },
+                            navArgument("source") {
+                                type = NavType.StringType
+                                defaultValue = SharedCardTransitionNamespaces.HOME
+                            }
+                        )
+                    ) { entry ->
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = true
+                        ) {
+                            val exchangeCode = entry.arguments?.getString("exchangeCode")
+                            val sourceNamespace = entry.arguments?.getString("source")
+                                ?.takeIf {
+                                    it == SharedCardTransitionNamespaces.HOME ||
+                                        it == SharedCardTransitionNamespaces.CRYPTO_BALANCES
+                                }
+                                ?: SharedCardTransitionNamespaces.HOME
+                            val exchange = CryptoExchange.entries.firstOrNull { it.code == exchangeCode }
+                            if (cryptoEnabled && exchange != null) {
+                                val sharedTransition = SharedCardTransitionContext(
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = this,
+                                    keyNamespace = sourceNamespace
+                                )
+                                CryptoExchangeDetailScreen(
+                                    exchange = exchange,
+                                    sharedTransition = sharedTransition,
+                                    onBack = { navController.popBackStack() },
+                                    onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) }
+                                )
+                            } else {
+                                LaunchedEffect(exchangeCode, cryptoEnabled) {
+                                    navController.popBackStack()
+                                }
+                            }
+                        }
+                    }
+
+                    composable(Screen.CryptoApiConnections.route) {
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = true
+                        ) {
+                            CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
+                        }
+                    }
+
+                    composable(Screen.PropFirm.route) {
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = false
+                        ) {
+                            PropFirmScreen(
+                                onOpenImport = { navController.navigate(Screen.PropFirmImport.route) }
+                            )
+                        }
+                    }
+
+                    composable(Screen.PropFirmImport.route) {
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = true
+                        ) {
+                            PropFirmImportScreen(
+                                onBack = { navController.popBackStack() },
+                                onViewDashboard = {
+                                    // Back from the import screen returns to the Prop firm tab.
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
+                    }
+
+                    composable(Screen.Settings.route) {
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = false
+                        ) {
+                            val viewModel: SettingsViewModel = hiltViewModel()
+                            SettingsScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() },
+                                onOpenCrypto = {
+                                    if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
+                                },
+                                onManageCryptoConnections = {
+                                    navController.navigate(Screen.CryptoApiConnections.route)
+                                }
+                            )
+                        }
+                    }
+
+                    composable(
+                        route = Screen.Detail.route,
+                        arguments = listOf(
+                            navArgument("bankCode") { type = NavType.StringType },
+                            navArgument("accountId") {
+                                type = NavType.LongType
+                                defaultValue = -1L
+                            },
+                            navArgument("balancesHidden") {
+                                type = NavType.BoolType
+                                defaultValue = false
+                            }
+                        )
+                    ) {
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = true
+                        ) {
+                            val viewModel: BankDetailViewModel = hiltViewModel()
+                            val sharedTransition = SharedCardTransitionContext(
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = this
+                            )
+                            BankDetailScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() },
+                                sharedTransition = sharedTransition
                             )
                         }
                     }
                 }
             }
+            if (showBottomBar && showingHome) {
+                AppNavigationChrome(
+                    items = bottomBarItems,
+                    selectedRoute = selectedBottomScreen.route,
+                    onItemClick = { item ->
+                        navController.navigate(item.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    scrollProgressState = homeScrollProgress,
+                    falloffHeight = 48.dp,
+                    backdrop = homeBackdrop,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                )
+            }
         }
-    ) { innerPadding ->
-        SharedTransitionLayout(
+    }
+}
+
+@Composable
+private fun AppNavigationChrome(
+    items: List<GebetaBottomBarItem>,
+    selectedRoute: String,
+    onItemClick: (GebetaBottomBarItem) -> Unit,
+    modifier: Modifier = Modifier,
+    scrollProgress: Float = 0f,
+    scrollProgressState: State<Float>? = null,
+    falloffHeight: Dp = 0.dp,
+    backdrop: GebetaProgressiveBackdrop? = null
+) {
+    val colors = MaterialTheme.colorScheme
+    val borderBrush = remember(colors.surfaceVariant, colors.outline, colors.primary) {
+        Brush.linearGradient(
+            listOf(
+                colors.surfaceVariant.copy(alpha = 0.72f),
+                colors.outline.copy(alpha = 0.22f),
+                colors.primary.copy(alpha = 0.3f),
+                colors.surfaceVariant.copy(alpha = 0.42f)
+            )
+        )
+    }
+    val surfaceSheenBrush = remember(colors.surfaceVariant, colors.surface, colors.primary) {
+        Brush.verticalGradient(
+            listOf(
+                colors.surfaceVariant.copy(alpha = 0.16f),
+                colors.surface.copy(alpha = 0.02f),
+                colors.primary.copy(alpha = 0.08f)
+            )
+        )
+    }
+    val topEdgeBrush = remember(colors.surfaceVariant) {
+        Brush.horizontalGradient(
+            listOf(
+                Color.Transparent,
+                colors.surfaceVariant.copy(alpha = 0.28f),
+                Color.Transparent
+            )
+        )
+    }
+
+    GebetaProgressiveChromeSurface(
+        scrollProgress = scrollProgress,
+        scrollProgressState = scrollProgressState,
+        edge = GebetaBlurEdge.BOTTOM,
+        chromeHeight = 90.dp,
+        falloffHeight = falloffHeight,
+        backdrop = backdrop,
+        modifier = modifier
+    ) {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 10.dp)
         ) {
-            val sharedTransitionScope = this
-            val motionSpecs = rememberGebetaNavTransitionSpecs()
-            val sharedAxisOffsetPx = with(LocalDensity.current) { 28.dp.roundToPx() }
-            NavHost(
-                navController = navController,
-                startDestination = Screen.Home.route,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
-                enterTransition = {
-                    gebetaEnterTransition(sharedAxisOffsetPx, motionSpecs)
-                },
-                exitTransition = {
-                    gebetaExitTransition(sharedAxisOffsetPx, motionSpecs)
-                },
-                popEnterTransition = {
-                    gebetaPopEnterTransition(sharedAxisOffsetPx, motionSpecs)
-                },
-                popExitTransition = {
-                    gebetaPopExitTransition(sharedAxisOffsetPx, motionSpecs)
-                }
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = colors.surface.copy(alpha = 0.78f),
+                shadowElevation = 14.dp,
+                border = BorderStroke(1.dp, borderBrush)
             ) {
-                composable(Screen.Home.route) {
-                    LocaleTransitionDestination(
-                        languageTag = languageTag,
-                        animatedVisibilityScope = this,
-                        roundOnPredictivePop = false
-                    ) {
-                        val viewModel: HomeViewModel = hiltViewModel()
-                        val sharedTransition = SharedCardTransitionContext(
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = this,
-                            keyNamespace = SharedCardTransitionNamespaces.HOME
-                        )
-                        HomeScreen(
-                            sharedTransition = sharedTransition,
-                            viewModel = viewModel,
-                            cryptoEnabled = cryptoEnabled,
-                            onCryptoClick = {
-                                if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
-                            },
-                            onCryptoExchangeClick = { exchange, balancesHidden ->
-                                if (cryptoEnabled) {
-                                    navController.navigate(
-                                        Screen.CryptoExchangeDetail.createRoute(
-                                            exchange,
-                                            balancesHidden,
-                                            SharedCardTransitionNamespaces.HOME
-                                        )
-                                    )
-                                }
-                            },
-                            playLaunchMotion = playLaunchMotion,
-                            onAccountClick = { accountId, bankCode, balancesHidden ->
-                                navController.navigate(
-                                    Screen.Detail.createRoute(bankCode, accountId, balancesHidden)
-                                )
-                            },
-                            onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
-                        )
-                    }
-                }
-
-                composable(Screen.Transactions.route) {
-                    LocaleTransitionDestination(
-                        languageTag = languageTag,
-                        animatedVisibilityScope = this,
-                        roundOnPredictivePop = false
-                    ) {
-                        val viewModel: TransactionsViewModel = hiltViewModel()
-                        TransactionsScreen(
-                            viewModel = viewModel,
-                            onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
-                        )
-                    }
-                }
-
-                composable(Screen.ReviewSms.route) {
-                    LocaleTransitionDestination(
-                        languageTag = languageTag,
-                        animatedVisibilityScope = this,
-                        roundOnPredictivePop = true
-                    ) {
-                        val viewModel: ReviewSmsViewModel = hiltViewModel()
-                        ReviewSmsScreen(
-                            viewModel = viewModel,
-                            onBack = { navController.popBackStack() }
-                        )
-                    }
-                }
-
-                composable(Screen.CryptoBalances.route) {
-                    LocaleTransitionDestination(
-                        languageTag = languageTag,
-                        animatedVisibilityScope = this,
-                        roundOnPredictivePop = false
-                    ) {
-                        if (cryptoEnabled) {
-                            val sharedTransition = SharedCardTransitionContext(
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = this,
-                                keyNamespace = SharedCardTransitionNamespaces.CRYPTO_BALANCES
-                            )
-                            CryptoBalancesScreen(
-                                sharedTransition = sharedTransition,
-                                onExchangeClick = { exchange, balancesHidden ->
-                                    navController.navigate(
-                                        Screen.CryptoExchangeDetail.createRoute(
-                                            exchange,
-                                            balancesHidden,
-                                            SharedCardTransitionNamespaces.CRYPTO_BALANCES
-                                        )
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
-
-                composable(
-                    route = Screen.CryptoExchangeDetail.route,
-                    arguments = listOf(
-                        navArgument("exchangeCode") { type = NavType.StringType },
-                        navArgument("balancesHidden") {
-                            type = NavType.BoolType
-                            defaultValue = false
-                        },
-                        navArgument("source") {
-                            type = NavType.StringType
-                            defaultValue = SharedCardTransitionNamespaces.HOME
-                        }
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(surfaceSheenBrush)
                     )
-                ) { entry ->
-                    LocaleTransitionDestination(
-                        languageTag = languageTag,
-                        animatedVisibilityScope = this,
-                        roundOnPredictivePop = true
-                    ) {
-                        val exchangeCode = entry.arguments?.getString("exchangeCode")
-                        val sourceNamespace = entry.arguments?.getString("source")
-                            ?.takeIf {
-                                it == SharedCardTransitionNamespaces.HOME ||
-                                    it == SharedCardTransitionNamespaces.CRYPTO_BALANCES
-                            }
-                            ?: SharedCardTransitionNamespaces.HOME
-                        val exchange = CryptoExchange.entries.firstOrNull { it.code == exchangeCode }
-                        if (cryptoEnabled && exchange != null) {
-                            val sharedTransition = SharedCardTransitionContext(
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = this,
-                                keyNamespace = sourceNamespace
-                            )
-                            CryptoExchangeDetailScreen(
-                                exchange = exchange,
-                                sharedTransition = sharedTransition,
-                                onBack = { navController.popBackStack() },
-                                onManageCrypto = { navController.navigate(Screen.CryptoBalances.route) }
-                            )
-                        } else {
-                            LaunchedEffect(exchangeCode, cryptoEnabled) {
-                                navController.popBackStack()
-                            }
-                        }
-                    }
-                }
-
-                composable(Screen.CryptoApiConnections.route) {
-                    LocaleTransitionDestination(
-                        languageTag = languageTag,
-                        animatedVisibilityScope = this,
-                        roundOnPredictivePop = true
-                    ) {
-                        CryptoExchangeConnectionsScreen(onBack = { navController.popBackStack() })
-                    }
-                }
-
-                composable(Screen.PropFirm.route) {
-                    LocaleTransitionDestination(
-                        languageTag = languageTag,
-                        animatedVisibilityScope = this,
-                        roundOnPredictivePop = false
-                    ) {
-                        PropFirmScreen(
-                            onOpenImport = { navController.navigate(Screen.PropFirmImport.route) }
-                        )
-                    }
-                }
-
-                composable(Screen.PropFirmImport.route) {
-                    LocaleTransitionDestination(
-                        languageTag = languageTag,
-                        animatedVisibilityScope = this,
-                        roundOnPredictivePop = true
-                    ) {
-                        PropFirmImportScreen(
-                            onBack = { navController.popBackStack() },
-                            onViewDashboard = {
-                                // Back from the import screen returns to the Prop firm tab.
-                                navController.popBackStack()
-                            }
-                        )
-                    }
-                }
-
-                composable(Screen.Settings.route) {
-                    LocaleTransitionDestination(
-                        languageTag = languageTag,
-                        animatedVisibilityScope = this,
-                        roundOnPredictivePop = false
-                    ) {
-                        val viewModel: SettingsViewModel = hiltViewModel()
-                        SettingsScreen(
-                            viewModel = viewModel,
-                            onBack = { navController.popBackStack() },
-                            onOpenCrypto = {
-                                if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
-                            },
-                            onManageCryptoConnections = {
-                                navController.navigate(Screen.CryptoApiConnections.route)
-                            }
-                        )
-                    }
-                }
-
-                composable(
-                    route = Screen.Detail.route,
-                    arguments = listOf(
-                        navArgument("bankCode") { type = NavType.StringType },
-                        navArgument("accountId") {
-                            type = NavType.LongType
-                            defaultValue = -1L
-                        },
-                        navArgument("balancesHidden") {
-                            type = NavType.BoolType
-                            defaultValue = false
-                        }
+                    GebetaLiquidBottomBar(
+                        items = items,
+                        selectedRoute = selectedRoute,
+                        onItemClick = onItemClick,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                ) {
-                    LocaleTransitionDestination(
-                        languageTag = languageTag,
-                        animatedVisibilityScope = this,
-                        roundOnPredictivePop = true
-                    ) {
-                        val viewModel: BankDetailViewModel = hiltViewModel()
-                        val sharedTransition = SharedCardTransitionContext(
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = this
-                        )
-                        BankDetailScreen(
-                            viewModel = viewModel,
-                            onBack = { navController.popBackStack() },
-                            sharedTransition = sharedTransition
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 28.dp)
+                            .height(1.dp)
+                            .background(topEdgeBrush)
+                    )
                 }
             }
         }

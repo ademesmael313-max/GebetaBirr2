@@ -10,6 +10,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +40,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,11 +52,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.presentation.components.GebetaBlurEdge
 import com.gebetabirr.ethiopia.presentation.components.GebetaCategoryBreakdownCard
 import com.gebetabirr.ethiopia.presentation.components.GebetaCategoryFilterRail
+import com.gebetabirr.ethiopia.presentation.components.GebetaProgressiveChromeSurface
 import com.gebetabirr.ethiopia.presentation.components.GebetaTransferPairCard
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
+import com.gebetabirr.ethiopia.presentation.components.captureGebetaProgressiveBackdrop
+import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveBackdrop
+import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveScrollProgress
 import com.gebetabirr.ethiopia.presentation.components.staggeredEntrance
+import com.gebetabirr.ethiopia.util.DateUtils
+import java.util.Calendar
+
+private data class TransactionDateGroup(
+    val headerKey: String,
+    val label: String,
+    val transactions: List<BankTransaction>
+)
+
+private fun transactionDateKey(timestamp: Long): String {
+    val calendar = Calendar.getInstance().apply { timeInMillis = timestamp }
+    val month = (calendar.get(Calendar.MONTH) + 1).toString().padStart(2, '0')
+    val day = calendar.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
+    return "${calendar.get(Calendar.YEAR)}-$month-$day"
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -78,6 +101,60 @@ fun TransactionsScreen(
         val feedback = state.recentlyLinkedSuggestion
         state.transferSuggestions
             .filterNot { it.pairKey == feedback?.pairKey } + listOfNotNull(feedback)
+    }
+    val transactionGroups = remember(state.filteredTransactions, state.sortByAmountDescending) {
+        if (state.sortByAmountDescending) {
+            emptyList<TransactionDateGroup>()
+        } else {
+            state.filteredTransactions
+                .groupBy { transactionDateKey(it.timestamp) }
+                .map { (key, dayTransactions) ->
+                    TransactionDateGroup(
+                        headerKey = "transactions-date-$key",
+                        label = DateUtils.formatDate(dayTransactions.first().timestamp),
+                        transactions = dayTransactions
+                    )
+                }
+        }
+    }
+    val groupByTransactionId = remember(transactionGroups) {
+        transactionGroups
+            .flatMap { group -> group.transactions.map { it.id to group } }
+            .toMap()
+    }
+    val groupByHeaderKey = remember(transactionGroups) {
+        transactionGroups.associateBy(TransactionDateGroup::headerKey)
+    }
+    val transactionIndexById = remember(state.filteredTransactions) {
+        state.filteredTransactions.mapIndexed { index, transaction -> transaction.id to index }.toMap()
+    }
+    val transactionScrollProgress = rememberGebetaProgressiveScrollProgress(transactionListState)
+    val transactionBackdrop = rememberGebetaProgressiveBackdrop()
+    val transactionListModifier = if (state.sortByAmountDescending) {
+        Modifier.fillMaxSize()
+    } else {
+        Modifier.fillMaxSize().captureGebetaProgressiveBackdrop(transactionBackdrop)
+    }
+    val pinnedDateGroup by remember(
+        transactionListState,
+        groupByTransactionId,
+        groupByHeaderKey
+    ) {
+        derivedStateOf {
+            val layoutInfo = transactionListState.layoutInfo
+            val firstVisibleItem = layoutInfo.visibleItemsInfo
+                .minByOrNull { item -> if (item.size > 0) item.offset else Int.MAX_VALUE }
+                ?.takeIf { it.size > 0 }
+                ?: return@derivedStateOf null
+            when (val key = firstVisibleItem.key) {
+                is Long -> groupByTransactionId[key]
+                is String -> groupByHeaderKey[key]?.takeIf {
+                    firstVisibleItem.offset + firstVisibleItem.size <=
+                        layoutInfo.viewportStartOffset
+                }
+                else -> null
+            }
+        }
     }
 
     LaunchedEffect(state.bankFilter, providerCodes) {
@@ -126,194 +203,273 @@ fun TransactionsScreen(
             )
         }
     ) { padding ->
-        LazyColumn(
-            state = transactionListState,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            item(key = "transactions-search", contentType = "search") {
-                SearchBar(
-                    query = state.searchQuery,
-                    onQueryChange = viewModel::setSearchQuery,
-                    onSearch = {},
-                    active = false,
-                    onActiveChange = {},
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        AnimatedVisibility(
-                            visible = state.searchQuery.isNotEmpty(),
-                            enter = fadeIn(tween(150)) + scaleIn(
-                                animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
-                                initialScale = 0.76f
-                            ),
-                            exit = fadeOut(tween(120)) + scaleOut(
-                                animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
-                                targetScale = 0.76f
-                            )
-                        ) {
-                            IconButton(
-                                onClick = { viewModel.setSearchQuery("") },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .semantics {
-                                        contentDescription = clearSearchDescription
-                                    }
+            LazyColumn(
+                state = transactionListState,
+                modifier = transactionListModifier
+            ) {
+                item(key = "transactions-search", contentType = "search") {
+                    SearchBar(
+                        query = state.searchQuery,
+                        onQueryChange = viewModel::setSearchQuery,
+                        onSearch = {},
+                        active = false,
+                        onActiveChange = {},
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            AnimatedVisibility(
+                                visible = state.searchQuery.isNotEmpty(),
+                                enter = fadeIn(tween(150)) + scaleIn(
+                                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+                                    initialScale = 0.76f
+                                ),
+                                exit = fadeOut(tween(120)) + scaleOut(
+                                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+                                    targetScale = 0.76f
+                                )
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = null)
+                                IconButton(
+                                    onClick = { viewModel.setSearchQuery("") },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .semantics {
+                                            contentDescription = clearSearchDescription
+                                        }
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
                             }
-                        }
-                    },
-                    placeholder = { Text(stringResource(R.string.search_transactions)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {}
-            }
-
-            item(key = "transactions-type-filter", contentType = "filter-rail") {
-                GebetaTransactionFilterRail(
-                    selectedType = state.typeFilter,
-                    onTypeSelected = viewModel::setTypeFilter,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-            }
-
-            item(key = "transactions-category-filter", contentType = "category-filter-rail") {
-                GebetaCategoryFilterRail(
-                    selectedCategoryId = state.categoryFilter,
-                    customTags = state.customTags,
-                    onCategorySelected = viewModel::setCategoryFilter,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-                )
-            }
-
-            if (providerCodes.isNotEmpty()) {
-                item(key = "transactions-provider-filters", contentType = "provider-filters") {
-                    LazyRow(
-                        state = providerListState,
+                        },
+                        placeholder = { Text(stringResource(R.string.search_transactions)) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .selectableGroup(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {}
+                }
+
+                item(key = "transactions-type-filter", contentType = "filter-rail") {
+                    GebetaTransactionFilterRail(
+                        selectedType = state.typeFilter,
+                        onTypeSelected = viewModel::setTypeFilter,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+
+                item(key = "transactions-category-filter", contentType = "category-filter-rail") {
+                    GebetaCategoryFilterRail(
+                        selectedCategoryId = state.categoryFilter,
+                        customTags = state.customTags,
+                        onCategorySelected = viewModel::setCategoryFilter,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                    )
+                }
+
+                if (providerCodes.isNotEmpty()) {
+                    item(key = "transactions-provider-filters", contentType = "provider-filters") {
+                        LazyRow(
+                            state = providerListState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectableGroup(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(
+                                items = providerCodes,
+                                key = { code -> "provider-$code" },
+                                contentType = { "provider-chip" }
+                            ) { code ->
+                                val isSelected = state.bankFilter == code
+                                TransactionProviderChip(
+                                    bankCode = code,
+                                    selected = isSelected,
+                                    onClick = {
+                                        viewModel.setBankFilter(if (isSelected) null else code)
+                                    },
+                                    onClear = { viewModel.setBankFilter(null) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item(key = "transactions-category-breakdown", contentType = "category-breakdown") {
+                    GebetaCategoryBreakdownCard(
+                        items = state.monthlyCategoryBreakdown,
+                        customTags = state.customTags,
+                        isBalanceHidden = state.isBalanceHidden,
+                        onCategoryClick = viewModel::setCategoryFilter,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+
+                item(key = "transactions-sort", contentType = "sort-toggle") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        items(
-                            items = providerCodes,
-                            key = { code -> "provider-$code" },
-                            contentType = { "provider-chip" }
-                        ) { code ->
-                            val isSelected = state.bankFilter == code
-                            TransactionProviderChip(
-                                bankCode = code,
-                                selected = isSelected,
-                                onClick = {
-                                    viewModel.setBankFilter(if (isSelected) null else code)
-                                },
-                                onClear = { viewModel.setBankFilter(null) }
+                        GebetaSortToggleChip(
+                            isAmountSort = state.sortByAmountDescending,
+                            onToggle = viewModel::toggleAmountSort
+                        )
+                    }
+                }
+
+                items(
+                    items = transferSuggestions,
+                    key = { suggestion -> "transfer-pair-${suggestion.pairKey}" },
+                    contentType = { "transfer-pair-suggestion" }
+                ) { suggestion ->
+                    GebetaTransferPairCard(
+                        suggestion = suggestion,
+                        isBalanceHidden = state.isBalanceHidden,
+                        isLinked = state.recentlyLinkedSuggestion?.pairKey == suggestion.pairKey,
+                        onLink = { viewModel.linkInternalTransferPair(suggestion) },
+                        onNotTransfer = {
+                            viewModel.dismissInternalTransferSuggestion(suggestion)
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+
+                item(key = "transactions-empty-state", contentType = "empty-state") {
+                    Crossfade(
+                        targetState = state.filteredTransactions.isEmpty(),
+                        animationSpec = tween(durationMillis = 210),
+                        label = "transactions-empty-results-crossfade"
+                    ) { showEmptyState ->
+                        if (showEmptyState) {
+                            TransactionNoResults(
+                                onResetFilters = viewModel::resetFilters,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        } else {
+                            Spacer(Modifier.fillMaxWidth().height(0.dp))
+                        }
+                    }
+                }
+
+                if (state.sortByAmountDescending) {
+                    itemsIndexed(
+                        items = state.filteredTransactions,
+                        key = { _, transaction -> transaction.id },
+                        contentType = { _, _ -> "transaction" }
+                    ) { index, transaction ->
+                        TransactionListRow(
+                            index = index,
+                            transaction = transaction,
+                            state = state,
+                            viewModel = viewModel
+                        )
+                    }
+                } else {
+                    transactionGroups.forEach { group ->
+                        item(key = group.headerKey, contentType = "transaction-date-header") {
+                            TransactionDateSectionHeader(label = group.label)
+                        }
+                        itemsIndexed(
+                            items = group.transactions,
+                            key = { _, transaction -> transaction.id },
+                            contentType = { _, _ -> "transaction" }
+                        ) { _, transaction ->
+                            TransactionListRow(
+                                index = transactionIndexById[transaction.id] ?: Int.MAX_VALUE,
+                                transaction = transaction,
+                                state = state,
+                                viewModel = viewModel
                             )
                         }
                     }
                 }
+
+                item(key = "transactions-bottom-spacer", contentType = "spacer") {
+                    Spacer(modifier = Modifier.height(80.dp))
+                }
             }
 
-            item(key = "transactions-category-breakdown", contentType = "category-breakdown") {
-                GebetaCategoryBreakdownCard(
-                    items = state.monthlyCategoryBreakdown,
-                    customTags = state.customTags,
-                    isBalanceHidden = state.isBalanceHidden,
-                    onCategoryClick = viewModel::setCategoryFilter,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-
-            item(key = "transactions-sort", contentType = "sort-toggle") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
+            pinnedDateGroup?.let { group ->
+                GebetaProgressiveChromeSurface(
+                    scrollProgressState = transactionScrollProgress,
+                    edge = GebetaBlurEdge.TOP,
+                    chromeHeight = 48.dp,
+                    falloffHeight = 48.dp,
+                    backdrop = transactionBackdrop,
+                    modifier = Modifier.align(Alignment.TopCenter)
                 ) {
-                    GebetaSortToggleChip(
-                        isAmountSort = state.sortByAmountDescending,
-                        onToggle = viewModel::toggleAmountSort
-                    )
-                }
-            }
-
-            items(
-                items = transferSuggestions,
-                key = { suggestion -> "transfer-pair-${suggestion.pairKey}" },
-                contentType = { "transfer-pair-suggestion" }
-            ) { suggestion ->
-                GebetaTransferPairCard(
-                    suggestion = suggestion,
-                    isBalanceHidden = state.isBalanceHidden,
-                    isLinked = state.recentlyLinkedSuggestion?.pairKey == suggestion.pairKey,
-                    onLink = { viewModel.linkInternalTransferPair(suggestion) },
-                    onNotTransfer = {
-                        viewModel.dismissInternalTransferSuggestion(suggestion)
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-            }
-
-            item(key = "transactions-empty-state", contentType = "empty-state") {
-                Crossfade(
-                    targetState = state.filteredTransactions.isEmpty(),
-                    animationSpec = tween(durationMillis = 210),
-                    label = "transactions-empty-results-crossfade"
-                ) { showEmptyState ->
-                    if (showEmptyState) {
-                        TransactionNoResults(
-                            onResetFilters = viewModel::resetFilters,
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = group.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                    } else {
-                        Spacer(Modifier.fillMaxWidth().height(0.dp))
                     }
                 }
-            }
-
-            itemsIndexed(
-                items = state.filteredTransactions,
-                key = { _, transaction -> transaction.id },
-                contentType = { _, _ -> "transaction" }
-            ) { index, transaction ->
-                val entrance = if (index < 8) {
-                    Modifier.staggeredEntrance(itemKey = transaction.id, index = index)
-                } else {
-                    Modifier
-                }
-                TransactionItem(
-                    modifier = Modifier
-                        .animateItem(
-                            fadeInSpec = tween(durationMillis = 180),
-                            placementSpec = spring<IntOffset>(
-                                dampingRatio = 0.8f,
-                                stiffness = 360f
-                            ),
-                            fadeOutSpec = tween(durationMillis = 140)
-                        )
-                        .then(entrance),
-                    transaction = transaction,
-                    isInternalTransfer = transaction.id in state.internalTransferIds,
-                    onEdit = viewModel::updateTransaction,
-                    customTags = state.customTags,
-                    onCreateCustomTag = viewModel::createCustomTransactionTag,
-                    onRenameCustomTag = viewModel::renameCustomTransactionTag,
-                    onDeleteCustomTag = viewModel::deleteCustomTransactionTag,
-                    linkedTransferPeerBankCode = state.linkedPeerProviderCodes[transaction.id],
-                    onUnlinkTransfer = {
-                        viewModel.unlinkInternalTransferPair(transaction.id)
-                    }
-                )
-            }
-
-            item(key = "transactions-bottom-spacer", contentType = "spacer") {
-                Spacer(modifier = Modifier.height(80.dp))
             }
         }
     }
+}
+
+@Composable
+private fun TransactionDateSectionHeader(label: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TransactionListRow(
+    index: Int,
+    transaction: BankTransaction,
+    state: TransactionsUiState,
+    viewModel: TransactionsViewModel
+) {
+    val entrance = if (index < 8) {
+        Modifier.staggeredEntrance(itemKey = transaction.id, index = index)
+    } else {
+        Modifier
+    }
+    TransactionItem(
+        modifier = Modifier
+            .animateItem(
+                fadeInSpec = tween(durationMillis = 180),
+                placementSpec = spring<IntOffset>(
+                    dampingRatio = 0.8f,
+                    stiffness = 360f
+                ),
+                fadeOutSpec = tween(durationMillis = 140)
+            )
+            .then(entrance),
+        transaction = transaction,
+        isInternalTransfer = transaction.id in state.internalTransferIds,
+        onEdit = viewModel::updateTransaction,
+        customTags = state.customTags,
+        onCreateCustomTag = viewModel::createCustomTransactionTag,
+        onRenameCustomTag = viewModel::renameCustomTransactionTag,
+        onDeleteCustomTag = viewModel::deleteCustomTransactionTag,
+        linkedTransferPeerBankCode = state.linkedPeerProviderCodes[transaction.id],
+        onUnlinkTransfer = { viewModel.unlinkInternalTransferPair(transaction.id) }
+    )
 }
