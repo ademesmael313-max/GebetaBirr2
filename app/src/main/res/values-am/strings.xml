@@ -114,6 +114,8 @@
 
     <string name="verified_account_for_bank">%1$s • የተረጋገጠ ሂሳብ</string>
     <string name="available_balance">ያለው ቀሪ ሂሳብ</string>
+    <string name="total_balance">ጠቅላላ ቀሪ ሂሳብ</string>
+    <string name="total_balance_subtitle">የባንክ እና የሞባይል ቦርሳ ሂሳቦች ድምር</string>
     <string name="view_detail">ዝርዝር ይመልከቱ</string>
     <string name="view_all">ሁሉንም ይመልከቱ</string>
     <string name="show_less">ያነሰ አሳይ</string>

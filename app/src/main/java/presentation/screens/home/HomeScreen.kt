@@ -97,6 +97,7 @@ import com.gebetabirr.ethiopia.presentation.components.PendingSmsBanner
 import com.gebetabirr.ethiopia.presentation.components.QuickDialAction
 import com.gebetabirr.ethiopia.presentation.components.ReceiptCaptureDialog
 import com.gebetabirr.ethiopia.presentation.components.SectionHeader
+import com.gebetabirr.ethiopia.presentation.components.TotalBalanceCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -134,7 +135,11 @@ fun HomeScreen(
         if (granted) viewModel.notifyBudgetThresholds()
     }
     val context = LocalContext.current
-    val accountCardCount = state.accounts.size
+    val totalBankBalance = remember(state.accounts) {
+        state.accounts.sumOf { account ->
+            if (account.balance.isFinite()) account.balance else 0.0
+        }
+    }
 
     var showAllAccounts by rememberSaveable { mutableStateOf(false) }
     var selectedAccountIndex by rememberSaveable { mutableStateOf(0) }
@@ -241,6 +246,16 @@ fun HomeScreen(
                             },
                             onDismiss = { viewModel.dismissSmsReview(review.id) },
                             onReview = onReviewSms,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                }
+
+                if (state.accounts.isNotEmpty()) {
+                    item(key = "home-total-balance") {
+                        TotalBalanceCard(
+                            totalBalance = totalBankBalance,
+                            isBalanceHidden = state.hidden,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }

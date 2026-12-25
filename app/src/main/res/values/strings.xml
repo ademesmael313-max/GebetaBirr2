@@ -117,6 +117,8 @@
 
     <string name="verified_account_for_bank">%1$s • Verified Account</string>
     <string name="available_balance">AVAILABLE BALANCE</string>
+    <string name="total_balance">TOTAL BALANCE</string>
+    <string name="total_balance_subtitle">Bank and mobile wallet balances combined</string>
     <string name="view_detail">View Detail</string>
     <string name="view_all">View All</string>
     <string name="show_less">Show less</string>
