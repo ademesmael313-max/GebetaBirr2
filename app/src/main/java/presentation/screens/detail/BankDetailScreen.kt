@@ -10,9 +10,12 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -36,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +70,12 @@ import com.gebetabirr.ethiopia.presentation.components.sharedBoundsTransition
 import com.gebetabirr.ethiopia.presentation.components.sharedCardShape
 import com.gebetabirr.ethiopia.presentation.components.sharedElementTransition
 import com.gebetabirr.ethiopia.presentation.components.ExportUiState
+import com.gebetabirr.ethiopia.presentation.components.GebetaBlurEdge
 import com.gebetabirr.ethiopia.presentation.components.GebetaExportStatusButton
+import com.gebetabirr.ethiopia.presentation.components.GebetaProgressiveChromeSurface
+import com.gebetabirr.ethiopia.presentation.components.captureGebetaProgressiveBackdrop
+import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveBackdrop
+import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveScrollProgress
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
@@ -82,6 +93,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val DetailTopAppBarHeight = 64.dp
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun BankDetailScreen(
@@ -92,6 +105,9 @@ fun BankDetailScreen(
     val state by viewModel.uiState.collectAsState()
     val account = state.selectedAccount ?: return
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
+    val detailListState = rememberLazyListState()
+    val detailScrollProgress = rememberGebetaProgressiveScrollProgress(detailListState)
+    val detailBackdrop = rememberGebetaProgressiveBackdrop()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
@@ -183,141 +199,171 @@ fun BankDetailScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = bankInfo.name,
-                        modifier = Modifier.sharedBoundsTransition(
-                            transition = sharedTransition,
-                            key = SharedCardKeys.providerName(account.id)
-                        ),
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
-                        )
-                    }
-                }
-            )
-        }
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            item(key = "provider-header-${account.id}") {
-                BankDetailSharedHeader(
-                    account = account,
-                    bankInfo = bankInfo,
-                    hidden = state.hidden,
-                    sharedTransition = sharedTransition,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
+            LazyColumn(
+                state = detailListState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .captureGebetaProgressiveBackdrop(detailBackdrop),
+                contentPadding = PaddingValues(top = DetailTopAppBarHeight)
+            ) {
+                item(key = "provider-header-${account.id}") {
+                    BankDetailSharedHeader(
+                        account = account,
+                        bankInfo = bankInfo,
+                        hidden = state.hidden,
+                        sharedTransition = sharedTransition,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
 
-            item {
-                GebetaExportStatusButton(
-                    state = exportUiState,
-                    exportLabel = stringResource(R.string.save_statement),
-                    supportingText = stringResource(R.string.statement_export_hint),
-                    onExportClick = { showStatementOptions = true },
-                    onOpenClick = ::openSavedStatement,
-                    onShareClick = ::shareSavedStatement,
-                    onRetryClick = { launchStatementPicker(retryAsPdf) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                )
-            }
+                item {
+                    GebetaExportStatusButton(
+                        state = exportUiState,
+                        exportLabel = stringResource(R.string.save_statement),
+                        supportingText = stringResource(R.string.statement_export_hint),
+                        onExportClick = { showStatementOptions = true },
+                        onOpenClick = ::openSavedStatement,
+                        onShareClick = ::shareSavedStatement,
+                        onRetryClick = { launchStatementPicker(retryAsPdf) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    )
+                }
 
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = CreditGreen.copy(alpha = 0.1f))
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                stringResource(R.string.monthly_credited),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CreditGreen
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = CreditGreen.copy(alpha = 0.1f)
                             )
-                            GebetaOdometerText(
-                                formattedValue = "+${CurrencyUtils.formatAmount(state.monthCredit)}",
-                                isHidden = state.hidden,
-                                hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = CreditGreen,
-                                numericValue = state.monthCredit,
-                                staggerIndex = 0
-                            )
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    stringResource(R.string.monthly_credited),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CreditGreen
+                                )
+                                GebetaOdometerText(
+                                    formattedValue = "+${CurrencyUtils.formatAmount(state.monthCredit)}",
+                                    isHidden = state.hidden,
+                                    hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = CreditGreen,
+                                    numericValue = state.monthCredit,
+                                    staggerIndex = 0
+                                )
+                            }
                         }
-                    }
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = DebitRed.copy(alpha = 0.1f))
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                stringResource(R.string.monthly_debited),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = DebitRed
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = DebitRed.copy(alpha = 0.1f)
                             )
-                            GebetaOdometerText(
-                                formattedValue = "-${CurrencyUtils.formatAmount(state.monthDebit)}",
-                                isHidden = state.hidden,
-                                hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = DebitRed,
-                                numericValue = state.monthDebit,
-                                staggerIndex = 1
-                            )
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    stringResource(R.string.monthly_debited),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = DebitRed
+                                )
+                                GebetaOdometerText(
+                                    formattedValue = "-${CurrencyUtils.formatAmount(state.monthDebit)}",
+                                    isHidden = state.hidden,
+                                    hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = DebitRed,
+                                    numericValue = state.monthDebit,
+                                    staggerIndex = 1
+                                )
+                            }
                         }
                     }
                 }
+
+                item {
+                    Text(
+                        text = stringResource(R.string.transaction_history),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+
+                items(
+                    items = state.transactions,
+                    key = { transaction -> transaction.id }
+                ) { tx ->
+                    TransactionItem(
+                        modifier = Modifier.animateItemPlacement(),
+                        transaction = tx,
+                        isInternalTransfer = tx.id in state.internalTransferIds,
+                        onEdit = { viewModel.updateTransaction(it) },
+                        customTags = state.customTags,
+                        onCreateCustomTag = viewModel::createCustomTransactionTag,
+                        onRenameCustomTag = viewModel::renameCustomTransactionTag,
+                        onDeleteCustomTag = viewModel::deleteCustomTransactionTag,
+                        linkedTransferPeerBankCode = state.linkedPeerProviderCodes[tx.id],
+                        onUnlinkTransfer = { viewModel.unlinkInternalTransferPair(tx.id) }
+                    )
+                }
+
+                item { Spacer(modifier = Modifier.height(80.dp)) }
             }
 
-            item {
-                Text(
-                    text = stringResource(R.string.transaction_history),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(16.dp)
+            GebetaProgressiveChromeSurface(
+                scrollProgressState = detailScrollProgress,
+                edge = GebetaBlurEdge.TOP,
+                chromeHeight = DetailTopAppBarHeight,
+                falloffHeight = 48.dp,
+                backdrop = detailBackdrop,
+                modifier = Modifier.align(Alignment.TopCenter)
+            ) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = bankInfo.name,
+                            modifier = Modifier.sharedBoundsTransition(
+                                transition = sharedTransition,
+                                key = SharedCardKeys.providerName(account.id)
+                            ),
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.back)
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
+                    ),
+                    windowInsets = WindowInsets(0, 0, 0, 0)
                 )
             }
-
-            items(
-                items = state.transactions,
-                key = { transaction -> transaction.id }
-            ) { tx ->
-                TransactionItem(
-                    modifier = Modifier.animateItemPlacement(),
-                    transaction = tx,
-                    isInternalTransfer = tx.id in state.internalTransferIds,
-                    onEdit = { viewModel.updateTransaction(it) },
-                    customTags = state.customTags,
-                    onCreateCustomTag = viewModel::createCustomTransactionTag,
-                    onRenameCustomTag = viewModel::renameCustomTransactionTag,
-                    onDeleteCustomTag = viewModel::deleteCustomTransactionTag,
-                    linkedTransferPeerBankCode = state.linkedPeerProviderCodes[tx.id],
-                    onUnlinkTransfer = { viewModel.unlinkInternalTransferPair(tx.id) }
-                )
-            }
-
-            item { Spacer(modifier = Modifier.height(80.dp)) }
         }
     }
 
