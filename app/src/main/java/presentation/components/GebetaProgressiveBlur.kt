@@ -293,10 +293,10 @@ fun Modifier.gebetaProgressiveEdgeBlur(
     val sourceOffsetX = sourcePositionInRoot.x - chromePositionInRoot.x
     val sourceOffsetY = sourcePositionInRoot.y - chromePositionInRoot.y
     val hasFiniteScrollValue = scrollProgress.isFinite()
-    val drawLayoutDirection = drawContext.layoutDirection
     val drawDensity = this
 
     onDrawWithContent {
+        val drawLayoutDirection = drawContext.layoutDirection
         val sourceSize = sourceLayer?.size ?: IntSize.Zero
         if (
             blurSupported && hasFiniteScrollValue && scrimProgress > 0f &&

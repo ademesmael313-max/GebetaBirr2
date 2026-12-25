@@ -366,7 +366,15 @@ fun TransactionsScreen(
                             index = index,
                             transaction = transaction,
                             state = state,
-                            viewModel = viewModel
+                            viewModel = viewModel,
+                            rowModifier = Modifier.animateItem(
+                                fadeInSpec = tween(durationMillis = 180),
+                                placementSpec = spring<IntOffset>(
+                                    dampingRatio = 0.8f,
+                                    stiffness = 360f
+                                ),
+                                fadeOutSpec = tween(durationMillis = 140)
+                            )
                         )
                     }
                 } else {
@@ -383,7 +391,15 @@ fun TransactionsScreen(
                                 index = transactionIndexById[transaction.id] ?: Int.MAX_VALUE,
                                 transaction = transaction,
                                 state = state,
-                                viewModel = viewModel
+                                viewModel = viewModel,
+                                rowModifier = Modifier.animateItem(
+                                    fadeInSpec = tween(durationMillis = 180),
+                                    placementSpec = spring<IntOffset>(
+                                        dampingRatio = 0.8f,
+                                        stiffness = 360f
+                                    ),
+                                    fadeOutSpec = tween(durationMillis = 140)
+                                )
                             )
                         }
                     }
@@ -444,7 +460,8 @@ private fun TransactionListRow(
     index: Int,
     transaction: BankTransaction,
     state: TransactionsUiState,
-    viewModel: TransactionsViewModel
+    viewModel: TransactionsViewModel,
+    rowModifier: Modifier
 ) {
     val entrance = if (index < 8) {
         Modifier.staggeredEntrance(itemKey = transaction.id, index = index)
@@ -452,16 +469,7 @@ private fun TransactionListRow(
         Modifier
     }
     TransactionItem(
-        modifier = Modifier
-            .animateItem(
-                fadeInSpec = tween(durationMillis = 180),
-                placementSpec = spring<IntOffset>(
-                    dampingRatio = 0.8f,
-                    stiffness = 360f
-                ),
-                fadeOutSpec = tween(durationMillis = 140)
-            )
-            .then(entrance),
+        modifier = rowModifier.then(entrance),
         transaction = transaction,
         isInternalTransfer = transaction.id in state.internalTransferIds,
         onEdit = viewModel::updateTransaction,
