@@ -317,6 +317,7 @@ fun BankDetailScreen(
                         modifier = Modifier.animateItemPlacement(),
                         transaction = tx,
                         isInternalTransfer = tx.id in state.internalTransferIds,
+                        isBalanceHidden = state.hidden,
                         onEdit = { viewModel.updateTransaction(it) },
                         customTags = state.customTags,
                         onCreateCustomTag = viewModel::createCustomTransactionTag,

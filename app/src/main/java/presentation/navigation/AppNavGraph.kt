@@ -288,9 +288,15 @@ fun AppNavGraph(
                             roundOnPredictivePop = false
                         ) {
                             val viewModel: TransactionsViewModel = hiltViewModel()
+                            val sharedTransition = SharedCardTransitionContext(
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = this,
+                                keyNamespace = SharedCardTransitionNamespaces.TRANSACTIONS
+                            )
                             TransactionsScreen(
                                 viewModel = viewModel,
-                                onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
+                                onReviewSms = { navController.navigate(Screen.ReviewSms.route) },
+                                sharedTransition = sharedTransition
                             )
                         }
                     }

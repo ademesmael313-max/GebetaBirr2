@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -42,10 +43,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +63,9 @@ import com.gebetabirr.ethiopia.presentation.components.GebetaCategoryBreakdownCa
 import com.gebetabirr.ethiopia.presentation.components.GebetaCategoryFilterRail
 import com.gebetabirr.ethiopia.presentation.components.GebetaProgressiveChromeSurface
 import com.gebetabirr.ethiopia.presentation.components.GebetaTransferPairCard
+import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
+import com.gebetabirr.ethiopia.presentation.components.TransactionReceiptSheet
 import com.gebetabirr.ethiopia.presentation.components.captureGebetaProgressiveBackdrop
 import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveBackdrop
 import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveScrollProgress
@@ -83,7 +90,8 @@ private fun transactionDateKey(timestamp: Long): String {
 @Composable
 fun TransactionsScreen(
     viewModel: TransactionsViewModel,
-    onReviewSms: () -> Unit
+    onReviewSms: () -> Unit,
+    sharedTransition: SharedCardTransitionContext? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     // Provider chips only change when the transaction history changes, not on every query/sort.
@@ -96,6 +104,59 @@ fun TransactionsScreen(
     }
     val providerListState = rememberLazyListState()
     val transactionListState = rememberLazyListState()
+    var selectedReceiptId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var receiptOpen by rememberSaveable { mutableStateOf(false) }
+    var shareReceiptWithRow by rememberSaveable { mutableStateOf(false) }
+    var selectedTransactionSnapshot by remember { mutableStateOf<BankTransaction?>(null) }
+    val receiptVisibilityState = remember { MutableTransitionState(false) }
+    val receiptOverlayActive =
+        receiptVisibilityState.currentState || receiptVisibilityState.targetState
+
+    LaunchedEffect(receiptOpen) {
+        receiptVisibilityState.targetState = receiptOpen
+    }
+    LaunchedEffect(
+        receiptOpen,
+        receiptVisibilityState.currentState,
+        receiptVisibilityState.targetState,
+        receiptVisibilityState.isIdle
+    ) {
+        if (!receiptOpen && receiptVisibilityState.isIdle &&
+            !receiptVisibilityState.currentState && !receiptVisibilityState.targetState
+        ) {
+            selectedReceiptId = null
+            selectedTransactionSnapshot = null
+            shareReceiptWithRow = false
+        }
+    }
+    LaunchedEffect(selectedReceiptId, state.allTransactions) {
+        val selectedId = selectedReceiptId ?: return@LaunchedEffect
+        state.allTransactions.firstOrNull { it.id == selectedId }
+            ?.let { selectedTransactionSnapshot = it }
+    }
+    val selectedTransaction = selectedReceiptId?.let { selectedId ->
+        state.allTransactions.firstOrNull { it.id == selectedId }
+            ?: selectedTransactionSnapshot?.takeIf { it.id == selectedId }
+    }
+    val filteredTransactionIds = remember(state.filteredTransactions) {
+        state.filteredTransactions.mapTo(mutableSetOf()) { it.id }
+    }
+    val canReturnToVisibleRow = remember(transactionListState, filteredTransactionIds) {
+        { transactionId: Long ->
+            val layoutInfo = transactionListState.layoutInfo
+            val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull { it.key == transactionId }
+            transactionId in filteredTransactionIds && visibleItem != null &&
+                visibleItem.size > 0 &&
+                visibleItem.offset < layoutInfo.viewportEndOffset &&
+                visibleItem.offset + visibleItem.size > layoutInfo.viewportStartOffset
+        }
+    }
+    val openReceipt: (BankTransaction) -> Unit = { transaction ->
+        selectedTransactionSnapshot = transaction
+        selectedReceiptId = transaction.id
+        shareReceiptWithRow = true
+        receiptOpen = true
+    }
     val clearSearchDescription = stringResource(R.string.transactions_clear_search)
     val transferSuggestions = remember(state.transferSuggestions, state.recentlyLinkedSuggestion) {
         val feedback = state.recentlyLinkedSuggestion
@@ -185,24 +246,28 @@ fun TransactionsScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.transactions), fontWeight = FontWeight.Bold) },
-                actions = {
-                    TextButton(onClick = onReviewSms) {
-                        Text(
-                            if (state.pendingReviewCount > 0) {
-                                stringResource(R.string.review_sms_count, state.pendingReviewCount)
-                            } else {
-                                stringResource(R.string.review_sms)
-                            }
-                        )
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = if (receiptOverlayActive) Modifier.clearAndSetSemantics { } else Modifier,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(stringResource(R.string.transactions), fontWeight = FontWeight.Bold)
+                    },
+                    actions = {
+                        TextButton(onClick = onReviewSms) {
+                            Text(
+                                if (state.pendingReviewCount > 0) {
+                                    stringResource(R.string.review_sms_count, state.pendingReviewCount)
+                                } else {
+                                    stringResource(R.string.review_sms)
+                                }
+                            )
+                        }
                     }
-                }
-            )
-        }
-    ) { padding ->
+                )
+            }
+        ) { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -367,6 +432,9 @@ fun TransactionsScreen(
                             transaction = transaction,
                             state = state,
                             viewModel = viewModel,
+                            isBalanceHidden = state.isBalanceHidden,
+                            sharedTransition = sharedTransition,
+                            onOpenReceipt = openReceipt,
                             rowModifier = Modifier.animateItem(
                                 fadeInSpec = tween(durationMillis = 180),
                                 placementSpec = spring<IntOffset>(
@@ -392,6 +460,9 @@ fun TransactionsScreen(
                                 transaction = transaction,
                                 state = state,
                                 viewModel = viewModel,
+                                isBalanceHidden = state.isBalanceHidden,
+                                sharedTransition = sharedTransition,
+                                onOpenReceipt = openReceipt,
                                 rowModifier = Modifier.animateItem(
                                     fadeInSpec = tween(durationMillis = 180),
                                     placementSpec = spring<IntOffset>(
@@ -436,6 +507,37 @@ fun TransactionsScreen(
             }
         }
     }
+
+    TransactionReceiptSheet(
+        transaction = selectedTransaction,
+        visibleState = receiptVisibilityState,
+        shareWithOriginatingRow = shareReceiptWithRow,
+        sharedTransition = sharedTransition,
+        isBalanceHidden = state.isBalanceHidden,
+        isInternalTransfer =
+            selectedTransaction?.id?.let(state.internalTransferIds::contains) == true,
+        linkedTransferPeerBankCode = selectedTransaction?.id?.let {
+            state.linkedPeerProviderCodes[it]
+        },
+        customTags = state.customTags,
+        onEdit = { editedTransaction ->
+            selectedTransactionSnapshot = editedTransaction
+            viewModel.updateTransaction(editedTransaction)
+        },
+        onCreateCustomTag = viewModel::createCustomTransactionTag,
+        onRenameCustomTag = viewModel::renameCustomTransactionTag,
+        onDeleteCustomTag = viewModel::deleteCustomTransactionTag,
+        onUnlinkTransfer = {
+            selectedTransaction?.id?.let(viewModel::unlinkInternalTransferPair)
+        },
+        onDismiss = {
+            if (receiptOpen) {
+                shareReceiptWithRow = selectedReceiptId?.let(canReturnToVisibleRow) == true
+                receiptOpen = false
+            }
+        }
+    )
+    }
 }
 
 @Composable
@@ -461,6 +563,9 @@ private fun TransactionListRow(
     transaction: BankTransaction,
     state: TransactionsUiState,
     viewModel: TransactionsViewModel,
+    isBalanceHidden: Boolean,
+    sharedTransition: SharedCardTransitionContext?,
+    onOpenReceipt: (BankTransaction) -> Unit,
     rowModifier: Modifier
 ) {
     val entrance = if (index < 8) {
@@ -472,6 +577,9 @@ private fun TransactionListRow(
         modifier = rowModifier.then(entrance),
         transaction = transaction,
         isInternalTransfer = transaction.id in state.internalTransferIds,
+        isBalanceHidden = isBalanceHidden,
+        onReceiptClick = onOpenReceipt,
+        sharedTransition = sharedTransition,
         onEdit = viewModel::updateTransaction,
         customTags = state.customTags,
         onCreateCustomTag = viewModel::createCustomTransactionTag,

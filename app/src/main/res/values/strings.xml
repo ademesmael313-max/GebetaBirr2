@@ -136,13 +136,18 @@
     <string name="manual_receipt_description">Receipt</string>
     <string name="via_sms">via SMS</string>
 
-    <string name="tx_spotlight_tap_message">Tap the transaction to open the full original message.</string>
+    <string name="tx_spotlight_tap_message">Tap here to open the full original message.</string>
 
     <!-- Transactions -->
     <string name="transactions">Transactions</string>
     <string name="search_transactions">Search transactions…</string>
     <string name="transaction_history">Transaction History</string>
     <string name="full_sms_message">Full SMS message</string>
+    <string name="transaction_receipt_title">Transaction receipt</string>
+    <string name="transaction_receipt_dismiss">Dismiss transaction receipt</string>
+    <string name="transaction_receipt_details">Transaction details</string>
+    <string name="transaction_receipt_show_sms">View original SMS</string>
+    <string name="transaction_receipt_hide_sms">Hide original SMS</string>
     <string name="close">Close</string>
     <string name="tx_from">From</string>
     <string name="tx_to">To</string>

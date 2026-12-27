@@ -64,6 +64,9 @@ fun TransactionItem(
     transaction: BankTransaction,
     modifier: Modifier = Modifier,
     isInternalTransfer: Boolean = false,
+    isBalanceHidden: Boolean = false,
+    onReceiptClick: ((BankTransaction) -> Unit)? = null,
+    sharedTransition: SharedCardTransitionContext? = null,
     onEdit: ((BankTransaction) -> Unit)? = null,
     customTags: List<CustomTransactionTag> = emptyList(),
     onCreateCustomTag: ((String) -> Unit)? = null,
@@ -78,6 +81,14 @@ fun TransactionItem(
     val amountColor = if (isCredit) CreditGreen else DebitRed
     val cardColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
     val icon = if (isCredit) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
+    val receiptNamespace = sharedTransition?.keyNamespace
+        ?: SharedCardTransitionNamespaces.TRANSACTIONS
+    val receiptSurfaceShape = RoundedCornerShape(18.dp)
+    val amountText = if (isBalanceHidden) {
+        stringResource(R.string.balance_hidden_placeholder)
+    } else {
+        CurrencyUtils.formatSignedAmount(transaction.amount, transaction.type)
+    }
     var showFullMessage by remember(transaction.id) { mutableStateOf(false) }
     var showEditDialog by remember(transaction.id) { mutableStateOf(false) }
     val fullMessage = transaction.smsBody.ifBlank { transaction.description }
@@ -243,8 +254,23 @@ fun TransactionItem(
                     }
                 )
             }
-            .padding(horizontal = 16.dp, vertical = 5.dp),
-        shape = RoundedCornerShape(18.dp),
+            .padding(horizontal = 16.dp, vertical = 5.dp)
+            .then(
+                if (onReceiptClick != null) {
+                    Modifier.sharedBoundsTransition(
+                        transition = sharedTransition,
+                        key = TransactionReceiptSharedKeys.surface(
+                            transactionId = transaction.id,
+                            namespace = receiptNamespace
+                        ),
+                        clipShape = receiptSurfaceShape,
+                        zIndexInOverlay = 2f
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        shape = receiptSurfaceShape,
         color = cardColor,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
     ) {
@@ -256,14 +282,30 @@ fun TransactionItem(
                         role = Role.Button,
                         onClick = {
                             userInteracted = true
-                            showFullMessage = true
+                            if (onReceiptClick != null) {
+                                onReceiptClick(transaction)
+                            } else {
+                                showFullMessage = true
+                            }
                         }
                     )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    MiniBankLogo(bankInfo = bankInfo, size = 40.dp)
+                    MiniBankLogo(
+                        bankInfo = bankInfo,
+                        size = 40.dp,
+                        modifier = Modifier.sharedElementTransition(
+                            transition = if (onReceiptClick != null) sharedTransition else null,
+                            key = TransactionReceiptSharedKeys.logo(
+                                transactionId = transaction.id,
+                                namespace = receiptNamespace
+                            ),
+                            clipShape = RoundedCornerShape(11.dp),
+                            zIndexInOverlay = 4f
+                        )
+                    )
                     Surface(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -379,17 +421,24 @@ fun TransactionItem(
                         color = amountColor.copy(alpha = 0.12f)
                     ) {
                         Text(
-                            text = CurrencyUtils.formatSignedAmount(
-                                transaction.amount,
-                                transaction.type
-                            ),
+                            text = amountText,
+                            modifier = Modifier
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                                .sharedElementTransition(
+                                    transition = if (onReceiptClick != null) sharedTransition else null,
+                                    key = TransactionReceiptSharedKeys.amount(
+                                        transactionId = transaction.id,
+                                        namespace = receiptNamespace
+                                    ),
+                                    clipShape = RoundedCornerShape(8.dp),
+                                    zIndexInOverlay = 4f
+                                ),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = amountColor,
                             maxLines = 1,
                             softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Text(
@@ -418,6 +467,7 @@ fun TransactionItem(
                     timestamp = transaction.timestamp,
                     amount = transaction.amount,
                     type = transaction.type,
+                    isBalanceHidden = isBalanceHidden,
                     onOpenFullMessage = {
                         userInteracted = true
                         showFullMessage = true
