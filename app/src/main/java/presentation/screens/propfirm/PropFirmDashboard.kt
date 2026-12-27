@@ -73,7 +73,8 @@ fun PropFirmDashboardBody(
     onOpenImport: () -> Unit,
     onSetAmount: (Long, Double?) -> Unit,
     onCleanupUnverified: () -> Unit,
-    onClear: () -> Unit
+    onClear: () -> Unit,
+    onOpenFirm: (String) -> Unit = {}
 ) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -124,7 +125,7 @@ fun PropFirmDashboardBody(
             ) {
                 when (visibleTab) {
                     PropFirmTab.OVERVIEW -> overviewItems(state)
-                    PropFirmTab.FIRMS -> firmItems(state)
+                    PropFirmTab.FIRMS -> firmItems(state, onOpenFirm)
                     PropFirmTab.MONEY -> moneyItems(state, onSetAmount)
                     PropFirmTab.ACCOUNTS -> accountItems(state)
                     PropFirmTab.MAIL -> mailItems(state)
@@ -205,12 +206,21 @@ private fun LazyListScope.overviewItems(state: PropFirmUiState) {
 
 // ---------------------------------------------------------------- Firms
 
-private fun LazyListScope.firmItems(state: PropFirmUiState) {
+private fun LazyListScope.firmItems(
+    state: PropFirmUiState,
+    onOpenFirm: (String) -> Unit
+) {
     item(key = "leaderboard") {
-        FirmLeaderboardCard(firms = state.insights.firms, isHidden = state.balancesHidden)
+        FirmLeaderboardCard(
+            firms = state.insights.firms,
+            isHidden = state.balancesHidden,
+            onFirmClick = onOpenFirm
+        )
     }
     if (state.marketingOnlyFirms.isNotEmpty()) {
-        item(key = "marketing-only") { MarketingOnlyCard(firms = state.marketingOnlyFirms) }
+        item(key = "marketing-only") {
+            MarketingOnlyCard(firms = state.marketingOnlyFirms, onFirmClick = onOpenFirm)
+        }
     }
 }
 

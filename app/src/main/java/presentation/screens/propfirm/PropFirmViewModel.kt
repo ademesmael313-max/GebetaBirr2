@@ -11,6 +11,7 @@ import com.gebetabirr.ethiopia.data.propfirm.PropFirmImportResult
 import com.gebetabirr.ethiopia.data.propfirm.PropFirmImporter
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
+import com.gebetabirr.ethiopia.domain.model.PropFirmCertificate
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
 import com.gebetabirr.ethiopia.domain.util.PayoutStanding
@@ -51,6 +52,7 @@ data class PropFirmUiState(
     val accounts: List<PropFirmAccount> = emptyList(),
     val payments: List<PropFirmPayment> = emptyList(),
     val events: List<PropFirmEvent> = emptyList(),
+    val certificates: List<PropFirmCertificate> = emptyList(),
     val summary: PropFirmSummary = PropFirmSummary(),
     val insights: PropFirmInsights = PropFirmInsights(),
     val equityCurve: List<PropFirmEquityPoint> = emptyList(),
@@ -195,7 +197,8 @@ class PropFirmViewModel @Inject constructor(
                 repository.observeEvents(),
                 repository.observeSummary(),
                 repository.observeInsights(),
-                prefs.areBalancesHidden
+                prefs.areBalancesHidden,
+                repository.observeCertificates()
             ) { values ->
                 @Suppress("UNCHECKED_CAST")
                 val consent = values[0] as Boolean
@@ -206,6 +209,7 @@ class PropFirmViewModel @Inject constructor(
                 val summary = values[5] as PropFirmSummary
                 val insights = values[6] as PropFirmInsights
                 val balancesHidden = values[7] as Boolean
+                val certificates = values[8] as List<PropFirmCertificate>
                 _uiState.value.copy(
                     consentGranted = consent,
                     lastImportAt = lastImport,
@@ -213,6 +217,7 @@ class PropFirmViewModel @Inject constructor(
                     accounts = accounts,
                     payments = payments,
                     events = events,
+                    certificates = certificates,
                     summary = summary,
                     insights = insights,
                     equityCurve = PropFirmAnalytics.equityCurve(payments),
@@ -325,6 +330,24 @@ class PropFirmViewModel @Inject constructor(
         }
     }
 
+    fun addCertificate(firmCode: String, uri: String, displayName: String, mimeType: String) {
+        viewModelScope.launch {
+            repository.addCertificate(
+                PropFirmCertificate(
+                    firmCode = firmCode,
+                    uri = uri,
+                    displayName = displayName,
+                    mimeType = mimeType,
+                    importedAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    fun removeCertificate(id: Long) {
+        viewModelScope.launch { repository.removeCertificate(id) }
+    }
+
     fun cleanupUnverifiedFinancialRecords() {
         viewModelScope.launch {
             val removed = repository.cleanupUnverifiedFinancialRecords()
@@ -334,6 +357,9 @@ class PropFirmViewModel @Inject constructor(
     }
 
     fun clearImportedData() {
-        viewModelScope.launch { repository.clearAll() }
+        viewModelScope.launch {
+            repository.clearAll()
+            repository.clearCertificates()
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.gebetabirr.ethiopia.presentation.screens.propfirm
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -186,7 +189,11 @@ private fun InfoLine(text: String) {
  * from has paid you nothing in six attempts".
  */
 @Composable
-fun FirmLeaderboardCard(firms: List<PropFirmFirmResult>, isHidden: Boolean = false) {
+fun FirmLeaderboardCard(
+    firms: List<PropFirmFirmResult>,
+    isHidden: Boolean = false,
+    onFirmClick: (String) -> Unit = {}
+) {
     if (firms.isEmpty()) return
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -225,7 +232,8 @@ fun FirmLeaderboardCard(firms: List<PropFirmFirmResult>, isHidden: Boolean = fal
                         firm = firm,
                         rank = index + 1,
                         isHidden = isHidden,
-                        staggerIndex = index * 2
+                        staggerIndex = index * 2,
+                        onClick = { onFirmClick(firm.firmCode) }
                     )
                     if (index != firms.lastIndex) Spacer(Modifier.height(10.dp))
                 }
@@ -239,11 +247,18 @@ private fun FirmRow(
     firm: PropFirmFirmResult,
     rank: Int,
     isHidden: Boolean,
-    staggerIndex: Int
+    staggerIndex: Int,
+    onClick: () -> Unit
 ) {
     val color = if (firm.isProfit) GREEN else RED
     val hiddenAmount = stringResource(R.string.balance_hidden_placeholder)
-    Column {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "$rank",
@@ -303,6 +318,12 @@ private fun FirmRow(
                     staggerIndex = staggerIndex + 1
                 )
             }
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 3.dp).size(18.dp)
+            )
         }
         firm.passRate?.let { rate ->
             Spacer(Modifier.height(5.dp))

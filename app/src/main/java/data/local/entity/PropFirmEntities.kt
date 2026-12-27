@@ -99,3 +99,18 @@ data class PropFirmPaymentEntity(
     @ColumnInfo(defaultValue = "'LEGACY_UNVERIFIED'")
     val reasonTags: String = "LEGACY_UNVERIFIED"
 )
+
+/** A certificate document the user explicitly linked to a prop firm. */
+@Entity(
+    tableName = "prop_firm_certificates",
+    indices = [Index(value = ["firmCode", "uri"], unique = true)]
+)
+data class PropFirmCertificateEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val firmCode: String,
+    val uri: String,
+    val displayName: String,
+    val mimeType: String,
+    val importedAt: Long
+)

@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmAccountEntity
+import com.gebetabirr.ethiopia.data.local.entity.PropFirmCertificateEntity
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmEventEntity
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmPaymentEntity
 import com.gebetabirr.ethiopia.domain.model.PropFirmEmailClassification
@@ -24,6 +25,18 @@ interface PropFirmDao {
 
     @Query("SELECT * FROM prop_firm_payments ORDER BY occurredAt DESC")
     fun observePayments(): Flow<List<PropFirmPaymentEntity>>
+
+    @Query("SELECT * FROM prop_firm_certificates ORDER BY importedAt DESC")
+    fun observeCertificates(): Flow<List<PropFirmCertificateEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCertificate(certificate: PropFirmCertificateEntity): Long
+
+    @Query("DELETE FROM prop_firm_certificates WHERE id = :id")
+    suspend fun deleteCertificate(id: Long)
+
+    @Query("DELETE FROM prop_firm_certificates")
+    suspend fun deleteAllCertificates()
 
     @Query("SELECT * FROM prop_firm_accounts ORDER BY status ASC, lastEventAt DESC")
     suspend fun getAccounts(): List<PropFirmAccountEntity>

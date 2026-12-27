@@ -327,6 +327,28 @@ object DatabaseModule {
         }
     }
 
+    /** v17 → v18: keep user-selected firm certificate document references on device. */
+    private val MIGRATION_17_18 = object : Migration(17, 18) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS prop_firm_certificates (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    firmCode TEXT NOT NULL,
+                    uri TEXT NOT NULL,
+                    displayName TEXT NOT NULL,
+                    mimeType TEXT NOT NULL,
+                    importedAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_prop_firm_certificates_firmCode_uri " +
+                    "ON prop_firm_certificates(firmCode, uri)"
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -350,7 +372,8 @@ object DatabaseModule {
             MIGRATION_13_14,
             MIGRATION_14_15,
             MIGRATION_15_16,
-            MIGRATION_16_17
+            MIGRATION_16_17,
+            MIGRATION_17_18
         ).build()
     }
 

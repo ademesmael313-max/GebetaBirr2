@@ -14,6 +14,7 @@ import com.gebetabirr.ethiopia.data.local.entity.CustomTransactionTagEntity
 import com.gebetabirr.ethiopia.data.local.entity.CryptoBalanceEntity
 import com.gebetabirr.ethiopia.data.local.entity.CryptoTransactionEntity
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmAccountEntity
+import com.gebetabirr.ethiopia.data.local.entity.PropFirmCertificateEntity
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmEventEntity
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmPaymentEntity
 import com.gebetabirr.ethiopia.data.local.entity.SmsReviewEntity
@@ -29,9 +30,10 @@ import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
         CryptoTransactionEntity::class,
         PropFirmAccountEntity::class,
         PropFirmEventEntity::class,
-        PropFirmPaymentEntity::class
+        PropFirmPaymentEntity::class,
+        PropFirmCertificateEntity::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
