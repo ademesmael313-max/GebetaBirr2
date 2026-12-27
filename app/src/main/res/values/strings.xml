@@ -498,6 +498,9 @@
     <string name="prop_firm_done">Done</string>
     <string name="prop_firm_dismiss">Dismiss</string>
     <string name="prop_firm_reimport">Re-import</string>
+    <string name="prop_firm_cleanup_legacy_explanation">Old purchase or payout rows without stored evidence are excluded from totals. This removes only unverified financial mail; account history and pending requests stay. Re-import your Takeout archive to classify its original messages.</string>
+    <string name="prop_firm_cleanup_legacy_button">Remove unverified rows</string>
+    <string name="prop_firm_cleanup_legacy_result">Removed %1$d unverified email record(s). Verified transactions and account history were kept.</string>
     <string name="prop_firm_clear_data">Clear data</string>
     <string name="prop_firm_clear_title">Clear prop-firm data?</string>
     <string name="prop_firm_clear_confirm">This removes the imported prop-firm accounts, payments, and events from this phone. Your Gmail export file is not touched.</string>
@@ -565,11 +568,12 @@
     <string name="prop_firm_account_meta">%1$s · %2$d %3$s</string>
     <string name="prop_firm_email_one">email</string>
     <string name="prop_firm_email_many">emails</string>
-    <string name="prop_firm_add_payout_amount">Tap to enter payout</string>
+    <string name="prop_firm_payout_amount_not_stated">Amount not stated</string>
     <string name="prop_firm_amount_received_title">Amount you actually received</string>
     <string name="prop_firm_amount_received_hint">Enter the money that landed in your account. Payouts the firm announced without a receipt stay uncounted.</string>
     <string name="prop_firm_unconfirmed_payouts">Announced, not confirmed</string>
-    <string name="prop_firm_unconfirmed_note">The firm mentioned these amounts but the email never said the money was sent. Tap one to enter what actually arrived.</string>
+    <string name="prop_firm_unconfirmed_note">These announced or pending amounts are not income. A payout counts only when a message confirms a personal settlement and includes transaction proof.</string>
+    <string name="prop_firm_payout_announced_amount">Announced: %1$s</string>
     <string name="prop_firm_unconfirmed_banner">%1$d announced payout(s) not counted yet</string>
     <string name="prop_firm_ads_excluded">Marketing, not counted</string>
     <string name="prop_firm_ads_note">%1$d promotional emails from these firms were excluded from your totals.</string>

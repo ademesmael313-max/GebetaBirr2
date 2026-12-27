@@ -72,6 +72,7 @@ fun PropFirmDashboardBody(
     onTabSelected: (PropFirmTab) -> Unit,
     onOpenImport: () -> Unit,
     onSetAmount: (Long, Double?) -> Unit,
+    onCleanupUnverified: () -> Unit,
     onClear: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -151,6 +152,27 @@ fun PropFirmDashboardBody(
                             )
                         }
                     }
+                    if (state.hasUnverifiedFinancialRecords) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.prop_firm_cleanup_legacy_explanation),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onCleanupUnverified,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.prop_firm_cleanup_legacy_button))
+                        }
+                    }
+                    state.lastCleanupCount?.let { removed ->
+                        Text(
+                            stringResource(R.string.prop_firm_cleanup_legacy_result, removed),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -227,8 +249,7 @@ private fun LazyListScope.moneyItems(
             PayoutRow(
                 payment = payment,
                 isHidden = state.balancesHidden,
-                staggerIndex = index,
-                onSetAmount = { onSetAmount(payment.id, it) }
+                staggerIndex = index
             )
         }
     }
@@ -253,8 +274,7 @@ private fun LazyListScope.moneyItems(
             PayoutRow(
                 payment = payment,
                 isHidden = state.balancesHidden,
-                staggerIndex = index,
-                onSetAmount = { onSetAmount(payment.id, it) }
+                staggerIndex = index
             )
         }
     }

@@ -2,6 +2,7 @@ package com.gebetabirr.ethiopia.domain.util
 
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
+import com.gebetabirr.ethiopia.domain.model.PropFirmEmailClassification
 import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
@@ -44,7 +45,13 @@ class PropFirmAnalyticsTest {
         amount: Double?,
         at: Long = base,
         ref: String? = "ref1",
-        unconfirmed: Boolean = false
+        unconfirmed: Boolean = false,
+        classification: PropFirmEmailClassification = when (kind) {
+            PropFirmPaymentKind.PAYOUT -> PropFirmEmailClassification.REAL_PAYOUT
+            PropFirmPaymentKind.PURCHASE, PropFirmPaymentKind.RESET ->
+                PropFirmEmailClassification.PURCHASE_OR_FEE
+        },
+        confidence: Float = 0.99f
     ) = PropFirmPayment(
         id = id,
         firmCode = firm,
@@ -55,7 +62,9 @@ class PropFirmAnalyticsTest {
         description = "test",
         sourceSubject = "test",
         sourceEmailKey = "key$id",
-        amountUnconfirmed = unconfirmed
+        amountUnconfirmed = unconfirmed,
+        emailClassification = classification,
+        confidence = confidence
     )
 
     // ---------------------------------------------------------------- breakeven
@@ -86,6 +95,62 @@ class PropFirmAnalyticsTest {
 
         assertEquals(-540.0, insights.netUsd, 0.01)
         assertFalse(insights.isProfit)
+    }
+
+    @Test
+    fun `pending payout amount cannot become income even if an amount is attached`() {
+        val pending = payment(
+            1,
+            "FTMO",
+            PropFirmPaymentKind.PAYOUT,
+            9_999.0,
+            classification = PropFirmEmailClassification.PAYOUT_REQUESTED_OR_PENDING,
+            confidence = 1f
+        )
+
+        assertTrue(pending.isPendingPayoutReview)
+        assertFalse(pending.countsTowardFinancialTotals)
+        val insights = PropFirmAnalytics.insights(accounts = emptyList(), payments = listOf(pending))
+        assertEquals(0.0, insights.payoutsUsd, 0.01)
+        assertTrue(insights.firms.isEmpty())
+        assertTrue(PropFirmAnalytics.equityCurve(listOf(pending)).isEmpty())
+        assertTrue(PropFirmAnalytics.spending(listOf(pending)).months.isEmpty())
+    }
+
+    @Test
+    fun `legacy unknown purchase and payout rows are quarantined from every financial view`() {
+        val payments = listOf(
+            payment(
+                1,
+                "ALPHA_TRADER",
+                PropFirmPaymentKind.PURCHASE,
+                199.0,
+                classification = PropFirmEmailClassification.UNKNOWN_REVIEW,
+                confidence = 0f
+            ),
+            payment(
+                2,
+                "FUNDEDNEXT",
+                PropFirmPaymentKind.PAYOUT,
+                22_979.99,
+                classification = PropFirmEmailClassification.UNKNOWN_REVIEW,
+                confidence = 0f
+            ),
+            payment(3, "FTMO", PropFirmPaymentKind.PURCHASE, 100.0)
+        )
+
+        val insights = PropFirmAnalytics.insights(accounts = emptyList(), payments = payments)
+        assertEquals(-100.0, insights.netUsd, 0.01)
+        assertEquals(listOf("FTMO"), insights.firms.map { it.firmCode })
+
+        val curve = PropFirmAnalytics.equityCurve(payments)
+        assertEquals(1, curve.size)
+        assertEquals(-100.0, curve.single().cumulativeUsd, 0.01)
+
+        val spending = PropFirmAnalytics.spending(payments)
+        assertEquals(1, spending.months.sumOf { it.purchases })
+        assertEquals(100.0, spending.months.single().spentUsd, 0.01)
+        assertEquals(0.0, spending.months.single().payoutsUsd, 0.01)
     }
 
     @Test

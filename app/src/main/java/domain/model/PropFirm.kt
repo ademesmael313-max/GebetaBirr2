@@ -41,9 +41,8 @@ data class PropFirmPayment(
     val sourceSubject: String,
     val sourceEmailKey: String,
     /**
-     * True when the email announced a figure without confirming the transfer. Such a payout is
-     * listed separately and excluded from [PropFirmSummary.payoutsUsd] until the user enters the
-     * amount they actually received.
+     * True when the message describes a requested or pending payout, not a settled transfer.
+     * These rows stay available for review and never count toward [PropFirmSummary.payoutsUsd].
      */
     val amountUnconfirmed: Boolean = false,
     /**
@@ -51,8 +50,33 @@ data class PropFirmPayment(
      * read out of the PDF attached to an order confirmation. Null for firm-stated or manual
      * amounts.
      */
-    val amountSource: String? = null
-)
+    val amountSource: String? = null,
+    val emailClassification: PropFirmEmailClassification = PropFirmEmailClassification.UNKNOWN_REVIEW,
+    val confidence: Float = 0f,
+    val reasonTags: List<String> = emptyList()
+) {
+    /** Strong, type-consistent email evidence exists, regardless of settlement state. */
+    val isEvidenceVerifiedFinancialRecord: Boolean
+        get() = confidence >= PropFirmEmailClassification.MINIMUM_TOTAL_CONFIDENCE && when (emailClassification) {
+            PropFirmEmailClassification.REAL_PAYOUT -> kind == PropFirmPaymentKind.PAYOUT
+            PropFirmEmailClassification.PURCHASE_OR_FEE ->
+                kind == PropFirmPaymentKind.PURCHASE || kind == PropFirmPaymentKind.RESET
+            else -> false
+        }
+
+    /** Legacy and review-only rows remain inspectable, but never contaminate money totals. */
+    val countsTowardFinancialTotals: Boolean
+        get() = isEvidenceVerifiedFinancialRecord && when (emailClassification) {
+            PropFirmEmailClassification.REAL_PAYOUT -> !amountUnconfirmed
+            PropFirmEmailClassification.PURCHASE_OR_FEE -> true
+            else -> false
+        }
+
+    /** A pending payout is visible for context, but it is not a completed money movement. */
+    val isPendingPayoutReview: Boolean
+        get() = kind == PropFirmPaymentKind.PAYOUT &&
+            emailClassification == PropFirmEmailClassification.PAYOUT_REQUESTED_OR_PENDING
+}
 
 /** One classified email, kept so the user can see (and correct) how it was read. */
 data class PropFirmEvent(
@@ -66,8 +90,23 @@ data class PropFirmEvent(
     val phase: PropFirmPhase?,
     val amountUsd: Double?,
     val ruleName: String?,
-    val sourceEmailKey: String
-)
+    val sourceEmailKey: String,
+    val senderEmail: String = "",
+    val emailClassification: PropFirmEmailClassification = PropFirmEmailClassification.UNKNOWN_REVIEW,
+    val confidence: Float = 0f,
+    val reasonTags: List<String> = emptyList(),
+    val requiresReview: Boolean = true
+) {
+    val isVerifiedFinancialEvent: Boolean
+        get() = !requiresReview &&
+            confidence >= PropFirmEmailClassification.MINIMUM_TOTAL_CONFIDENCE && when (kind) {
+            PropFirmEventKind.PURCHASE ->
+                emailClassification == PropFirmEmailClassification.PURCHASE_OR_FEE
+            PropFirmEventKind.PAYOUT ->
+                emailClassification == PropFirmEmailClassification.REAL_PAYOUT
+            else -> false
+        }
+}
 
 /**
  * Where a payment's [PropFirmPayment.amountUsd] came from.
@@ -75,6 +114,20 @@ data class PropFirmEvent(
  * A price read automatically out of an attached receipt PDF is still a machine reading, so the
  * app says so rather than presenting it as something the firm typed or the user entered.
  */
+enum class PropFirmEmailClassification {
+    REAL_PAYOUT,
+    PAYOUT_REQUESTED_OR_PENDING,
+    PURCHASE_OR_FEE,
+    AD_PROMO,
+    INFO_ONLY,
+    UNKNOWN_REVIEW,
+    ACCOUNT_LIFECYCLE;
+
+    companion object {
+        const val MINIMUM_TOTAL_CONFIDENCE = 0.95f
+    }
+}
+
 object PropFirmPaymentSource {
     /** Typed in by the user on the payment row. */
     const val MANUAL = "MANUAL"

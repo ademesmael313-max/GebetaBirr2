@@ -171,10 +171,12 @@ object PropFirmAnalytics {
         payments: List<PropFirmPayment>
     ): PropFirmInsights {
         val spends = payments.filter {
-            it.kind == PropFirmPaymentKind.PURCHASE || it.kind == PropFirmPaymentKind.RESET
+            (it.kind == PropFirmPaymentKind.PURCHASE || it.kind == PropFirmPaymentKind.RESET) &&
+                it.countsTowardFinancialTotals
         }
         val realPayouts = payments.filter {
-            it.kind == PropFirmPaymentKind.PAYOUT && !it.amountUnconfirmed
+            it.kind == PropFirmPaymentKind.PAYOUT && !it.amountUnconfirmed &&
+                it.countsTowardFinancialTotals
         }
 
         val firmCodes = (spends.map { it.firmCode } + realPayouts.map { it.firmCode } +
@@ -227,7 +229,7 @@ object PropFirmAnalytics {
     fun equityCurve(payments: List<PropFirmPayment>): List<PropFirmEquityPoint> {
         val movements = payments
             .filter { payment ->
-                when (payment.kind) {
+                payment.countsTowardFinancialTotals && when (payment.kind) {
                     PropFirmPaymentKind.PURCHASE, PropFirmPaymentKind.RESET -> true
                     PropFirmPaymentKind.PAYOUT -> !payment.amountUnconfirmed
                 }
@@ -257,7 +259,10 @@ object PropFirmAnalytics {
         now: Long = System.currentTimeMillis()
     ): List<PropFirmPayoutWindow> {
         val firstPayoutByAccount = payments
-            .filter { it.kind == PropFirmPaymentKind.PAYOUT && !it.amountUnconfirmed }
+            .filter {
+                it.kind == PropFirmPaymentKind.PAYOUT && !it.amountUnconfirmed &&
+                    it.countsTowardFinancialTotals
+            }
             .groupBy { it.accountRef }
             .mapValues { (_, rows) -> rows.minOf { it.occurredAt } }
 
@@ -320,10 +325,12 @@ object PropFirmAnalytics {
         if (payments.isEmpty()) return PropFirmSpending()
 
         val spends = payments.filter {
-            it.kind == PropFirmPaymentKind.PURCHASE || it.kind == PropFirmPaymentKind.RESET
+            (it.kind == PropFirmPaymentKind.PURCHASE || it.kind == PropFirmPaymentKind.RESET) &&
+                it.countsTowardFinancialTotals
         }
         val payouts = payments.filter {
-            it.kind == PropFirmPaymentKind.PAYOUT && !it.amountUnconfirmed
+            it.kind == PropFirmPaymentKind.PAYOUT && !it.amountUnconfirmed &&
+                it.countsTowardFinancialTotals
         }
 
         val buckets = mutableMapOf<Long, Triple<Double, Double, Int>>()

@@ -57,6 +57,8 @@ data class PropFirmUiState(
     val payoutWindows: List<PropFirmPayoutWindow> = emptyList(),
     val spending: PropFirmSpending = PropFirmSpending(),
     val importPhase: PropFirmImportPhase = PropFirmImportPhase.IDLE,
+    /** Null until a cleanup action has completed; then contains the number of email keys removed. */
+    val lastCleanupCount: Int? = null,
     val takeoutPhase: TakeoutImportPhase = TakeoutImportPhase.READING_ARCHIVE,
     val temporaryFilesCleaned: Boolean = true,
     val progress: GmailTakeoutReader.Progress = GmailTakeoutReader.Progress(),
@@ -81,8 +83,8 @@ data class PropFirmUiState(
             )
             importPhase == PropFirmImportPhase.COMPLETED -> TakeoutImportUiState.Completed(
                 accountsImported = lastResult?.accountsRebuilt ?: accounts.size,
-                eventsImported = lastResult?.newEvents ?: 0,
-                paymentsImported = lastResult?.newPayments ?: 0,
+                eventsImported = lastResult?.eventsImported ?: 0,
+                paymentsImported = lastResult?.paymentsImported ?: 0,
                 matchedCount = lastResult?.firmMessagesFound ?: progress.firmMessagesFound,
                 receiptCount = progress.receiptsExtracted,
                 scannedCount = lastResult?.messagesScanned ?: progress.messagesScanned,
@@ -105,19 +107,31 @@ data class PropFirmUiState(
 
     val purchases: List<PropFirmPayment>
         get() = payments.filter {
-            it.kind == PropFirmPaymentKind.PURCHASE || it.kind == PropFirmPaymentKind.RESET
+            (it.kind == PropFirmPaymentKind.PURCHASE || it.kind == PropFirmPaymentKind.RESET) &&
+                it.countsTowardFinancialTotals
         }
 
-    /** Payouts the firm confirmed; these count towards income. */
+    /** Only evidence-qualified, completed payouts can appear in financial results. */
     val payouts: List<PropFirmPayment>
         get() = payments.filter {
-            it.kind == PropFirmPaymentKind.PAYOUT && !it.amountUnconfirmed
+            it.kind == PropFirmPaymentKind.PAYOUT && !it.amountUnconfirmed &&
+                it.countsTowardFinancialTotals
         }
 
-    /** Payouts the firm only announced. Visible, but excluded from the income total. */
+    /** Personal pending requests stay visible for review but never enter financial totals. */
     val unconfirmedPayouts: List<PropFirmPayment>
-        get() = payments.filter {
-            it.kind == PropFirmPaymentKind.PAYOUT && it.amountUnconfirmed
+        get() = payments.filter { it.isPendingPayoutReview }
+
+    /** Legacy rows that can be removed safely without touching lifecycle history or pending mail. */
+    val hasUnverifiedFinancialRecords: Boolean
+        get() = events.any { it.kind in setOf(PropFirmEventKind.PURCHASE, PropFirmEventKind.PAYOUT) &&
+            !it.isVerifiedFinancialEvent
+        } || payments.any { payment ->
+            payment.kind in setOf(
+                PropFirmPaymentKind.PURCHASE,
+                PropFirmPaymentKind.RESET,
+                PropFirmPaymentKind.PAYOUT
+            ) && !payment.isEvidenceVerifiedFinancialRecord && !payment.isPendingPayoutReview
         }
 
     /** Accounts whose firm reported a breach. The hero card calls this out first. */
@@ -308,6 +322,14 @@ class PropFirmViewModel @Inject constructor(
     fun setPurchaseAmount(paymentId: Long, amountUsd: Double?) {
         viewModelScope.launch {
             repository.setPurchaseAmount(paymentId, amountUsd)
+        }
+    }
+
+    fun cleanupUnverifiedFinancialRecords() {
+        viewModelScope.launch {
+            val removed = repository.cleanupUnverifiedFinancialRecords()
+            importer.rebuildAccounts()
+            _uiState.value = _uiState.value.copy(lastCleanupCount = removed)
         }
     }
 
