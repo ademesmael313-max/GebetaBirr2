@@ -10,6 +10,7 @@ import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
+import com.gebetabirr.ethiopia.domain.model.PropFirmEmailClassification
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
 import com.gebetabirr.ethiopia.domain.model.PropFirmSummary
 import com.gebetabirr.ethiopia.domain.util.PropFirmAnalytics
@@ -53,9 +54,13 @@ class PropFirmRepositoryImpl @Inject constructor(
         }
 
     override suspend fun setPurchaseAmount(paymentId: Long, amountUsd: Double?) {
-        // Confirming an amount on an announced payout promotes it to a real receipt.
-        dao.confirmPaymentAmount(paymentId, amountUsd)
+        // Only a receipt-qualified purchase can be edited here. An amount typed on its own cannot
+        // promote a pending payout into a settled financial event.
+        dao.setPaymentAmount(paymentId, amountUsd)
     }
+
+    override suspend fun cleanupUnverifiedFinancialRecords(): Int =
+        dao.cleanupUnverifiedFinancialRecords()
 
     override suspend fun clearAll() {
         dao.deleteAllAccounts()
@@ -69,13 +74,15 @@ class PropFirmRepositoryImpl @Inject constructor(
         events: List<PropFirmEventEntity>
     ): PropFirmSummary {
         val purchases = payments.filter {
-            it.kind == PropFirmPaymentKind.PURCHASE.name ||
-                it.kind == PropFirmPaymentKind.RESET.name
+            (it.kind == PropFirmPaymentKind.PURCHASE.name ||
+                it.kind == PropFirmPaymentKind.RESET.name) && it.isVerifiedFinancialRecord()
         }
-        // Only confirmed payouts are income. An announced figure the trader has not verified stays
-        // visible on screen but never inflates the total.
+        // Only evidence-qualified, settled payouts are income. Legacy and review-only rows remain
+        // quarantined even if an older parser stored them as a purchase or payout.
         val payouts = payments.filter {
-            it.kind == PropFirmPaymentKind.PAYOUT.name && !it.amountUnconfirmed
+            it.kind == PropFirmPaymentKind.PAYOUT.name && !it.amountUnconfirmed &&
+                it.emailClassification == PropFirmEmailClassification.REAL_PAYOUT.name &&
+                it.confidence >= PropFirmEmailClassification.MINIMUM_TOTAL_CONFIDENCE
         }
         val adEvents = events.filter { it.kind == PropFirmEventKind.AD.name }
         // A firm that only ever marketed: it will have no account row, which is correct, so the
@@ -123,6 +130,15 @@ private fun PropFirmAccountEntity.toDomain() = PropFirmAccount(
     emailCount = emailCount
 )
 
+private fun PropFirmPaymentEntity.isVerifiedFinancialRecord(): Boolean =
+    confidence >= PropFirmEmailClassification.MINIMUM_TOTAL_CONFIDENCE && when (kind) {
+        PropFirmPaymentKind.PURCHASE.name, PropFirmPaymentKind.RESET.name ->
+            emailClassification == PropFirmEmailClassification.PURCHASE_OR_FEE.name
+        PropFirmPaymentKind.PAYOUT.name ->
+            emailClassification == PropFirmEmailClassification.REAL_PAYOUT.name
+        else -> false
+    }
+
 private fun PropFirmPaymentEntity.toDomain() = PropFirmPayment(
     id = id,
     firmCode = firmCode,
@@ -134,7 +150,13 @@ private fun PropFirmPaymentEntity.toDomain() = PropFirmPayment(
     sourceSubject = sourceSubject,
     sourceEmailKey = sourceEmailKey,
     amountUnconfirmed = amountUnconfirmed,
-    amountSource = amountSource
+    amountSource = amountSource,
+    emailClassification = enumOrDefault(
+        emailClassification,
+        PropFirmEmailClassification.UNKNOWN_REVIEW
+    ),
+    confidence = confidence,
+    reasonTags = parseReasonTags(reasonTags)
 )
 
 private fun PropFirmEventEntity.toDomain() = PropFirmEvent(
@@ -148,8 +170,19 @@ private fun PropFirmEventEntity.toDomain() = PropFirmEvent(
     phase = phase?.let { runCatching { PropFirmPhase.valueOf(it) }.getOrNull() },
     amountUsd = amountUsd,
     ruleName = ruleName,
-    sourceEmailKey = sourceEmailKey
+    sourceEmailKey = sourceEmailKey,
+    senderEmail = senderEmail,
+    emailClassification = enumOrDefault(
+        emailClassification,
+        PropFirmEmailClassification.UNKNOWN_REVIEW
+    ),
+    confidence = confidence,
+    reasonTags = parseReasonTags(reasonTags),
+    requiresReview = requiresReview
 )
+
+private fun parseReasonTags(serialized: String): List<String> =
+    serialized.split('|').map(String::trim).filter(String::isNotEmpty)
 
 private inline fun <reified T : Enum<T>> enumOrDefault(name: String, fallback: T): T =
     runCatching { enumValueOf<T>(name) }.getOrDefault(fallback)

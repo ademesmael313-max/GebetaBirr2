@@ -296,6 +296,37 @@ object DatabaseModule {
         }
     }
 
+    /** v16 → v17: quarantine legacy financial rows until re-imported with the evidence-based parser. */
+    private val MIGRATION_16_17 = object : Migration(16, 17) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE prop_firm_events ADD COLUMN senderEmail TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE prop_firm_events ADD COLUMN emailClassification TEXT NOT NULL DEFAULT 'UNKNOWN_REVIEW'")
+            db.execSQL("ALTER TABLE prop_firm_events ADD COLUMN confidence REAL NOT NULL DEFAULT 0.0")
+            db.execSQL("ALTER TABLE prop_firm_events ADD COLUMN reasonTags TEXT NOT NULL DEFAULT 'LEGACY_UNVERIFIED'")
+            db.execSQL("ALTER TABLE prop_firm_events ADD COLUMN requiresReview INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE prop_firm_payments ADD COLUMN emailClassification TEXT NOT NULL DEFAULT 'UNKNOWN_REVIEW'")
+            db.execSQL("ALTER TABLE prop_firm_payments ADD COLUMN confidence REAL NOT NULL DEFAULT 0.0")
+            db.execSQL("ALTER TABLE prop_firm_payments ADD COLUMN reasonTags TEXT NOT NULL DEFAULT 'LEGACY_UNVERIFIED'")
+            db.execSQL(
+                """
+                UPDATE prop_firm_events SET
+                    emailClassification = CASE WHEN kind = 'AD' THEN 'AD_PROMO' ELSE 'UNKNOWN_REVIEW' END,
+                    confidence = CASE WHEN kind = 'AD' THEN 1.0 ELSE 0.0 END,
+                    reasonTags = CASE WHEN kind = 'AD' THEN 'LEGACY_AD_PROMO' ELSE 'LEGACY_UNVERIFIED_NO_SOURCE_BODY_OR_HEADERS' END,
+                    requiresReview = CASE WHEN kind = 'AD' THEN 0 ELSE 1 END
+                """.trimIndent()
+            )
+            db.execSQL(
+                "UPDATE prop_firm_payments SET emailClassification = 'UNKNOWN_REVIEW', " +
+                    "confidence = 0.0, reasonTags = 'LEGACY_UNVERIFIED_NO_SOURCE_BODY_OR_HEADERS'"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_prop_firm_events_emailClassification_requiresReview " +
+                    "ON prop_firm_events(emailClassification, requiresReview)"
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -318,7 +349,8 @@ object DatabaseModule {
             MIGRATION_12_13,
             MIGRATION_13_14,
             MIGRATION_14_15,
-            MIGRATION_15_16
+            MIGRATION_15_16,
+            MIGRATION_16_17
         ).build()
     }
 

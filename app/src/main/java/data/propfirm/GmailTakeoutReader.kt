@@ -312,9 +312,10 @@ class GmailTakeoutReader @Inject constructor() {
             body = bodyText,
             occurredAt = date,
             receiptText = receiptText,
-            // Takeout writes the mailbox's own labels here. Spam is filtered by the classifier
-            // so a firm's bulk-send domain cannot turn a sale blast into a "payout".
-            gmailLabels = decodeMimeHeader(headers["x-gmail-labels"] ?: "")
+            // Keep MIME headers in memory for the classifier; only selected header names are
+            // persisted as reason tags, never raw header values or message bodies.
+            gmailLabels = decodeMimeHeader(headers["x-gmail-labels"] ?: ""),
+            headers = headers
         )
     }
 
@@ -338,7 +339,8 @@ class GmailTakeoutReader @Inject constructor() {
                 else line.substring(0, colon).trim().lowercase(Locale.ROOT) to
                     line.substring(colon + 1).trim()
             }
-            .toMap()
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, values) -> values.joinToString(", ") }
     }
 
     private fun extractBodyText(
@@ -473,10 +475,14 @@ class GmailTakeoutReader @Inject constructor() {
         return pdf?.let { PdfTextExtractor.extractText(it) }
     }
 
-    /** True for the attachment part that holds the receipt PDF. */
+    /** True for a PDF attachment, including exports with a misleading MIME type but a .pdf name. */
     private fun isPdfPart(partHeaders: String): Boolean {
         val lowered = partHeaders.lowercase(Locale.ROOT)
-        if (!lowered.contains("application/pdf")) return false
+        val filename = PDF_FILENAME.find(partHeaders)?.let { match ->
+            match.groups[1]?.value ?: match.groups[2]?.value.orEmpty()
+        }.orEmpty().substringAfterLast('\'').trim()
+        val hasPdfFilename = filename.endsWith(".pdf", ignoreCase = true)
+        if (!lowered.contains("application/pdf") && !hasPdfFilename) return false
         // Inline images and forwarded messages are not receipts.
         return !lowered.contains("text/html")
     }
@@ -560,6 +566,7 @@ class GmailTakeoutReader @Inject constructor() {
         val CR = '\r'.code.toByte()
 
         val EMAIL_IN_HEADER = Regex("""<([^<>@\s]+@[^<>\s]+)>""")
+        val PDF_FILENAME = Regex("""(?i)\b(?:filename|name)\*?\s*=\s*(?:"([^"]+)"|([^;\r\n]+))""")
         val BOUNDARY = Regex("""boundary="?([^";]+)"?""", RegexOption.IGNORE_CASE)
         val CHARSET = Regex("""charset="?([^";\s]+)"?""", RegexOption.IGNORE_CASE)
         val ENCODED_WORD = Regex("""=\?([^?]+)\?([BbQq])\?([^?]*)\?=""")

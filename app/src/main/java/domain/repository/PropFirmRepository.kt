@@ -19,5 +19,8 @@ interface PropFirmRepository {
     /** Fills in a price the firm's email did not state (pass null to clear it). */
     suspend fun setPurchaseAmount(paymentId: Long, amountUsd: Double?)
 
+    /** Removes quarantined legacy financial rows that lack the evidence required by this parser. */
+    suspend fun cleanupUnverifiedFinancialRecords(): Int
+
     suspend fun clearAll()
 }

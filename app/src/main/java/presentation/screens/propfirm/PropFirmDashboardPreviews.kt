@@ -9,6 +9,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
+import com.gebetabirr.ethiopia.domain.model.PropFirmEmailClassification
 import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
@@ -71,18 +72,22 @@ private fun dashboardPreviewState(): PropFirmUiState {
             occurredAt = PREVIEW_MONTH_1,
             description = "Challenge purchase",
             sourceSubject = "Order confirmation",
-            sourceEmailKey = "preview-ftmo-order"
+            sourceEmailKey = "preview-ftmo-order",
+            emailClassification = PropFirmEmailClassification.PURCHASE_OR_FEE,
+            confidence = 0.99f
         ),
         PropFirmPayment(
             id = 2,
             firmCode = "FUNDINGPIPS",
             accountRef = "FP-8824",
             kind = PropFirmPaymentKind.PURCHASE,
-            amountUsd = null,
+            amountUsd = 29.03,
             occurredAt = PREVIEW_MONTH_4,
-            description = "Challenge purchase; receipt amount not stated",
+            description = "Challenge purchase from receipt",
             sourceSubject = "Order confirmation",
-            sourceEmailKey = "preview-fp-order"
+            sourceEmailKey = "preview-fp-order",
+            emailClassification = PropFirmEmailClassification.PURCHASE_OR_FEE,
+            confidence = 0.99f
         ),
         PropFirmPayment(
             id = 3,
@@ -93,7 +98,9 @@ private fun dashboardPreviewState(): PropFirmUiState {
             occurredAt = PREVIEW_MONTH_6,
             description = payoutSubject,
             sourceSubject = payoutSubject,
-            sourceEmailKey = "preview-ftmo-payout"
+            sourceEmailKey = "preview-ftmo-payout",
+            emailClassification = PropFirmEmailClassification.REAL_PAYOUT,
+            confidence = 0.99f
         ),
         PropFirmPayment(
             id = 4,
@@ -105,7 +112,9 @@ private fun dashboardPreviewState(): PropFirmUiState {
             description = announcedPayoutSubject,
             sourceSubject = announcedPayoutSubject,
             sourceEmailKey = "preview-fp-announcement",
-            amountUnconfirmed = true
+            amountUnconfirmed = true,
+            emailClassification = PropFirmEmailClassification.PAYOUT_REQUESTED_OR_PENDING,
+            confidence = 0.90f
         )
     )
     val firmResults = listOf(
@@ -120,7 +129,7 @@ private fun dashboardPreviewState(): PropFirmUiState {
         ),
         PropFirmFirmResult(
             firmCode = "FUNDINGPIPS",
-            spentUsd = 0.0,
+            spentUsd = 29.03,
             payoutsUsd = 0.0,
             accountsBought = 1,
             accountsFunded = 0,
@@ -132,7 +141,7 @@ private fun dashboardPreviewState(): PropFirmUiState {
         PropFirmMonth(PREVIEW_MONTH_1, spentUsd = 320.0, payoutsUsd = 0.0, purchases = 1),
         PropFirmMonth(PREVIEW_MONTH_2, spentUsd = 0.0, payoutsUsd = 0.0, purchases = 0),
         PropFirmMonth(PREVIEW_MONTH_3, spentUsd = 0.0, payoutsUsd = 0.0, purchases = 0),
-        PropFirmMonth(PREVIEW_MONTH_4, spentUsd = 0.0, payoutsUsd = 0.0, purchases = 1, spendIncomplete = true),
+        PropFirmMonth(PREVIEW_MONTH_4, spentUsd = 29.03, payoutsUsd = 0.0, purchases = 1),
         PropFirmMonth(PREVIEW_MONTH_5, spentUsd = 0.0, payoutsUsd = 0.0, purchases = 0),
         PropFirmMonth(PREVIEW_MONTH_6, spentUsd = 0.0, payoutsUsd = 1_250.0, purchases = 0)
     )
@@ -149,27 +158,28 @@ private fun dashboardPreviewState(): PropFirmUiState {
             activeAccounts = 1,
             phase2Accounts = 1,
             fundedAccounts = 1,
-            spentUsd = 320.0,
+            spentUsd = 349.03,
             payoutsUsd = 1_250.0,
-            purchasesMissingAmount = 1
+            purchasesMissingAmount = 0
         ),
         insights = PropFirmInsights(
-            netUsd = 930.0,
+            netUsd = 900.97,
             firms = firmResults,
-            costPerFundedAccount = 320.0,
+            costPerFundedAccount = 349.03,
             accountsInPlay = 1,
             bestPayoutUsd = 1_250.0,
             bestPayoutFirm = "FTMO"
         ),
         equityCurve = listOf(
             PropFirmEquityPoint(PREVIEW_MONTH_1, -320.0),
-            PropFirmEquityPoint(PREVIEW_MONTH_6, 930.0)
+            PropFirmEquityPoint(PREVIEW_MONTH_4, -349.03),
+            PropFirmEquityPoint(PREVIEW_MONTH_6, 900.97)
         ),
         spending = PropFirmSpending(
             months = months,
             monthsWithoutPayout = 0,
             losingStreakMonths = 0,
-            totalShortfallUsd = 320.0,
+            totalShortfallUsd = 349.03,
             worstMonth = months[0]
         )
     )
@@ -188,6 +198,7 @@ private fun PropFirmDashboardPreview(themeMode: String, tab: PropFirmTab) {
                 onTabSelected = {},
                 onOpenImport = {},
                 onSetAmount = { _, _ -> },
+                onCleanupUnverified = {},
                 onClear = {}
             )
         }

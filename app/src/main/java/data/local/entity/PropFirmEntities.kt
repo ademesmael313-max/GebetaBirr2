@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -35,7 +36,8 @@ data class PropFirmAccountEntity(
     indices = [
         Index(value = ["sourceEmailKey"], unique = true),
         Index(value = ["firmCode"]),
-        Index(value = ["occurredAt"])
+        Index(value = ["occurredAt"]),
+        Index(value = ["emailClassification", "requiresReview"])
     ]
 )
 data class PropFirmEventEntity(
@@ -50,7 +52,17 @@ data class PropFirmEventEntity(
     val phase: String?,
     val amountUsd: Double?,
     val ruleName: String?,
-    val sourceEmailKey: String
+    val sourceEmailKey: String,
+    @ColumnInfo(defaultValue = "''")
+    val senderEmail: String = "",
+    @ColumnInfo(defaultValue = "'UNKNOWN_REVIEW'")
+    val emailClassification: String = "UNKNOWN_REVIEW",
+    @ColumnInfo(defaultValue = "0.0")
+    val confidence: Float = 0f,
+    @ColumnInfo(defaultValue = "'LEGACY_UNVERIFIED'")
+    val reasonTags: String = "LEGACY_UNVERIFIED",
+    @ColumnInfo(defaultValue = "1")
+    val requiresReview: Boolean = true
 )
 
 /** Money in or out of the prop-firm track. [amountUsd] may be null when the firm omitted it. */
@@ -72,16 +84,18 @@ data class PropFirmPaymentEntity(
     val description: String,
     val sourceSubject: String,
     val sourceEmailKey: String,
-    /**
-     * True when the email merely announced a figure rather than confirming the transfer. The row
-     * is kept so nothing is lost, but it is excluded from every total until the user enters the
-     * amount they actually received.
-     */
+    /** True when the message describes a pending/requested payout rather than a settlement. */
     val amountUnconfirmed: Boolean = false,
     /**
      * Where [amountUsd] came from, so the app can say "read from receipt.pdf" instead of letting
      * a machine-read figure look like one the user typed. Null means the firm stated it in the
      * mail itself (the pre-existing behaviour).
      */
-    val amountSource: String? = null
+    val amountSource: String? = null,
+    @ColumnInfo(defaultValue = "'UNKNOWN_REVIEW'")
+    val emailClassification: String = "UNKNOWN_REVIEW",
+    @ColumnInfo(defaultValue = "0.0")
+    val confidence: Float = 0f,
+    @ColumnInfo(defaultValue = "'LEGACY_UNVERIFIED'")
+    val reasonTags: String = "LEGACY_UNVERIFIED"
 )

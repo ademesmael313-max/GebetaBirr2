@@ -10,6 +10,7 @@ import com.gebetabirr.ethiopia.data.local.entity.PropFirmEventEntity
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmPaymentEntity
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
+import com.gebetabirr.ethiopia.domain.model.PropFirmEmailClassification
 import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
@@ -25,18 +26,20 @@ import javax.inject.Singleton
 data class PropFirmImportResult(
     val messagesScanned: Int,
     val firmMessagesFound: Int,
-    val newEvents: Int,
-    val newPayments: Int,
+    /** Rows written from the imported archive; reclassified replacements are included. */
+    val eventsImported: Int,
+    /** Payment rows written from the imported archive; reclassified replacements are included. */
+    val paymentsImported: Int,
     val accountsRebuilt: Int,
     val durationMs: Long
 )
 
 /**
  * Runs a Takeout import end to end: copy the picked document to a private temp file, stream the
- * firm mail out of it, classify it, persist new events, then rebuild the account projections.
+ * firm mail out of it, classify it, replace the matching source-key rows, then rebuild accounts.
  *
- * Re-importing the same export is safe: events are keyed by Message-ID, so nothing is counted
- * twice and the account table is always rebuilt from the full set of stored events.
+ * Re-importing the same export is safe: existing rows are reclassified in place by Message-ID,
+ * not duplicated, and the account table is rebuilt from the full set of stored events.
  */
 @Singleton
 class PropFirmImporter @Inject constructor(
@@ -86,8 +89,8 @@ class PropFirmImporter @Inject constructor(
                 return@withContext PropFirmImportResult(
                     messagesScanned = scannedMessages,
                     firmMessagesFound = messages.size,
-                    newEvents = 0,
-                    newPayments = 0,
+                    eventsImported = 0,
+                    paymentsImported = 0,
                     accountsRebuilt = 0,
                     durationMs = System.currentTimeMillis() - startedAt
                 )
@@ -95,72 +98,29 @@ class PropFirmImporter @Inject constructor(
 
             onStage(GmailTakeoutReader.ImportStage.DEDUPLICATING)
             val classified = messages.mapNotNull { classifier.classify(it) }
+                .distinctBy { it.sourceEmailKey }
 
-            val eventRows = classified.map { event ->
-                PropFirmEventEntity(
-                    firmCode = event.firmCode,
-                    accountRef = event.accountRef,
-                    kind = event.kind.name,
-                    occurredAt = event.occurredAt,
-                    subject = event.subject,
-                    sender = event.sender,
-                    phase = event.phase?.name,
-                    // Advertised totals and announced-but-unconfirmed payouts are readable in the
-                    // app, but a figure nobody confirmed is never treated as money moved.
-                    amountUsd = event.amountUsd,
-                    ruleName = event.ruleName,
-                    sourceEmailKey = event.sourceEmailKey
-                )
-            }
+            val eventRows = classified.map { it.toEventEntity() }
 
-            val insertedRowIds = dao.insertEvents(eventRows)
-            val newEvents = insertedRowIds.count { it != -1L }
+            // Reclassifying every source key from this archive replaces stale legacy decisions,
+            // including payment rows whose messages no longer meet the current evidence gates.
+            val paymentRows = classified.mapNotNull { it.toPaymentEntityOrNull() }
 
-            // Payments are always offered to the table; the unique Message-ID index makes this
-            // idempotent, and it back-fills payments if an earlier import stored only events.
-            val paymentRows = classified.mapNotNull { event ->
-                val paymentKind = event.paymentKind
-                if (paymentKind != null) {
-                    return@mapNotNull PropFirmPaymentEntity(
-                        firmCode = event.firmCode,
-                        accountRef = event.accountRef,
-                        kind = paymentKind.name,
-                        amountUsd = event.amountUsd,
-                        occurredAt = event.occurredAt,
-                        description = event.subject,
-                        sourceSubject = event.subject,
-                        sourceEmailKey = event.sourceEmailKey,
-                        amountUnconfirmed = false,
-                        amountSource = event.amountSource
-                    )
-                }
-
-                // A payout figure the mail announces but does not confirm as transferred. Kept as
-                // an unconfirmed row so it is visible in the app, excluded from the income total
-                // until the trader enters what they actually received.
-                val announced = event.announcedPayoutUsd ?: return@mapNotNull null
-                PropFirmPaymentEntity(
-                    firmCode = event.firmCode,
-                    accountRef = event.accountRef,
-                    kind = PropFirmPaymentKind.PAYOUT.name,
-                    amountUsd = announced,
-                    occurredAt = event.occurredAt,
-                    description = event.subject,
-                    sourceSubject = event.subject,
-                    sourceEmailKey = event.sourceEmailKey,
-                    amountUnconfirmed = true
-                )
-            }
-            val newPayments = if (paymentRows.isEmpty()) 0 else
-                dao.insertPayments(paymentRows).count { it != -1L }
+            dao.replaceClassifiedSources(
+                sourceEmailKeys = messages.map { it.sourceEmailKey }.distinct(),
+                events = eventRows,
+                payments = paymentRows
+            )
+            val eventsImported = eventRows.size
+            val paymentsImported = paymentRows.size
 
             val rebuilt = rebuildAccounts()
 
             PropFirmImportResult(
                 messagesScanned = scannedMessages,
                 firmMessagesFound = messages.size,
-                newEvents = newEvents,
-                newPayments = newPayments,
+                eventsImported = eventsImported,
+                paymentsImported = paymentsImported,
                 accountsRebuilt = rebuilt,
                 durationMs = System.currentTimeMillis() - startedAt
             )
@@ -193,8 +153,20 @@ class PropFirmImporter @Inject constructor(
         val accountEvents = events.filter { event ->
             val kind = runCatching { PropFirmEventKind.valueOf(event.kind) }
                 .getOrDefault(PropFirmEventKind.OTHER)
-            if (kind == PropFirmEventKind.AD) return@filter false
-            event.accountRef != null || kind != PropFirmEventKind.OTHER
+            when (kind) {
+                PropFirmEventKind.AD,
+                PropFirmEventKind.OTHER -> false
+                PropFirmEventKind.PURCHASE ->
+                    event.emailClassification == "PURCHASE_OR_FEE" && event.confidence >= 0.95f &&
+                        !event.requiresReview
+                PropFirmEventKind.PAYOUT ->
+                    event.emailClassification == "REAL_PAYOUT" && event.confidence >= 0.95f &&
+                        !event.requiresReview
+                PropFirmEventKind.ACCOUNT_CREATED,
+                PropFirmEventKind.PHASE_PASSED,
+                PropFirmEventKind.PHASE_FAILED,
+                PropFirmEventKind.BREACH -> true
+            }
         }
         val grouped = accountEvents.groupBy { event ->
             event.firmCode to (event.accountRef ?: UNKNOWN_REF_PREFIX + event.firmCode)
@@ -324,4 +296,69 @@ class PropFirmImporter @Inject constructor(
     private companion object {
         const val UNKNOWN_REF_PREFIX = "no-ref:"
     }
+}
+
+/** Persist the classifier's review decision alongside the readable event history. */
+internal fun ClassifiedPropFirmEmail.toEventEntity(): PropFirmEventEntity = PropFirmEventEntity(
+    firmCode = firmCode,
+    accountRef = accountRef,
+    kind = kind.name,
+    occurredAt = occurredAt,
+    subject = subject,
+    sender = sender,
+    phase = phase?.name,
+    amountUsd = amountUsd,
+    ruleName = ruleName,
+    sourceEmailKey = sourceEmailKey,
+    senderEmail = senderEmail,
+    emailClassification = emailClassification.name,
+    confidence = confidence,
+    reasonTags = reasonTags.joinToString("|"),
+    requiresReview = requiresReview
+)
+
+/** Only evidence-qualified transactions become settled rows; pending payout requests stay review-only. */
+internal fun ClassifiedPropFirmEmail.toPaymentEntityOrNull(): PropFirmPaymentEntity? {
+    if (emailClassification == PropFirmEmailClassification.PAYOUT_REQUESTED_OR_PENDING) {
+        return PropFirmPaymentEntity(
+            firmCode = firmCode,
+            accountRef = accountRef,
+            kind = PropFirmPaymentKind.PAYOUT.name,
+            amountUsd = announcedPayoutUsd,
+            occurredAt = occurredAt,
+            description = subject,
+            sourceSubject = subject,
+            sourceEmailKey = sourceEmailKey,
+            amountUnconfirmed = true,
+            emailClassification = emailClassification.name,
+            confidence = confidence,
+            reasonTags = reasonTags.joinToString("|")
+        )
+    }
+
+    val classifiedPaymentKind = paymentKind ?: return null
+    val requiredClassification = when (classifiedPaymentKind) {
+        PropFirmPaymentKind.PAYOUT -> PropFirmEmailClassification.REAL_PAYOUT
+        PropFirmPaymentKind.PURCHASE, PropFirmPaymentKind.RESET ->
+            PropFirmEmailClassification.PURCHASE_OR_FEE
+    }
+    if (emailClassification != requiredClassification || requiresReview ||
+        confidence < PropFirmEmailClassification.MINIMUM_TOTAL_CONFIDENCE
+    ) return null
+
+    return PropFirmPaymentEntity(
+        firmCode = firmCode,
+        accountRef = accountRef,
+        kind = classifiedPaymentKind.name,
+        amountUsd = amountUsd,
+        occurredAt = occurredAt,
+        description = subject,
+        sourceSubject = subject,
+        sourceEmailKey = sourceEmailKey,
+        amountUnconfirmed = false,
+        amountSource = amountSource,
+        emailClassification = emailClassification.name,
+        confidence = confidence,
+        reasonTags = reasonTags.joinToString("|")
+    )
 }

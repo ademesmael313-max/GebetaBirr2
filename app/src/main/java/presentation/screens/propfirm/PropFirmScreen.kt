@@ -121,6 +121,7 @@ fun PropFirmScreen(
                     onTabSelected = { tab = it },
                     onOpenImport = onOpenImport,
                     onSetAmount = { id, amount -> viewModel.setPurchaseAmount(id, amount) },
+                    onCleanupUnverified = viewModel::cleanupUnverifiedFinancialRecords,
                     onClear = { showClearDialog = true }
                 )
             }
@@ -429,7 +430,7 @@ internal fun PurchaseRow(
                 )
                 Text(
                     payment.accountRef?.let { stringResource(R.string.prop_firm_account_ref, it) }
-                        ?: payment.sourceSubject,
+                        ?: if (isHidden) stringResource(R.string.prop_firm_bought) else payment.sourceSubject,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -519,25 +520,13 @@ internal fun PurchaseRow(
 @Composable
 internal fun PayoutRow(
     payment: com.gebetabirr.ethiopia.domain.model.PropFirmPayment,
-    onSetAmount: (Double?) -> Unit,
     isHidden: Boolean = false,
     staggerIndex: Int = 0
 ) {
-    var showDialog by remember { mutableStateOf(false) }
-    LaunchedEffect(isHidden) {
-        if (isHidden) showDialog = false
-    }
-    var amountText by remember(payment.amountUsd) {
-        mutableStateOf(payment.amountUsd?.let { formatPlain(it) } ?: "")
-    }
-
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, Color(0xFF2E7D32).copy(alpha = 0.28f)),
-        modifier = if (isHidden) Modifier else Modifier.pressScaleClickable(
-            onClick = { showDialog = true }
-        )
+        border = BorderStroke(1.dp, Color(0xFF2E7D32).copy(alpha = 0.28f))
     ) {
         Row(
             Modifier
@@ -558,7 +547,17 @@ internal fun PayoutRow(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    payment.sourceSubject,
+                    if (isHidden) {
+                        stringResource(
+                            if (payment.isPendingPayoutReview) {
+                                R.string.prop_firm_unconfirmed_payouts
+                            } else {
+                                R.string.prop_firm_payouts
+                            }
+                        )
+                    } else {
+                        payment.sourceSubject
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
@@ -566,12 +565,21 @@ internal fun PayoutRow(
             }
             Column(horizontalAlignment = Alignment.End) {
                 val amount = payment.amountUsd
-                if (amount == null) {
+                if ((payment.isPendingPayoutReview || payment.amountUnconfirmed) && amount != null) {
                     Text(
-                        stringResource(R.string.prop_firm_add_payout_amount),
+                        if (isHidden) stringResource(R.string.balance_hidden_placeholder)
+                        else stringResource(R.string.prop_firm_payout_announced_amount, usd(amount)),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (amount == null) {
+                    Text(
+                        stringResource(R.string.prop_firm_payout_amount_not_stated),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     GebetaCipherBalance(
@@ -593,47 +601,6 @@ internal fun PayoutRow(
                 )
             }
         }
-    }
-
-    if (showDialog && !isHidden) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text(stringResource(R.string.prop_firm_amount_received_title)) },
-            text = {
-                Column {
-                    Text(
-                        stringResource(R.string.prop_firm_amount_received_hint),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    androidx.compose.material3.OutlinedTextField(
-                        value = amountText,
-                        onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text(stringResource(R.string.prop_firm_amount_label)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    onSetAmount(amountText.toDoubleOrNull())
-                    showDialog = false
-                }) { Text(stringResource(R.string.prop_firm_save)) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        amountText = ""
-                        onSetAmount(null)
-                        showDialog = false
-                    }) { Text(stringResource(R.string.prop_firm_clear)) }
-                    TextButton(onClick = { showDialog = false }) {
-                        Text(stringResource(R.string.prop_firm_cancel))
-                    }
-                }
-            }
-        )
     }
 }
 
