@@ -70,6 +70,9 @@ sealed interface AppLockUiState {
     }
 
     data object IncorrectPin : AppLockUiState
+    data object VerifyingPin : AppLockUiState
+    data class LockedOut(val remainingSeconds: Int) : AppLockUiState
+    data object PinVerifierUnavailable : AppLockUiState
     data object Unlocking : AppLockUiState
 }
 
@@ -83,7 +86,11 @@ fun GebetaVaultLockScreen(
     modifier: Modifier = Modifier
 ) {
     val isIncorrectPin = uiState == AppLockUiState.IncorrectPin
+    val isVerifierUnavailable = uiState == AppLockUiState.PinVerifierUnavailable
     val isUnlocking = uiState == AppLockUiState.Unlocking
+    val pinEntryEnabled = uiState is AppLockUiState.EnteringPin
+    val biometricEnabled = uiState != AppLockUiState.Unlocking &&
+        uiState != AppLockUiState.VerifyingPin && !isIncorrectPin
     val motion = LocalGebetaMotionScheme.current
     val motionEnabled = motion.animationsEnabled
     val inspectionMode = LocalInspectionMode.current
@@ -132,7 +139,10 @@ fun GebetaVaultLockScreen(
     val digitCount = when (uiState) {
         is AppLockUiState.EnteringPin -> uiState.digitCount
         AppLockUiState.IncorrectPin,
+        AppLockUiState.VerifyingPin,
         AppLockUiState.Unlocking -> 4
+        is AppLockUiState.LockedOut,
+        AppLockUiState.PinVerifierUnavailable -> 0
     }
     val pinProgressDescription = stringResource(
         R.string.pin_progress_accessibility,
@@ -144,11 +154,20 @@ fun GebetaVaultLockScreen(
             uiState.digitCount
         )
         AppLockUiState.IncorrectPin -> stringResource(R.string.incorrect_pin)
+        AppLockUiState.VerifyingPin -> stringResource(R.string.pin_verifying)
+        is AppLockUiState.LockedOut -> stringResource(
+            R.string.pin_locked_out,
+            uiState.remainingSeconds
+        )
+        AppLockUiState.PinVerifierUnavailable -> stringResource(R.string.pin_verifier_unavailable)
         AppLockUiState.Unlocking -> stringResource(R.string.unlocking)
     }
     val badgeState = when (uiState) {
-        is AppLockUiState.EnteringPin -> MorphingBadgeState.Idle
+        is AppLockUiState.EnteringPin,
+        is AppLockUiState.LockedOut,
+        AppLockUiState.PinVerifierUnavailable -> MorphingBadgeState.Idle
         AppLockUiState.IncorrectPin -> MorphingBadgeState.Error
+        AppLockUiState.VerifyingPin -> MorphingBadgeState.Syncing
         AppLockUiState.Unlocking -> MorphingBadgeState.Success
     }
     val badgeAccessibilityDescription = stringResource(
@@ -222,7 +241,7 @@ fun GebetaVaultLockScreen(
                 text = statusText,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (isIncorrectPin) {
+                color = if (isIncorrectPin || isVerifierUnavailable) {
                     MaterialTheme.colorScheme.error
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -232,7 +251,8 @@ fun GebetaVaultLockScreen(
 
         Spacer(Modifier.height(20.dp))
         VaultKeypad(
-            enabled = uiState is AppLockUiState.EnteringPin,
+            pinEntryEnabled = pinEntryEnabled,
+            biometricEnabled = biometricEnabled,
             isBiometricAvailable = isBiometricAvailable,
             onDigitClick = { digit ->
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -246,7 +266,8 @@ fun GebetaVaultLockScreen(
 
 @Composable
 private fun VaultKeypad(
-    enabled: Boolean,
+    pinEntryEnabled: Boolean,
+    biometricEnabled: Boolean,
     isBiometricAvailable: Boolean,
     onDigitClick: (Int) -> Unit,
     onBackspaceClick: () -> Unit,
@@ -259,7 +280,7 @@ private fun VaultKeypad(
                 digits.forEach { digit ->
                     PinDigitButton(
                         digit = digit,
-                        enabled = enabled,
+                        enabled = pinEntryEnabled,
                         onClick = { onDigitClick(digit) }
                     )
                 }
@@ -271,16 +292,16 @@ private fun VaultKeypad(
         ) {
             if (isBiometricAvailable) {
                 BiometricPulseButton(
-                    enabled = enabled,
+                    enabled = biometricEnabled,
                     onClick = onBiometricClick
                 )
             } else {
                 Spacer(Modifier.size(72.dp))
             }
-            PinDigitButton(digit = 0, enabled = enabled, onClick = { onDigitClick(0) })
+            PinDigitButton(digit = 0, enabled = pinEntryEnabled, onClick = { onDigitClick(0) })
             IconButton(
                 onClick = onBackspaceClick,
-                enabled = enabled,
+                enabled = pinEntryEnabled,
                 modifier = Modifier
                     .size(72.dp)
                     .semantics {

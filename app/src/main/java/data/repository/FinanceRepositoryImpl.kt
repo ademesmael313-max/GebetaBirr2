@@ -12,6 +12,7 @@ import com.gebetabirr.ethiopia.data.local.entity.SmsReviewEntity
 import com.gebetabirr.ethiopia.data.local.entity.TransactionEntity
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.data.sms.EthiopianSmsParser
+import com.gebetabirr.ethiopia.data.sms.SmsMessageIdentity
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -148,27 +148,33 @@ class FinanceRepositoryImpl @Inject constructor(
         suggestedType: TransactionType?,
         suggestedAmount: Double?
     ) {
-        if (body.isBlank() || BankRegistry.shouldIgnoreSmsSender(sender) ||
-            smsReviewDao.hasDuplicate(sender, body, timestamp)
-        ) return
-        val fingerprintInput = "$sender|$timestamp|$body"
-        val fingerprint = MessageDigest.getInstance("SHA-256")
-            .digest(fingerprintInput.toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte ->
-                (byte.toInt() and 0xff).toString(16).padStart(2, '0')
-            }
-        smsReviewDao.insert(
-            SmsReviewEntity(
-                sender = sender,
-                body = body,
-                timestamp = timestamp,
-                suggestedBankCode = BankRegistry.findBySender(sender)?.code,
-                suggestedType = suggestedType?.name,
-                suggestedAmount = suggestedAmount,
-                reason = reason,
-                fingerprint = fingerprint
+        val bankCode = BankRegistry.findBySender(sender)?.code
+        val duplicateWindow = SmsMessageIdentity.duplicateWindowMillis(body)
+        if (body.isBlank() || BankRegistry.shouldIgnoreSmsSender(sender)) return
+
+        transactionInsertMutex.withLock {
+            if (smsReviewDao.hasDuplicate(
+                    sender = sender,
+                    bankCode = bankCode,
+                    body = body,
+                    timestamp = timestamp,
+                    maxTimestampDifference = duplicateWindow
+                )
+            ) return@withLock
+            val fingerprint = SmsMessageIdentity.fingerprint(bankCode ?: sender, body, timestamp)
+            smsReviewDao.insert(
+                SmsReviewEntity(
+                    sender = sender,
+                    body = body,
+                    timestamp = timestamp,
+                    suggestedBankCode = bankCode,
+                    suggestedType = suggestedType?.name,
+                    suggestedAmount = suggestedAmount,
+                    reason = reason,
+                    fingerprint = fingerprint
+                )
             )
-        )
+        }
     }
 
     override suspend fun importReviewedSms(
@@ -193,7 +199,12 @@ class FinanceRepositoryImpl @Inject constructor(
                 val cleanedName = counterpartyName?.trim()?.takeIf { it.isNotEmpty() }
                 val cleanedMask = counterpartyMask?.trim()?.takeIf { it.isNotEmpty() }
                 val accountHolderName = smsParser.extractAccountHolderName(pending.body)
-                val existing = transactionDao.findBySmsMessage(pending.body, pending.timestamp)
+                val existing = transactionDao.findBySmsMessage(
+                    bankCode = pending.suggestedBankCode ?: bankCode,
+                    smsBody = pending.body,
+                    timestamp = pending.timestamp,
+                    maxTimestampDifference = SmsMessageIdentity.duplicateWindowMillis(pending.body)
+                )
                 val resolvedCategoryId = normalizeCategoryId(categoryId ?: existing?.categoryId)
                 val normalizedNote = normalizeNote(note ?: existing?.note)
                 val previousTransferPeers = existing?.let { original ->
@@ -445,8 +456,9 @@ class FinanceRepositoryImpl @Inject constructor(
                 type = parsed.transactionType.name,
                 amount = parsed.transactionAmount,
                 timestamp = parsed.timestamp,
-                description = parsed.description,
                 smsBody = smsBody,
+                maxTimestampDifference = SmsMessageIdentity.duplicateWindowMillis(smsBody),
+                description = parsed.description,
                 runningBalance = parsed.balance,
                 counterpartyName = parsed.counterpartyName,
                 counterpartyMask = parsedCounterpartyMask,
@@ -593,11 +605,9 @@ class FinanceRepositoryImpl @Inject constructor(
 
         // The dashboard is intentionally one account row per bank/wallet. Fold any remaining
         // distinct masks into one canonical row while retaining the newest balance and history.
+        // Do not collapse transaction rows here: legacy collisions cannot be safely identified
+        // without the message identity and must remain untouched.
         collapseAccountsPerBank()
-
-        // Folding accounts re-points transactions under one mask — collapse exact twins that
-        // this re-attribution creates (same SMS parsed before and after the fold).
-        transactionDao.dedupeTransactions()
     }
 
     private suspend fun collapseAccountsPerBank() {
@@ -718,7 +728,14 @@ class FinanceRepositoryImpl @Inject constructor(
 
     override suspend fun insertTransaction(transaction: BankTransaction) {
         val smsBody = transaction.smsBody.ifBlank { transaction.description }
-        if (transactionDao.hasDuplicateSmsMessage(smsBody, transaction.timestamp)) return
+        if (
+            transactionDao.hasDuplicateSmsMessage(
+                bankCode = transaction.bankCode,
+                smsBody = smsBody,
+                timestamp = transaction.timestamp,
+                maxTimestampDifference = SmsMessageIdentity.duplicateWindowMillis(smsBody)
+            )
+        ) return
 
         var bankRows = accountDao.getAccountsByBankOnce(transaction.bankCode)
         if (bankRows.size > 1) {
@@ -763,11 +780,13 @@ class FinanceRepositoryImpl @Inject constructor(
 
     private suspend fun insertTransactionIfNew(entity: TransactionEntity): Long =
         transactionInsertMutex.withLock {
-            if (transactionDao.hasDuplicateSmsMessage(entity.smsBody, entity.timestamp)) {
-                -1L
-            } else {
-                transactionDao.insert(entity)
-            }
+            val duplicate = transactionDao.hasDuplicateSmsMessage(
+                bankCode = entity.bankCode,
+                smsBody = entity.smsBody,
+                timestamp = entity.timestamp,
+                maxTimestampDifference = SmsMessageIdentity.duplicateWindowMillis(entity.smsBody)
+            )
+            if (duplicate) -1L else transactionDao.insert(entity)
         }
 
     override suspend fun deleteAllData() {

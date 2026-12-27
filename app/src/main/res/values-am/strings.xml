@@ -380,6 +380,9 @@
 
     <string name="enter_pin">ፒን ያስገቡ</string>
     <string name="incorrect_pin">ስህተት ፒን። እንደገና ይሞክሩ።</string>
+    <string name="pin_verifying">ፒኑን በማረጋገጥ ላይ…</string>
+    <string name="pin_locked_out">ብዙ ጊዜ የተሳሳተ ፒን ገብቷል። ከ%1$d ሰከንድ በኋላ ይሞክሩ።</string>
+    <string name="pin_verifier_unavailable">የፒን ማረጋገጫ አይገኝም። መዳረሻን በደህና ለማግኘት ባዮሜትሪክን ይጠቀሙ። የገንዘብ መረጃዎ በዚህ መሣሪያ ላይ እንዳለ ይቆያል።</string>
     <string name="unlocking">በመክፈት ላይ…</string>
     <string name="pin_progress_accessibility">ከ4 የፒን አሃዞች %1$d ገብተዋል</string>
     <string name="pin_digit_accessibility">አሃዝ %1$d</string>
@@ -391,7 +394,7 @@
     <string name="pin_setup_title">የመተግበሪያ ቁልፍ ፒን ያዘጋጁ</string>
     <string name="pin_setup_description">ባለአራት አሃዝ ፒን ይምረጡና ያረጋግጡ። የባዮሜትሪክ ማረጋገጫ ካልሰራ ይህን ፒን መጠቀም ይችላሉ።</string>
     <string name="pin_recovery_title">ለመቀጠል ፒን ይፍጠሩ</string>
-    <string name="pin_recovery_description">የመተግበሪያ ቁልፍ በርቷል ነገር ግን ትክክለኛ ፒን አልተቀመጠም። መተግበሪያውን ለመክፈት አዲስ ባለአራት አሃዝ ፒን ያዘጋጁና ያረጋግጡ።</string>
+    <string name="pin_recovery_description">ከባዮሜትሪክ ማረጋገጫ በኋላ አዲስ ባለአራት አሃዝ ፒን ይምረጡና ያረጋግጡ። ይህ የመተግበሪያ ቁልፍ መረጃን ብቻ ይቀይራል፤ የገንዘብ መረጃዎ በዚህ መሣሪያ ላይ ይቆያል።</string>
     <string name="new_pin">አዲስ ባለአራት አሃዝ ፒን</string>
     <string name="confirm_pin">ፒኑን ያረጋግጡ</string>
     <string name="pin_mismatch">ፒኖቹ አይዛመዱም።</string>

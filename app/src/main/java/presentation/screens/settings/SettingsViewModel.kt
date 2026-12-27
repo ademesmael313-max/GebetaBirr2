@@ -29,7 +29,7 @@ data class SettingsUiState(
     val themeMode: String = "system",
     val languageCode: String = "en",
     val appLockEnabled: Boolean = false,
-    val pinCode: String = "",
+    val pinIsSet: Boolean = false,
     val accountCount: Int = 0,
     val transactionCount: Int = 0,
     val isRescanningInbox: Boolean = false,
@@ -58,14 +58,14 @@ class SettingsViewModel @Inject constructor(
                 prefs.themeMode,
                 prefs.languageCode,
                 prefs.isAppLockEnabled,
-                prefs.pinCode,
+                prefs.pinIsSet,
                 prefs.isCryptoEnabled
-            ) { theme, lang, lock, pin, cryptoEnabled ->
+            ) { theme, lang, lock, pinIsSet, cryptoEnabled ->
                 SettingsUiState(
                     themeMode = theme,
                     languageCode = lang,
                     appLockEnabled = lock,
-                    pinCode = pin,
+                    pinIsSet = pinIsSet,
                     accountCount = repository.getAccountCount(),
                     transactionCount = repository.getTransactionCount(),
                     cryptoEnabled = cryptoEnabled
@@ -110,12 +110,30 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { prefs.setNotificationCaptureEnabled(enabled) }
     }
 
-    fun setPinCode(pin: String) {
-        viewModelScope.launch { prefs.setPinCode(pin) }
+    fun setPin(pin: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { prefs.setPin(pin) }
+                onResult(true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                onResult(false)
+            }
+        }
     }
 
-    fun setPinCodeAndEnableAppLock(pin: String) {
-        viewModelScope.launch { prefs.setPinCodeAndEnableAppLock(pin) }
+    fun setPinAndEnableAppLock(pin: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { prefs.setPinAndEnableAppLock(pin) }
+                onResult(true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                onResult(false)
+            }
+        }
     }
 
     fun rescanInbox() {
