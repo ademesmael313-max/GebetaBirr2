@@ -60,6 +60,8 @@ import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.util.VoiceEntryParser
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
 import com.gebetabirr.ethiopia.util.DateUtils
 import kotlinx.coroutines.delay
 
@@ -399,7 +401,11 @@ fun ManualTransactionDialog(
                             text = stringResource(
                                 R.string.entry_transaction_date_label,
                                 stringResource(R.string.transaction_date),
-                                DateUtils.formatDate(timestamp)
+                                DateUtils.formatDate(
+                                    timestamp,
+                                    LocalCalendarSystem.current,
+                                    LocalCalendarLocale.current
+                                )
                             ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

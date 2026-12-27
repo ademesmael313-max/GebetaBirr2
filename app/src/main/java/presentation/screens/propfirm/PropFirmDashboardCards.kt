@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
+import com.gebetabirr.ethiopia.util.DateUtils
 import com.gebetabirr.ethiopia.presentation.components.GebetaCipherBalance
 import com.gebetabirr.ethiopia.presentation.components.GebetaPrivacyBalanceText
 import com.gebetabirr.ethiopia.domain.util.PayoutStanding
@@ -523,5 +526,6 @@ fun PayoutWindowCard(windows: List<PropFirmPayoutWindow>) {
     }
 }
 
+@Composable
 private fun formatDate(epochMs: Long): String =
-    java.text.SimpleDateFormat("d MMM yyyy", Locale.US).format(java.util.Date(epochMs))
+    DateUtils.formatLongDate(epochMs, LocalCalendarSystem.current, LocalCalendarLocale.current)

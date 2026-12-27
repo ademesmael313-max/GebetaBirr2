@@ -4,9 +4,9 @@ import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.BudgetProgress
 import com.gebetabirr.ethiopia.domain.model.BudgetThreshold
 import com.gebetabirr.ethiopia.domain.model.BudgetUiState
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.MonthlyBudgetTargets
 import com.gebetabirr.ethiopia.domain.model.TransactionType
-import java.util.Calendar
 import java.util.Locale
 import kotlin.math.floor
 
@@ -16,19 +16,12 @@ object MonthlyBudgetCalculator {
     fun calculate(
         transactions: List<BankTransaction>,
         targets: MonthlyBudgetTargets,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN
     ): BudgetUiState {
-        val monthCalendar = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val monthStart = monthCalendar.timeInMillis
-        monthCalendar.add(Calendar.MONTH, 1)
-        val nextMonthStart = monthCalendar.timeInMillis
+        val budgetPeriod = CalendarPeriodUtils.budgetMonthPeriod(now, calendarSystem)
+        val monthStart = budgetPeriod.startEpochMillis
+        val nextMonthStart = budgetPeriod.endEpochMillis
         val internalTransferIds = FinancialInsights.internalTransferIds(transactions)
 
         val monthlyDebits = transactions.filter { transaction ->
@@ -72,7 +65,8 @@ object MonthlyBudgetCalculator {
                 overallLimitEtb = targets.overallLimitEtb.validLimitOrNull(),
                 providerLimitsEtb = normalizedLimits
             ),
-            monthStartEpochMillis = monthStart
+            monthStartEpochMillis = monthStart,
+            calendarSystem = calendarSystem
         )
     }
 

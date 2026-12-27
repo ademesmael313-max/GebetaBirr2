@@ -61,7 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.TransactionArrivalUpdate
+import com.gebetabirr.ethiopia.domain.util.CalendarPeriodUtils
 import com.gebetabirr.ethiopia.presentation.components.GebetaBlurEdge
 import com.gebetabirr.ethiopia.presentation.components.GebetaCategoryBreakdownCard
 import com.gebetabirr.ethiopia.presentation.components.GebetaCategoryFilterRail
@@ -69,13 +71,14 @@ import com.gebetabirr.ethiopia.presentation.components.GebetaProgressiveChromeSu
 import com.gebetabirr.ethiopia.presentation.components.GebetaTransferPairCard
 import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
 import com.gebetabirr.ethiopia.presentation.components.TransactionReceiptSheet
 import com.gebetabirr.ethiopia.presentation.components.captureGebetaProgressiveBackdrop
 import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveBackdrop
 import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveScrollProgress
 import com.gebetabirr.ethiopia.util.DateUtils
 import kotlinx.coroutines.delay
-import java.util.Calendar
 
 private const val ARRIVAL_FEEDBACK_LIFETIME_MS = 1_700L
 
@@ -85,12 +88,8 @@ private data class TransactionDateGroup(
     val transactions: List<BankTransaction>
 )
 
-private fun transactionDateKey(timestamp: Long): String {
-    val calendar = Calendar.getInstance().apply { timeInMillis = timestamp }
-    val month = (calendar.get(Calendar.MONTH) + 1).toString().padStart(2, '0')
-    val day = calendar.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
-    return "${calendar.get(Calendar.YEAR)}-$month-$day"
-}
+private fun transactionDateKey(timestamp: Long, calendarSystem: CalendarSystem): String =
+    CalendarPeriodUtils.localDateKey(timestamp, calendarSystem)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +102,8 @@ fun TransactionsScreen(
     isArrivalFeedbackActive: Boolean = true
 ) {
     val state by viewModel.uiState.collectAsState()
+    val calendarSystem = LocalCalendarSystem.current
+    val calendarLocale = LocalCalendarLocale.current
     var activeArrivalUpdate by remember { mutableStateOf<TransactionArrivalUpdate?>(null) }
     var arrivalNotice by remember { mutableStateOf<Pair<Long, String>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -215,16 +216,25 @@ fun TransactionsScreen(
         state.transferSuggestions
             .filterNot { it.pairKey == feedback?.pairKey } + listOfNotNull(feedback)
     }
-    val transactionGroups = remember(state.filteredTransactions, state.sortByAmountDescending) {
+    val transactionGroups = remember(
+        state.filteredTransactions,
+        state.sortByAmountDescending,
+        calendarSystem,
+        calendarLocale
+    ) {
         if (state.sortByAmountDescending) {
             emptyList<TransactionDateGroup>()
         } else {
             state.filteredTransactions
-                .groupBy { transactionDateKey(it.timestamp) }
+                .groupBy { transactionDateKey(it.timestamp, calendarSystem) }
                 .map { (key, dayTransactions) ->
                     TransactionDateGroup(
                         headerKey = "transactions-date-$key",
-                        label = DateUtils.formatDate(dayTransactions.first().timestamp),
+                        label = DateUtils.formatDate(
+                            dayTransactions.first().timestamp,
+                            calendarSystem,
+                            calendarLocale
+                        ),
                         transactions = dayTransactions
                     )
                 }

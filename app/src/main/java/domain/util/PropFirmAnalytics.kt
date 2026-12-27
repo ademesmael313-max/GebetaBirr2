@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.domain.util
 
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
 import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
@@ -321,7 +322,10 @@ object PropFirmAnalytics {
      * "what is my total", which is the number a trader can actually act on. Only months that had
      * activity are listed; empty months are not invented.
      */
-    fun spending(payments: List<PropFirmPayment>): PropFirmSpending {
+    fun spending(
+        payments: List<PropFirmPayment>,
+        calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN
+    ): PropFirmSpending {
         if (payments.isEmpty()) return PropFirmSpending()
 
         val spends = payments.filter {
@@ -337,7 +341,7 @@ object PropFirmAnalytics {
         val incompleteMonths = mutableSetOf<Long>()
 
         spends.forEach { payment ->
-            val key = monthStart(payment.occurredAt)
+            val key = monthStart(payment.occurredAt, calendarSystem)
             val current = buckets[key] ?: Triple(0.0, 0.0, 0)
             // A purchase with no stated price still happened; it is counted as a purchase so the
             // month is not silently cheaper than it was.
@@ -350,7 +354,7 @@ object PropFirmAnalytics {
         }
 
         payouts.forEach { payment ->
-            val key = monthStart(payment.occurredAt)
+            val key = monthStart(payment.occurredAt, calendarSystem)
             val current = buckets[key] ?: Triple(0.0, 0.0, 0)
             buckets[key] = Triple(
                 current.first,
@@ -385,15 +389,9 @@ object PropFirmAnalytics {
         )
     }
 
-    /** First instant of the calendar month containing [epochMs], in the device time zone. */
-    fun monthStart(epochMs: Long): Long {
-        val calendar = java.util.Calendar.getInstance()
-        calendar.timeInMillis = epochMs
-        calendar.set(java.util.Calendar.DAY_OF_MONTH, 1)
-        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
-        calendar.set(java.util.Calendar.MINUTE, 0)
-        calendar.set(java.util.Calendar.SECOND, 0)
-        calendar.set(java.util.Calendar.MILLISECOND, 0)
-        return calendar.timeInMillis
-    }
+    /** First local instant of the displayed month containing [epochMs]. */
+    fun monthStart(
+        epochMs: Long,
+        calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN
+    ): Long = CalendarPeriodUtils.displayMonthPeriod(epochMs, calendarSystem).startEpochMillis
 }

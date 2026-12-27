@@ -73,6 +73,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
+import com.gebetabirr.ethiopia.util.DateUtils
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
@@ -979,5 +982,6 @@ private fun documentMimeType(context: Context, uri: Uri, displayName: String): S
     }
 }
 
+@Composable
 private fun formatDate(epochMs: Long): String =
-    java.text.SimpleDateFormat("d MMM yyyy", Locale.US).format(java.util.Date(epochMs))
+    DateUtils.formatLongDate(epochMs, LocalCalendarSystem.current, LocalCalendarLocale.current)

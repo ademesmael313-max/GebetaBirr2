@@ -78,6 +78,8 @@ import com.gebetabirr.ethiopia.presentation.theme.defaultSpatial
 import com.gebetabirr.ethiopia.presentation.theme.fastEffects
 import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
 import com.gebetabirr.ethiopia.presentation.theme.slowSpatial
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import com.gebetabirr.ethiopia.util.DateUtils
 
@@ -396,7 +398,11 @@ private fun ReceiptDetails(
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = DateUtils.formatDateTime(transaction.timestamp),
+            text = DateUtils.formatDateTime(
+                transaction.timestamp,
+                LocalCalendarSystem.current,
+                LocalCalendarLocale.current
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -42,7 +42,8 @@ data class BudgetUiState(
     /** Only providers with a saved target are listed. */
     val providerBudgets: List<BudgetProgress> = emptyList(),
     val targets: MonthlyBudgetTargets = MonthlyBudgetTargets(),
-    val monthStartEpochMillis: Long = 0L
+    val monthStartEpochMillis: Long = 0L,
+    val calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN
 ) {
     val hasConfiguredBudgets: Boolean
         get() = overall.limitEtb != null || providerBudgets.isNotEmpty()

@@ -12,7 +12,9 @@ import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
 import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
+import com.gebetabirr.ethiopia.presentation.calendar.calendarLocaleForLanguage
 import com.gebetabirr.ethiopia.util.CsvExporter
 import com.gebetabirr.ethiopia.util.ExportFileActions
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,6 +34,7 @@ import javax.inject.Inject
 data class SettingsUiState(
     val themeMode: String = "system",
     val languageCode: String = "en",
+    val calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN,
     val appLockEnabled: Boolean = false,
     val pinIsSet: Boolean = false,
     val accountCount: Int = 0,
@@ -63,14 +66,22 @@ class SettingsViewModel @Inject constructor(
             val baseSettings = combine(
                 prefs.themeMode,
                 prefs.languageCode,
+                prefs.calendarSystem,
                 prefs.isAppLockEnabled,
                 prefs.pinIsSet,
                 prefs.isCryptoEnabled
-            ) { theme, lang, lock, pinIsSet, cryptoEnabled ->
+            ) { values ->
+                val theme = values[0] as String
+                val language = values[1] as String
+                val calendarSystem = values[2] as CalendarSystem
+                val appLockEnabled = values[3] as Boolean
+                val pinIsSet = values[4] as Boolean
+                val cryptoEnabled = values[5] as Boolean
                 SettingsUiState(
                     themeMode = theme,
-                    languageCode = lang,
-                    appLockEnabled = lock,
+                    languageCode = language,
+                    calendarSystem = calendarSystem,
+                    appLockEnabled = appLockEnabled,
                     pinIsSet = pinIsSet,
                     accountCount = repository.getAccountCount(),
                     transactionCount = repository.getTransactionCount(),
@@ -102,6 +113,11 @@ class SettingsViewModel @Inject constructor(
         val normalizedCode = if (code.startsWith("am", ignoreCase = true)) "am" else "en"
         _uiState.value = _uiState.value.copy(languageCode = normalizedCode)
         viewModelScope.launch { prefs.setLanguageCode(normalizedCode) }
+    }
+
+    fun setCalendarSystem(calendarSystem: CalendarSystem) {
+        _uiState.value = _uiState.value.copy(calendarSystem = calendarSystem)
+        viewModelScope.launch { prefs.setCalendarSystem(calendarSystem) }
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
@@ -267,8 +283,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val result = try {
                 val transactions = repository.getAllTransactions().first()
+                val calendarSystem = prefs.calendarSystem.first()
+                val calendarLocale = calendarLocaleForLanguage(prefs.languageCode.first())
                 val fileName = withContext(Dispatchers.IO) {
-                    CsvExporter.exportToUri(context, uri, transactions)
+                    CsvExporter.exportToUri(context, uri, transactions, calendarSystem, calendarLocale)
                     ExportFileActions.displayName(context, uri, fallbackFileName)
                 }
                 Result.success(fileName)

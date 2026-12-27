@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia.domain.util
 
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
 import com.gebetabirr.ethiopia.domain.model.PropFirmEmailClassification
@@ -510,6 +511,29 @@ class PropFirmAnalyticsTest {
         )
 
         assertEquals(200.0, spending.averageMonthlySpendUsd ?: 0.0, 0.01)
+    }
+
+    @Test
+    fun `prop firm spending groups by the selected Ethiopian month`() {
+        val meskerem30 = CalendarPeriodUtils.localMidnightEpochMillis(GregorianDate(2026, 10, 10))
+        val tikimt1 = CalendarPeriodUtils.localMidnightEpochMillis(GregorianDate(2026, 10, 11))
+        val spending = PropFirmAnalytics.spending(
+            payments = listOf(
+                payment(1, "FTMO", PropFirmPaymentKind.PURCHASE, 10.0, at = meskerem30),
+                payment(2, "FTMO", PropFirmPaymentKind.PURCHASE, 20.0, at = tikimt1)
+            ),
+            calendarSystem = CalendarSystem.ETHIOPIAN
+        )
+
+        assertEquals(2, spending.months.size)
+        assertEquals(
+            CalendarPeriodUtils.displayMonthPeriod(meskerem30, CalendarSystem.ETHIOPIAN).startEpochMillis,
+            spending.months[0].monthStart
+        )
+        assertEquals(
+            CalendarPeriodUtils.displayMonthPeriod(tikimt1, CalendarSystem.ETHIOPIAN).startEpochMillis,
+            spending.months[1].monthStart
+        )
     }
 
     @Test

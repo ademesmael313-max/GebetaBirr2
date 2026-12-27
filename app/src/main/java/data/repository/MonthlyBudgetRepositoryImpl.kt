@@ -5,11 +5,9 @@ import com.gebetabirr.ethiopia.domain.model.BudgetUiState
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.domain.repository.MonthlyBudgetRepository
 import com.gebetabirr.ethiopia.domain.util.MonthlyBudgetCalculator
-import kotlinx.coroutines.delay
+import com.gebetabirr.ethiopia.domain.util.calendarMonthBoundaryTicks
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
-import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,28 +21,17 @@ class MonthlyBudgetRepositoryImpl @Inject constructor(
     override fun observeBudget(): Flow<BudgetUiState> = combine(
         financeRepository.getAllTransactions(),
         preferences.monthlyBudgetTargets,
-        monthBoundaryTicks()
-    ) { transactions, targets, _ ->
-        MonthlyBudgetCalculator.calculate(transactions, targets)
+        preferences.calendarSystem,
+        calendarMonthBoundaryTicks(preferences.calendarSystem, budgetPeriods = true)
+    ) { transactions, targets, calendarSystem, _ ->
+        MonthlyBudgetCalculator.calculate(
+            transactions = transactions,
+            targets = targets,
+            calendarSystem = calendarSystem
+        )
     }
 
     override suspend fun setMonthlyLimit(providerCode: String?, amountEtb: Double?) {
         preferences.setMonthlyBudgetLimit(providerCode, amountEtb)
-    }
-
-    private fun monthBoundaryTicks(): Flow<Unit> = flow {
-        while (true) {
-            emit(Unit)
-            val nextMonth = Calendar.getInstance().apply {
-                timeInMillis = System.currentTimeMillis()
-                set(Calendar.DAY_OF_MONTH, 1)
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-                add(Calendar.MONTH, 1)
-            }.timeInMillis
-            delay((nextMonth - System.currentTimeMillis()).coerceAtLeast(1L))
-        }
     }
 }

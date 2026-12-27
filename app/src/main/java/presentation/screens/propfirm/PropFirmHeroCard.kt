@@ -35,6 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
+import com.gebetabirr.ethiopia.util.DateUtils
 import com.gebetabirr.ethiopia.presentation.components.GebetaCipherBalance
 import com.gebetabirr.ethiopia.presentation.components.GebetaPrivacyBalanceText
 import java.text.NumberFormat
@@ -329,5 +332,6 @@ internal fun moneyText(value: Double, signed: Boolean = false): String {
     return sign + "$" + body
 }
 
+@Composable
 private fun monthLabel(epochMs: Long): String =
-    java.text.SimpleDateFormat("MMM yyyy", Locale.US).format(java.util.Date(epochMs))
+    DateUtils.getMonthYearLabel(epochMs, LocalCalendarSystem.current, LocalCalendarLocale.current)

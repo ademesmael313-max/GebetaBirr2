@@ -65,6 +65,8 @@ import com.gebetabirr.ethiopia.presentation.theme.fastEffects
 import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
 import com.gebetabirr.ethiopia.presentation.theme.isGebetaMotionEnabled
 import com.gebetabirr.ethiopia.presentation.theme.slowEffects
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
 import com.gebetabirr.ethiopia.util.DateUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -441,7 +443,11 @@ private fun ExpandedAccountRows(
                 )
                 val lastUpdatedLabel = stringResource(
                     R.string.account_last_updated,
-                    DateUtils.formatDateTime(account.lastUpdated)
+                    DateUtils.formatDateTime(
+                        account.lastUpdated,
+                        LocalCalendarSystem.current,
+                        LocalCalendarLocale.current
+                    )
                 )
 
                 AccountListRow(

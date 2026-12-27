@@ -77,6 +77,7 @@ import com.gebetabirr.ethiopia.presentation.components.captureGebetaProgressiveB
 import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveBackdrop
 import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveScrollProgress
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
 import com.gebetabirr.ethiopia.presentation.components.TransactionItem
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
@@ -85,12 +86,11 @@ import com.gebetabirr.ethiopia.util.BankStatementExcelExporter
 import com.gebetabirr.ethiopia.util.BankStatementPdfExporter
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import com.gebetabirr.ethiopia.util.ExportFileActions
+import com.gebetabirr.ethiopia.util.DateUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 private val DetailTopAppBarHeight = 64.dp
@@ -109,13 +109,16 @@ fun BankDetailScreen(
     val detailScrollProgress = rememberGebetaProgressiveScrollProgress(detailListState)
     val detailBackdrop = rememberGebetaProgressiveBackdrop()
     val context = LocalContext.current
+    val calendarLocale = LocalCalendarLocale.current
     val coroutineScope = rememberCoroutineScope()
 
     var showStatementOptions by remember { mutableStateOf(false) }
     var exportUiState by remember { mutableStateOf<ExportUiState>(ExportUiState.Idle) }
     var exportedStatementUri by remember { mutableStateOf<Uri?>(null) }
     var retryAsPdf by remember { mutableStateOf(true) }
-    val fileDate = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
+    val fileDate = remember(state.calendarSystem) {
+        DateUtils.formatCompactDate(System.currentTimeMillis(), state.calendarSystem)
+    }
     val statementFileBase = stringResource(
         R.string.statement_export_filename_base,
         bankInfo.code.lowercase(Locale.US),
@@ -140,7 +143,9 @@ fun BankDetailScreen(
                             uri,
                             bankInfo,
                             account,
-                            statementTransactions
+                            statementTransactions,
+                            calendarSystem = state.calendarSystem,
+                            locale = calendarLocale
                         )
                     } else {
                         BankStatementExcelExporter.exportToUri(
@@ -148,7 +153,9 @@ fun BankDetailScreen(
                             uri,
                             bankInfo,
                             account,
-                            statementTransactions
+                            statementTransactions,
+                            calendarSystem = state.calendarSystem,
+                            locale = calendarLocale
                         )
                     }
                     ExportFileActions.displayName(context, uri, suggestedFileName)

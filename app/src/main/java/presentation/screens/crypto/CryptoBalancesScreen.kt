@@ -71,6 +71,8 @@ import com.gebetabirr.ethiopia.presentation.components.sharedCardShape
 import com.gebetabirr.ethiopia.presentation.components.sharedElementTransition
 import com.gebetabirr.ethiopia.presentation.components.summarizeCryptoBalances
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
 import com.gebetabirr.ethiopia.util.DateUtils
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -674,7 +676,14 @@ private fun ExchangeBalanceCard(
                         }
                     }
                     Text(
-                        stringResource(R.string.crypto_balance_as_of, DateUtils.formatDateTime(balance.asOfEpochMs)),
+                        stringResource(
+                            R.string.crypto_balance_as_of,
+                            DateUtils.formatDateTime(
+                                balance.asOfEpochMs,
+                                LocalCalendarSystem.current,
+                                LocalCalendarLocale.current
+                            )
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

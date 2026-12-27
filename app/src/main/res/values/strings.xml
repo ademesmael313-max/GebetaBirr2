@@ -364,6 +364,9 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="language">Language</string>
+    <string name="calendar_system">Calendar</string>
+    <string name="calendar_gregorian">Gregorian</string>
+    <string name="calendar_ethiopian">Ethiopian</string>
     <string name="language_english_code">EN</string>
     <string name="language_english_name">English</string>
     <string name="language_amharic_code">አማ</string>
