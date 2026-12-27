@@ -44,6 +44,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -77,6 +81,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
+import com.gebetabirr.ethiopia.domain.model.TransactionArrivalUpdate
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.AccountDeckFanOut
@@ -106,6 +111,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 fun HomeScreen(
     viewModel: HomeViewModel,
     onAccountClick: (Long, String, Boolean) -> Unit,
+    arrivalUpdate: TransactionArrivalUpdate? = null,
+    onArrivalUpdateConsumed: (Long) -> Unit = {},
+    isArrivalFeedbackActive: Boolean = true,
     playLaunchMotion: Boolean = false,
     onReviewSms: () -> Unit = {},
     cryptoEnabled: Boolean = true,
@@ -116,6 +124,47 @@ fun HomeScreen(
     onChromeScrollProgressChanged: (Float) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+    var activeArrivalUpdate by remember { mutableStateOf<TransactionArrivalUpdate?>(null) }
+    var arrivalNotice by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val incomingArrivalNotice = arrivalUpdate
+        ?.takeIf { it.arrivals.isNotEmpty() }
+        ?.let { update ->
+            pluralStringResource(
+                R.plurals.transaction_arrival_notice,
+                update.arrivals.size,
+                update.arrivals.size
+            )
+        }
+
+    LaunchedEffect(arrivalUpdate?.id) {
+        val update = arrivalUpdate ?: return@LaunchedEffect
+        activeArrivalUpdate = update
+        if (incomingArrivalNotice != null) arrivalNotice = update.id to incomingArrivalNotice
+        onArrivalUpdateConsumed(update.id)
+    }
+    LaunchedEffect(isArrivalFeedbackActive) {
+        if (!isArrivalFeedbackActive) {
+            activeArrivalUpdate = null
+            arrivalNotice = null
+            snackbarHostState.currentSnackbarData?.dismiss()
+        }
+    }
+    LaunchedEffect(activeArrivalUpdate?.id) {
+        if (activeArrivalUpdate != null) {
+            delay(ARRIVAL_FEEDBACK_LIFETIME_MS)
+            activeArrivalUpdate = null
+        }
+    }
+    LaunchedEffect(arrivalNotice?.first) {
+        val notice = arrivalNotice ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(
+            message = notice.second,
+            duration = SnackbarDuration.Short
+        )
+        if (arrivalNotice?.first == notice.first) arrivalNotice = null
+    }
+
     val smsPermissionGranted = rememberReadSmsPermission()
     val dashboardListState = rememberLazyListState()
     val scrollRampPx = with(LocalDensity.current) { 48.dp.toPx().coerceAtLeast(1f) }
@@ -156,6 +205,12 @@ fun HomeScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        },
         topBar = {
             DashboardTopBar(
                 isScanning = state.isScanning,
@@ -300,6 +355,7 @@ fun HomeScreen(
                             onSelectedIndexChange = { selectedAccountIndex = it },
                             sharedTransition = sharedTransition,
                             playBalanceReveal = playLaunchMotion,
+                            arrivalUpdate = activeArrivalUpdate,
                             headerContent = { toggleMode, toggleDescription, countLabel ->
                                 SectionHeader(
                                     title = stringResource(R.string.accounts_and_wallets),
@@ -577,6 +633,7 @@ private fun DashboardTopBar(
 }
 
 private const val SCAN_COMPLETION_BADGE_DURATION_MS = 1_400L
+private const val ARRIVAL_FEEDBACK_LIFETIME_MS = 1_700L
 
 @Composable
 private fun EmptyBankTrackerCard(

@@ -9,7 +9,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -35,6 +33,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -49,15 +50,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.TransactionArrivalUpdate
 import com.gebetabirr.ethiopia.presentation.components.GebetaBlurEdge
 import com.gebetabirr.ethiopia.presentation.components.GebetaCategoryBreakdownCard
 import com.gebetabirr.ethiopia.presentation.components.GebetaCategoryFilterRail
@@ -69,9 +73,11 @@ import com.gebetabirr.ethiopia.presentation.components.TransactionReceiptSheet
 import com.gebetabirr.ethiopia.presentation.components.captureGebetaProgressiveBackdrop
 import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveBackdrop
 import com.gebetabirr.ethiopia.presentation.components.rememberGebetaProgressiveScrollProgress
-import com.gebetabirr.ethiopia.presentation.components.staggeredEntrance
 import com.gebetabirr.ethiopia.util.DateUtils
+import kotlinx.coroutines.delay
 import java.util.Calendar
+
+private const val ARRIVAL_FEEDBACK_LIFETIME_MS = 1_700L
 
 private data class TransactionDateGroup(
     val headerKey: String,
@@ -86,14 +92,60 @@ private fun transactionDateKey(timestamp: Long): String {
     return "${calendar.get(Calendar.YEAR)}-$month-$day"
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionsScreen(
     viewModel: TransactionsViewModel,
     onReviewSms: () -> Unit,
-    sharedTransition: SharedCardTransitionContext? = null
+    sharedTransition: SharedCardTransitionContext? = null,
+    arrivalUpdate: TransactionArrivalUpdate? = null,
+    onArrivalUpdateConsumed: (Long) -> Unit = {},
+    isArrivalFeedbackActive: Boolean = true
 ) {
     val state by viewModel.uiState.collectAsState()
+    var activeArrivalUpdate by remember { mutableStateOf<TransactionArrivalUpdate?>(null) }
+    var arrivalNotice by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val incomingArrivalNotice = arrivalUpdate
+        ?.takeIf { it.arrivals.isNotEmpty() }
+        ?.let { update ->
+            pluralStringResource(
+                R.plurals.transaction_arrival_notice,
+                update.arrivals.size,
+                update.arrivals.size
+            )
+        }
+
+    LaunchedEffect(arrivalUpdate?.id) {
+        val update = arrivalUpdate ?: return@LaunchedEffect
+        activeArrivalUpdate = update
+        if (incomingArrivalNotice != null) arrivalNotice = update.id to incomingArrivalNotice
+        onArrivalUpdateConsumed(update.id)
+    }
+    LaunchedEffect(isArrivalFeedbackActive) {
+        if (!isArrivalFeedbackActive) {
+            activeArrivalUpdate = null
+            arrivalNotice = null
+            snackbarHostState.currentSnackbarData?.dismiss()
+        }
+    }
+    LaunchedEffect(activeArrivalUpdate?.id) {
+        if (activeArrivalUpdate != null) {
+            delay(ARRIVAL_FEEDBACK_LIFETIME_MS)
+            activeArrivalUpdate = null
+        }
+    }
+    LaunchedEffect(arrivalNotice?.first) {
+        val notice = arrivalNotice ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(
+            message = notice.second,
+            duration = SnackbarDuration.Short
+        )
+        if (arrivalNotice?.first == notice.first) arrivalNotice = null
+    }
+    val arrivalTransactionIds = remember(activeArrivalUpdate?.id) {
+        activeArrivalUpdate?.arrivals?.mapTo(mutableSetOf()) { it.transactionId }.orEmpty()
+    }
     // Provider chips only change when the transaction history changes, not on every query/sort.
     val providerCodes = remember(state.allTransactions) {
         state.allTransactions.asSequence()
@@ -186,9 +238,6 @@ fun TransactionsScreen(
     val groupByHeaderKey = remember(transactionGroups) {
         transactionGroups.associateBy(TransactionDateGroup::headerKey)
     }
-    val transactionIndexById = remember(state.filteredTransactions) {
-        state.filteredTransactions.mapIndexed { index, transaction -> transaction.id to index }.toMap()
-    }
     val transactionScrollProgress = rememberGebetaProgressiveScrollProgress(transactionListState)
     val transactionBackdrop = rememberGebetaProgressiveBackdrop()
     val transactionListModifier = if (state.sortByAmountDescending) {
@@ -249,6 +298,12 @@ fun TransactionsScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = if (receiptOverlayActive) Modifier.clearAndSetSemantics { } else Modifier,
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            },
             topBar = {
                 TopAppBar(
                     title = {
@@ -422,27 +477,21 @@ fun TransactionsScreen(
                 }
 
                 if (state.sortByAmountDescending) {
-                    itemsIndexed(
+                    items(
                         items = state.filteredTransactions,
-                        key = { _, transaction -> transaction.id },
-                        contentType = { _, _ -> "transaction" }
-                    ) { index, transaction ->
+                        key = { transaction -> transaction.id },
+                        contentType = { "transaction" }
+                    ) { transaction ->
                         TransactionListRow(
-                            index = index,
                             transaction = transaction,
                             state = state,
                             viewModel = viewModel,
                             isBalanceHidden = state.isBalanceHidden,
                             sharedTransition = sharedTransition,
                             onOpenReceipt = openReceipt,
-                            rowModifier = Modifier.animateItem(
-                                fadeInSpec = tween(durationMillis = 180),
-                                placementSpec = spring<IntOffset>(
-                                    dampingRatio = 0.8f,
-                                    stiffness = 360f
-                                ),
-                                fadeOutSpec = tween(durationMillis = 140)
-                            )
+                            arrivalAnimationKey = activeArrivalUpdate?.id
+                                ?.takeIf { transaction.id in arrivalTransactionIds },
+                            spotlightOnArrival = activeArrivalUpdate?.isQuiet == false
                         )
                     }
                 } else {
@@ -450,27 +499,21 @@ fun TransactionsScreen(
                         item(key = group.headerKey, contentType = "transaction-date-header") {
                             TransactionDateSectionHeader(label = group.label)
                         }
-                        itemsIndexed(
+                        items(
                             items = group.transactions,
-                            key = { _, transaction -> transaction.id },
-                            contentType = { _, _ -> "transaction" }
-                        ) { _, transaction ->
+                            key = { transaction -> transaction.id },
+                            contentType = { "transaction" }
+                        ) { transaction ->
                             TransactionListRow(
-                                index = transactionIndexById[transaction.id] ?: Int.MAX_VALUE,
                                 transaction = transaction,
                                 state = state,
                                 viewModel = viewModel,
                                 isBalanceHidden = state.isBalanceHidden,
                                 sharedTransition = sharedTransition,
                                 onOpenReceipt = openReceipt,
-                                rowModifier = Modifier.animateItem(
-                                    fadeInSpec = tween(durationMillis = 180),
-                                    placementSpec = spring<IntOffset>(
-                                        dampingRatio = 0.8f,
-                                        stiffness = 360f
-                                    ),
-                                    fadeOutSpec = tween(durationMillis = 140)
-                                )
+                                arrivalAnimationKey = activeArrivalUpdate?.id
+                                    ?.takeIf { transaction.id in arrivalTransactionIds },
+                                spotlightOnArrival = activeArrivalUpdate?.isQuiet == false
                             )
                         }
                     }
@@ -556,26 +599,21 @@ private fun TransactionDateSectionHeader(label: String) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TransactionListRow(
-    index: Int,
     transaction: BankTransaction,
     state: TransactionsUiState,
     viewModel: TransactionsViewModel,
     isBalanceHidden: Boolean,
     sharedTransition: SharedCardTransitionContext?,
     onOpenReceipt: (BankTransaction) -> Unit,
-    rowModifier: Modifier
+    arrivalAnimationKey: Long?,
+    spotlightOnArrival: Boolean
 ) {
-    val entrance = if (index < 8) {
-        Modifier.staggeredEntrance(itemKey = transaction.id, index = index)
-    } else {
-        Modifier
-    }
     TransactionItem(
-        modifier = rowModifier.then(entrance),
         transaction = transaction,
+        spotlightOnLaunch = spotlightOnArrival && arrivalAnimationKey != null,
+        arrivalAnimationKey = arrivalAnimationKey,
         isInternalTransfer = transaction.id in state.internalTransferIds,
         isBalanceHidden = isBalanceHidden,
         onReceiptClick = onOpenReceipt,

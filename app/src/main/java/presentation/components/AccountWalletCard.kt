@@ -79,7 +79,8 @@ fun AccountWalletCard(
     sharedTransition: SharedCardTransitionContext? = null,
     deckTransition: SharedCardTransitionContext? = null,
     clickEnabled: Boolean = true,
-    staggerIndex: Int = 0
+    staggerIndex: Int = 0,
+    arrivalPulse: AccountArrivalPulse? = null
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val clipboard = LocalClipboardManager.current
@@ -91,6 +92,19 @@ fun AccountWalletCard(
     val balancePulse = remember(account.id) { Animatable(0f) }
     val balanceRevealSpec = slowEffects<Float>()
     val balanceSettleSpec = defaultEffects<Float>()
+    val arrivalPulseProgress = remember(account.id) { Animatable(0f) }
+    val arrivalPulseSpec = fastEffects<Float>()
+    val displayedBalance = rememberArrivalDisplayBalance(account, hidden, arrivalPulse, motionEnabled)
+
+    LaunchedEffect(account.id, arrivalPulse?.updateId, motionEnabled) {
+        if (arrivalPulse != null && motionEnabled) {
+            arrivalPulseProgress.snapTo(0f)
+            arrivalPulseProgress.animateTo(1f, animationSpec = arrivalPulseSpec)
+            arrivalPulseProgress.animateTo(0f, animationSpec = arrivalPulseSpec)
+        } else {
+            arrivalPulseProgress.snapTo(0f)
+        }
+    }
 
     LaunchedEffect(account.id, playBalanceReveal, motionEnabled) {
         if (playBalanceReveal && motionEnabled) {
@@ -151,6 +165,11 @@ fun AccountWalletCard(
             .background(gradient)
             .border(1.dp, Color.White.copy(alpha = 0.12f), deckCardShape)
             .pressScaleClickable(onClick = onClick, enabled = clickEnabled)
+            .drawAccountArrivalPulse(
+                type = arrivalPulse?.type,
+                progress = arrivalPulseProgress.value,
+                cornerRadius = 24.dp
+            )
     ) {
         val cardWidthPx = with(density) {
             if (maxWidth.value.isFinite()) maxWidth.toPx() else 0f
@@ -377,7 +396,7 @@ fun AccountWalletCard(
                         ) {
                             key(account.id) {
                                 GebetaOdometerText(
-                                    formattedValue = CurrencyUtils.formatAmount(account.balance),
+                                    formattedValue = CurrencyUtils.formatAmount(displayedBalance),
                                     isHidden = hidden,
                                     hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                                     modifier = Modifier.sharedBoundsTransition(
@@ -390,7 +409,11 @@ fun AccountWalletCard(
                                         color = Color.White
                                     ),
                                     color = Color.White,
-                                    numericValue = account.balance,
+                                    numericValue = displayedBalance,
+                                    previousNumericValue = arrivalPulse
+                                        ?.takeIf { !hidden && it.newBalance == account.balance }
+                                        ?.previousBalance,
+                                    animateDigits = motionEnabled,
                                     staggerIndex = staggerIndex
                                 )
                             }
@@ -453,7 +476,8 @@ fun AccountListRow(
     deckTransition: SharedCardTransitionContext? = null,
     lastUpdatedLabel: String? = null,
     clickEnabled: Boolean = true,
-    staggerIndex: Int = 0
+    staggerIndex: Int = 0,
+    arrivalPulse: AccountArrivalPulse? = null
 ) {
     val bankInfo = BankRegistry.findByCode(account.bankCode) ?: return
     val visibleMask = displayAccountMask(account.accountMask)
@@ -471,6 +495,20 @@ fun AccountListRow(
     val updatedLabelSpatialSpec = fastSpatial<IntOffset>()
     val updatedLabelFadeInSpec = fastEffects<Float>()
     val updatedLabelFadeOutSpec = fastEffects<Float>()
+    val motionEnabled = isGebetaMotionEnabled()
+    val arrivalPulseProgress = remember(account.id) { Animatable(0f) }
+    val arrivalPulseSpec = fastEffects<Float>()
+    val displayedBalance = rememberArrivalDisplayBalance(account, hidden, arrivalPulse, motionEnabled)
+
+    LaunchedEffect(account.id, arrivalPulse?.updateId, motionEnabled) {
+        if (arrivalPulse != null && motionEnabled) {
+            arrivalPulseProgress.snapTo(0f)
+            arrivalPulseProgress.animateTo(1f, animationSpec = arrivalPulseSpec)
+            arrivalPulseProgress.animateTo(0f, animationSpec = arrivalPulseSpec)
+        } else {
+            arrivalPulseProgress.snapTo(0f)
+        }
+    }
 
     Row(
         modifier = modifier
@@ -495,6 +533,11 @@ fun AccountListRow(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
                 shape = deckShape
+            )
+            .drawAccountArrivalPulse(
+                type = arrivalPulse?.type,
+                progress = arrivalPulseProgress.value,
+                cornerRadius = 16.dp
             )
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -558,7 +601,7 @@ fun AccountListRow(
         }
         key(account.id) {
             GebetaOdometerText(
-                formattedValue = CurrencyUtils.formatAmount(account.balance),
+                formattedValue = CurrencyUtils.formatAmount(displayedBalance),
                 isHidden = hidden,
                 hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                 modifier = Modifier
@@ -569,7 +612,11 @@ fun AccountListRow(
                     ),
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
-                numericValue = account.balance,
+                numericValue = displayedBalance,
+                previousNumericValue = arrivalPulse
+                    ?.takeIf { !hidden && it.newBalance == account.balance }
+                    ?.previousBalance,
+                animateDigits = motionEnabled,
                 staggerIndex = staggerIndex
             )
         }

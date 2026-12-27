@@ -18,6 +18,7 @@ import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.ParsedSms
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
+import com.gebetabirr.ethiopia.domain.model.TransactionArrival
 import com.gebetabirr.ethiopia.domain.model.TransactionCategoryIds
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
@@ -38,7 +39,8 @@ class FinanceRepositoryImpl @Inject constructor(
     private val transactionDao: TransactionDao,
     private val customTagDao: CustomTransactionTagDao,
     private val smsReviewDao: SmsReviewDao,
-    private val smsParser: EthiopianSmsParser
+    private val smsParser: EthiopianSmsParser,
+    private val arrivalQueue: TransactionArrivalQueue
 ) : FinanceRepository {
 
     /**
@@ -61,7 +63,8 @@ class FinanceRepositoryImpl @Inject constructor(
             override val review: SmsReviewEntity,
             val previousTransaction: TransactionEntity?,
             val previousTransferPeers: List<TransactionEntity>,
-            val insertedTransactionId: Long?
+            val insertedTransactionId: Long?,
+            val accountId: Long?
         ) : SmsReviewUndoSnapshot
     }
 
@@ -187,8 +190,8 @@ class FinanceRepositoryImpl @Inject constructor(
         categoryId: String?,
         note: String?
     ) {
-        transactionInsertMutex.withLock {
-            val undoSnapshot = database.withTransaction {
+        val undoSnapshot = transactionInsertMutex.withLock {
+            val snapshot = database.withTransaction {
                 val pending = smsReviewDao.getById(reviewId) ?: return@withTransaction null
                 if (BankRegistry.shouldIgnoreSmsSender(pending.sender)) {
                     smsReviewDao.deleteById(reviewId)
@@ -256,10 +259,29 @@ class FinanceRepositoryImpl @Inject constructor(
                     review = pending,
                     previousTransaction = existing,
                     previousTransferPeers = previousTransferPeers,
-                    insertedTransactionId = insertedTransactionId
+                    insertedTransactionId = insertedTransactionId,
+                    accountId = canonical?.id
                 )
             }
-            if (undoSnapshot != null) latestSmsReviewUndo = undoSnapshot
+            if (snapshot != null) latestSmsReviewUndo = snapshot
+            snapshot
+        }
+
+        val imported = undoSnapshot as? SmsReviewUndoSnapshot.Imported
+        val insertedId = NewTransactionArrivalDetector.insertedTransactionId(
+            existingRowsUpdated = if (imported?.previousTransaction != null) 1 else 0,
+            generatedInsertId = imported?.insertedTransactionId ?: -1L
+        )
+        if (insertedId != null && imported != null) {
+            arrivalQueue.offer(
+                TransactionArrival(
+                    transactionId = insertedId,
+                    accountId = imported.accountId,
+                    bankCode = bankCode,
+                    type = type,
+                    timestamp = imported.review.timestamp
+                )
+            )
         }
     }
 
@@ -377,6 +399,15 @@ class FinanceRepositoryImpl @Inject constructor(
         }
 
     override suspend fun processParsedSms(parsed: ParsedSms) {
+        processParsedSmsInternal(parsed)?.let { arrivalQueue.offer(it) }
+    }
+
+    override suspend fun processParsedSmsBatch(parsedMessages: List<ParsedSms>) {
+        val arrivals = parsedMessages.mapNotNull { parsed -> processParsedSmsInternal(parsed) }
+        arrivalQueue.offerBulk(arrivals)
+    }
+
+    private suspend fun processParsedSmsInternal(parsed: ParsedSms): TransactionArrival? {
         val parsedOwnMask = normalizeMask(parsed.accountMask)
         val parsedCounterpartyMask = parsed.counterpartyMask
             ?.let { normalizeMask(it) }
@@ -412,6 +443,7 @@ class FinanceRepositoryImpl @Inject constructor(
             accountIsCounterparty -> requestedMask
             else -> account.accountMask
         }
+        var resolvedAccountId = account?.id
 
         // A placeholder row that has just been matched to a real account number is renamed
         // in place so the two never live side by side.
@@ -426,11 +458,14 @@ class FinanceRepositoryImpl @Inject constructor(
 
         // The balance shown for an account must come from the MOST RECENT SMS that
         // carries a balance. Scanning the inbox walks over older messages too, so a
-        // stale message must never overwrite a fresher balance.
+        // stale message must never overwrite a fresher balance. Feedback records a roll
+        // only for an accepted, actually changed balance; storage behavior stays unchanged.
+        var balanceChange: Pair<Double, Double>? = null
         if (parsed.balance != null) {
             val isNewer = account == null || parsed.timestamp >= account.lastUpdated
             if (isNewer) {
-                accountDao.upsert(
+                val previousBalance = account?.balance
+                val persistedAccountId = accountDao.upsert(
                     BankAccountEntity(
                         id = account?.id ?: 0L,
                         bankCode = parsed.bankCode,
@@ -439,6 +474,13 @@ class FinanceRepositoryImpl @Inject constructor(
                         lastUpdated = parsed.timestamp
                     )
                 )
+                if (persistedAccountId > 0L) resolvedAccountId = persistedAccountId
+                if (
+                    previousBalance != null && previousBalance.isFinite() &&
+                    parsed.balance.isFinite() && previousBalance != parsed.balance
+                ) {
+                    balanceChange = previousBalance to parsed.balance
+                }
             }
         }
 
@@ -464,6 +506,7 @@ class FinanceRepositoryImpl @Inject constructor(
                 counterpartyMask = parsedCounterpartyMask,
                 accountHolderName = parsed.accountHolderName
             )
+            var generatedInsertId = -1L
             if (updatedRows == 0) {
                 val txEntity = TransactionEntity(
                     bankCode = parsed.bankCode,
@@ -478,9 +521,25 @@ class FinanceRepositoryImpl @Inject constructor(
                     counterpartyMask = parsedCounterpartyMask,
                     accountHolderName = parsed.accountHolderName
                 )
-                insertTransactionIfNew(txEntity)
+                generatedInsertId = insertTransactionIfNew(txEntity)
+            }
+            val newTransactionId = NewTransactionArrivalDetector.insertedTransactionId(
+                existingRowsUpdated = updatedRows,
+                generatedInsertId = generatedInsertId
+            )
+            if (newTransactionId != null) {
+                return TransactionArrival(
+                    transactionId = newTransactionId,
+                    accountId = resolvedAccountId,
+                    bankCode = parsed.bankCode,
+                    type = parsed.transactionType,
+                    timestamp = parsed.timestamp,
+                    previousBalance = balanceChange?.first,
+                    newBalance = balanceChange?.second
+                )
             }
         }
+        return null
     }
 
     /**

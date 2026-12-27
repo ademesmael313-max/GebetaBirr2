@@ -818,4 +818,8 @@
     <string name="backup_replace">ተካ</string>
     <string name="backup_replace_confirm_title">የአካባቢውን ውሂብ መተካት?</string>
     <string name="backup_replace_confirm_body">ይህ በዚህ ስልክ ላይ ያሉ የፋይናንስ፣ የክሪፕቶ፣ የግምገማ፣ የመለያ፣ የበጀትና የፕሮፕ ፈርም ውሂቦችን ይተካል። ይህን መቀልበስ አይቻልም። የፒን/መቆለፊያ ቅንብሮችና የልውውጥ API ቁልፎች አይቀየሩም።</string>
+    <plurals name="transaction_arrival_notice">
+        <item quantity="one">%1$d አዲስ የባንክ ግብይት ተቀምጧል።</item>
+        <item quantity="other">%1$d አዲስ የባንክ ግብይቶች ተቀምጠዋል።</item>
+    </plurals>
 </resources>

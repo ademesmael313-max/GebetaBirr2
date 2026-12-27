@@ -39,6 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.gebetabirr.ethiopia.data.local.datastore.AppLockSettings
 import com.gebetabirr.ethiopia.data.local.datastore.PinVerificationResult
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
@@ -49,6 +50,7 @@ import com.gebetabirr.ethiopia.presentation.components.GebetaVaultLockScreen
 import com.gebetabirr.ethiopia.presentation.navigation.AppNavGraph
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
 import com.gebetabirr.ethiopia.presentation.screens.onboarding.OnboardingScreen
+import com.gebetabirr.ethiopia.presentation.feedback.TransactionArrivalFeedbackViewModel
 import com.gebetabirr.ethiopia.presentation.screens.startup.StartupAnimationScreen
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import com.gebetabirr.ethiopia.presentation.theme.LocalGebetaMotionScheme
@@ -76,6 +78,7 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
+            val arrivalFeedbackViewModel: TransactionArrivalFeedbackViewModel = hiltViewModel()
             val themeMode by userPreferences.themeMode.collectAsState(initial = "system")
             val languageCode by userPreferences.languageCode.collectAsState(initial = "en")
             val onboardingDone by userPreferences.isOnboardingComplete.collectAsState(initial = false)
@@ -246,6 +249,11 @@ class MainActivity : FragmentActivity() {
                 !onboardingDone -> RootContentTarget.ONBOARDING
                 else -> RootContentTarget.HOME
             }
+            LaunchedEffect(rootContentTarget) {
+                if (rootContentTarget != RootContentTarget.HOME) {
+                    arrivalFeedbackViewModel.setActiveDestination(null, isStarted = false)
+                }
+            }
 
             GebetaBirrTheme(themeMode = themeMode) {
                 val motion = LocalGebetaMotionScheme.current
@@ -375,7 +383,8 @@ class MainActivity : FragmentActivity() {
                                     RootContentTarget.HOME -> AppNavGraph(
                                         cryptoEnabled = cryptoEnabled,
                                         playLaunchMotion = false,
-                                        languageTag = languageCode
+                                        languageTag = languageCode,
+                                        arrivalFeedbackViewModel = arrivalFeedbackViewModel
                                     )
                                 }
                             }

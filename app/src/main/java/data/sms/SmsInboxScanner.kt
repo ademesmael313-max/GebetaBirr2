@@ -206,9 +206,7 @@ class SmsInboxScanner @Inject constructor(
                 review.suggestedAmount
             )
         }
-        for (parsed in parsedMessages) {
-            repository.processParsedSms(parsed)
-        }
+        repository.processParsedSmsBatch(parsedMessages)
         repository.repairAccounts()
         val resultCount = parsedMessages.size + reviewMessages.size
         onProgress(SmsInboxScanProgress(progress = 1f, matchedMessages = matchedMessages))

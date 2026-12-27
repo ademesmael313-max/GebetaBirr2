@@ -27,11 +27,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -73,6 +80,7 @@ import com.gebetabirr.ethiopia.presentation.screens.review.ReviewSmsScreen
 import com.gebetabirr.ethiopia.presentation.screens.review.ReviewSmsViewModel
 import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsScreen
 import com.gebetabirr.ethiopia.presentation.screens.transactions.TransactionsViewModel
+import com.gebetabirr.ethiopia.presentation.feedback.TransactionArrivalFeedbackViewModel
 
 sealed class Screen(
     val route: String,
@@ -136,8 +144,26 @@ sealed class Screen(
 fun AppNavGraph(
     cryptoEnabled: Boolean,
     playLaunchMotion: Boolean,
-    languageTag: String
+    languageTag: String,
+    arrivalFeedbackViewModel: TransactionArrivalFeedbackViewModel
 ) {
+    val feedbackState by arrivalFeedbackViewModel.state.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var lifecycleStarted by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> lifecycleStarted = true
+                Lifecycle.Event.ON_STOP -> lifecycleStarted = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -169,6 +195,13 @@ fun AppNavGraph(
 
     val showBottomBar = bottomNavItems.any { it.route == currentDestination?.route }
     val showingHome = selectedBottomScreen.route == Screen.Home.route
+
+    LaunchedEffect(lifecycleStarted, currentDestination?.route) {
+        arrivalFeedbackViewModel.setActiveDestination(
+            destination = currentDestination?.route,
+            isStarted = lifecycleStarted
+        )
+    }
 
     LaunchedEffect(cryptoEnabled, currentDestination?.route) {
         val disabledCryptoRoute = !cryptoEnabled && (
@@ -253,6 +286,14 @@ fun AppNavGraph(
                             HomeScreen(
                                 sharedTransition = sharedTransition,
                                 viewModel = viewModel,
+                                arrivalUpdate = feedbackState.activeUpdate
+                                    ?.takeIf {
+                                        lifecycleStarted && it.destination == Screen.Home.route
+                                    }
+                                    ?.update,
+                                onArrivalUpdateConsumed = arrivalFeedbackViewModel::onUpdateConsumed,
+                                isArrivalFeedbackActive = lifecycleStarted &&
+                                    currentDestination?.route == Screen.Home.route,
                                 cryptoEnabled = cryptoEnabled,
                                 onCryptoClick = {
                                     if (cryptoEnabled) navController.navigate(Screen.CryptoBalances.route)
@@ -296,7 +337,15 @@ fun AppNavGraph(
                             TransactionsScreen(
                                 viewModel = viewModel,
                                 onReviewSms = { navController.navigate(Screen.ReviewSms.route) },
-                                sharedTransition = sharedTransition
+                                sharedTransition = sharedTransition,
+                                arrivalUpdate = feedbackState.activeUpdate
+                                    ?.takeIf {
+                                        lifecycleStarted && it.destination == Screen.Transactions.route
+                                    }
+                                    ?.update,
+                                onArrivalUpdateConsumed = arrivalFeedbackViewModel::onUpdateConsumed,
+                                isArrivalFeedbackActive = lifecycleStarted &&
+                                    currentDestination?.route == Screen.Transactions.route
                             )
                         }
                     }

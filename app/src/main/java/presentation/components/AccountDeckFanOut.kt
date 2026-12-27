@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.BankAccount
+import com.gebetabirr.ethiopia.domain.model.TransactionArrival
+import com.gebetabirr.ethiopia.domain.model.TransactionArrivalUpdate
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import com.gebetabirr.ethiopia.presentation.theme.defaultEffects
 import com.gebetabirr.ethiopia.presentation.theme.defaultSpatial
@@ -76,6 +78,37 @@ typealias AccountUiModel = BankAccount
 /** Keys for the local pager-to-list morph, isolated from navigation shared-element keys. */
 internal object AccountDeckFanOutKeys {
     fun card(accountId: Long): String = "account_deck_fan_out_card_$accountId"
+}
+
+private fun TransactionArrivalUpdate.pulseForAccount(
+    account: BankAccount,
+    visibleAccounts: List<BankAccount>
+): AccountArrivalPulse? {
+    val visibleAccountIds = visibleAccounts.mapTo(mutableSetOf()) { it.id }
+    val matchingBankAccounts = visibleAccounts.count {
+        it.bankCode.equals(account.bankCode, ignoreCase = true)
+    }
+    val matchingArrivals = arrivals.filter { arrival ->
+        val sameBank = arrival.bankCode.equals(account.bankCode, ignoreCase = true)
+        val accountIdIsNotVisible = arrival.accountId?.let { it !in visibleAccountIds } ?: true
+        (arrival.accountId == account.id && sameBank) ||
+            (accountIdIsNotVisible && matchingBankAccounts == 1 && sameBank)
+    }
+    if (matchingArrivals.isEmpty()) return null
+
+    val latestArrival = matchingArrivals.maxWithOrNull(
+        compareBy<TransactionArrival> { it.timestamp }.thenBy { it.transactionId }
+    ) ?: return null
+    val balanceChange = matchingArrivals
+        .filter { it.previousBalance != null && it.newBalance != null }
+        .maxWithOrNull(compareBy<TransactionArrival> { it.timestamp }.thenBy { it.transactionId })
+
+    return AccountArrivalPulse(
+        updateId = id,
+        type = latestArrival.type,
+        previousBalance = balanceChange?.previousBalance,
+        newBalance = balanceChange?.newBalance
+    )
 }
 
 /**
@@ -99,6 +132,7 @@ fun AccountDeckFanOut(
     onSelectedIndexChange: (Int) -> Unit = {},
     sharedTransition: SharedCardTransitionContext? = null,
     playBalanceReveal: Boolean = false,
+    arrivalUpdate: TransactionArrivalUpdate? = null,
     headerContent: (@Composable (
         onToggleExpanded: () -> Unit,
         toggleDescription: String,
@@ -231,6 +265,7 @@ fun AccountDeckFanOut(
                             onAccountClick = onAccountClick,
                             sharedTransition = sharedTransition.takeIf { isExpanded },
                             deckTransition = deckTransition,
+                            arrivalUpdate = arrivalUpdate,
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
@@ -274,7 +309,8 @@ fun AccountDeckFanOut(
                                         sharedTransition = sharedTransition.takeIf { !isExpanded },
                                         deckTransition = deckTransition.takeIf { isCurrentPage },
                                         clickEnabled = !isExpanded,
-                                        staggerIndex = (page - pagerState.currentPage).coerceAtLeast(0)
+                                        staggerIndex = (page - pagerState.currentPage).coerceAtLeast(0),
+                                        arrivalPulse = arrivalUpdate?.pulseForAccount(account, accounts)
                                     )
                                 }
                             }
@@ -302,6 +338,7 @@ private fun ExpandedAccountRows(
     onAccountClick: (String) -> Unit,
     sharedTransition: SharedCardTransitionContext?,
     deckTransition: SharedCardTransitionContext,
+    arrivalUpdate: TransactionArrivalUpdate?,
     modifier: Modifier = Modifier
 ) {
     if (accounts.isEmpty()) return
@@ -421,7 +458,8 @@ private fun ExpandedAccountRows(
                     deckTransition = deckTransition.takeIf { index == 0 },
                     lastUpdatedLabel = lastUpdatedLabel,
                     clickEnabled = isExpandedTarget && rowEntered,
-                    staggerIndex = index
+                    staggerIndex = index,
+                    arrivalPulse = arrivalUpdate?.pulseForAccount(account, accounts)
                 )
             }
         }
