@@ -6,6 +6,7 @@ import android.service.notification.StatusBarNotification
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.data.sms.EthiopianSmsParser
+import com.gebetabirr.ethiopia.data.sms.SmsMessageIdentity
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -34,15 +35,21 @@ class TransactionNotificationListener : NotificationListenerService() {
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val mainText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
-            ?.takeIf { it.isNotBlank() }
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
-        val message = listOf(title, mainText, subText)
-            .filter { it.isNotBlank() }
-            .distinct()
-            .joinToString("\n")
-            .take(4_000)
+        val messagingMessage = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            ?.let { parcels ->
+                Notification.MessagingStyle.Message.getMessagesFromBundleArray(parcels)
+            }
+            ?.filter { !it.text.isNullOrBlank() }
+            ?.maxByOrNull { it.timestamp }
+        val bigText = messagingMessage?.text?.toString()
+            ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+        val message = SmsMessageIdentity.notificationBody(bigText, text, subText).take(4_000)
+        val timestamp = SmsMessageIdentity.notificationMessageTime(
+            notificationWhen = messagingMessage?.timestamp ?: notification.`when`,
+            notificationPostedAt = sbn.postTime
+        )
         if (message.isBlank() || BankRegistry.shouldIgnoreSmsSender(title)) return
 
         scope.launch {
@@ -64,12 +71,12 @@ class TransactionNotificationListener : NotificationListenerService() {
                 return@launch
             }
 
-            val parsed = parser.parse(alias, message, sbn.postTime)
+            val parsed = parser.parse(alias, message, timestamp)
             if (parsed == null) {
                 repository.enqueueSmsForReview(
                     sender = alias,
                     body = message,
-                    timestamp = sbn.postTime,
+                    timestamp = timestamp,
                     reason = "Financial notification could not be parsed automatically."
                 )
                 return@launch
@@ -86,7 +93,7 @@ class TransactionNotificationListener : NotificationListenerService() {
                 repository.enqueueSmsForReview(
                     sender = alias,
                     body = message,
-                    timestamp = sbn.postTime,
+                    timestamp = timestamp,
                     reason = reviewReason,
                     suggestedType = parsed.transactionType,
                     suggestedAmount = parsed.transactionAmount

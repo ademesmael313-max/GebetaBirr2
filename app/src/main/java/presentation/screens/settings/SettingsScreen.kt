@@ -130,7 +130,7 @@ fun SettingsScreen(
     var enableLockAfterPinSetup by remember { mutableStateOf(false) }
 
     fun requestAppLockChange(enabled: Boolean) {
-        if (enabled && !state.pinCode.isValidFourDigitPin()) {
+        if (enabled && !state.pinIsSet) {
             enableLockAfterPinSetup = true
             showPinSetupDialog = true
         } else {
@@ -368,7 +368,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Lock,
                             title = stringResource(R.string.change_pin),
                             subtitle = stringResource(
-                                if (state.pinCode.isValidFourDigitPin()) R.string.pin_is_set
+                                if (state.pinIsSet) R.string.pin_is_set
                                 else R.string.pin_not_set
                             ),
                             onClick = {
@@ -576,13 +576,19 @@ fun SettingsScreen(
                 enableLockAfterPinSetup = false
             },
             onPinSaved = { pin ->
-                if (enableLockAfterPinSetup) {
-                    viewModel.setPinCodeAndEnableAppLock(pin)
-                } else {
-                    viewModel.setPinCode(pin)
+                val onSaved = { saved: Boolean ->
+                    if (saved) {
+                        showPinSetupDialog = false
+                        enableLockAfterPinSetup = false
+                    } else {
+                        Toast.makeText(context, R.string.save_pin_failed, Toast.LENGTH_SHORT).show()
+                    }
                 }
-                showPinSetupDialog = false
-                enableLockAfterPinSetup = false
+                if (enableLockAfterPinSetup) {
+                    viewModel.setPinAndEnableAppLock(pin, onSaved)
+                } else {
+                    viewModel.setPin(pin, onSaved)
+                }
             }
         )
     }
@@ -971,6 +977,3 @@ private fun openUrl(context: Context, url: String) {
         Toast.makeText(context, context.getString(R.string.contact_no_browser), Toast.LENGTH_SHORT).show()
     }
 }
-
-private fun String.isValidFourDigitPin(): Boolean =
-    length == 4 && all { it in '0'..'9' }

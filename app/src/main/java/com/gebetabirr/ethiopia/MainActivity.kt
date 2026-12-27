@@ -40,6 +40,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.gebetabirr.ethiopia.data.local.datastore.AppLockSettings
+import com.gebetabirr.ethiopia.data.local.datastore.PinVerificationResult
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.presentation.components.AppLockUiState
 import com.gebetabirr.ethiopia.presentation.components.GebetaLocaleContextProvider
@@ -56,6 +57,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import javax.inject.Inject
 
@@ -69,6 +71,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { userPreferences.migrateLegacyPinIfNeeded() }
             runCatching { userPreferences.clearRetiredFeaturePreferences() }
         }
 
@@ -87,6 +90,8 @@ class MainActivity : FragmentActivity() {
             var appLockUiState by remember {
                 mutableStateOf<AppLockUiState>(AppLockUiState.EnteringPin(0))
             }
+            var pinVerifierUnavailable by remember { mutableStateOf(false) }
+            var pinRecoveryAuthorized by remember { mutableStateOf(false) }
             val lockedSettings = lockSettings?.takeIf { it.enabled && !isUnlocked }
             var showStartupAnimation by rememberSaveable { mutableStateOf(true) }
             val lifecycleOwner = LocalLifecycleOwner.current
@@ -100,7 +105,23 @@ class MainActivity : FragmentActivity() {
                 lockSettings?.let { settings ->
                     isUnlocked = !settings.enabled
                     enteredPin = ""
-                    appLockUiState = AppLockUiState.EnteringPin(0)
+                    if (!settings.enabled) {
+                        pinVerifierUnavailable = false
+                        pinRecoveryAuthorized = false
+                    }
+                    appLockUiState = if (settings.enabled && !settings.pinIsSet) {
+                        pinVerifierUnavailable = true
+                        AppLockUiState.PinVerifierUnavailable
+                    } else {
+                        AppLockUiState.EnteringPin(0)
+                    }
+                }
+            }
+
+            LaunchedEffect(lockSettings?.enabled, lockSettings?.pinIsSet, isUnlocked) {
+                if (lockSettings?.enabled == true && !lockSettings.pinIsSet && !isUnlocked) {
+                    pinVerifierUnavailable = true
+                    appLockUiState = AppLockUiState.PinVerifierUnavailable
                 }
             }
 
@@ -109,8 +130,39 @@ class MainActivity : FragmentActivity() {
                     delay(420)
                     if (appLockUiState == AppLockUiState.IncorrectPin) {
                         enteredPin = ""
-                        appLockUiState = AppLockUiState.EnteringPin(0)
+                        val remainingMillis = runCatching {
+                            userPreferences.pinLockoutStatus().remainingMillis
+                        }.getOrDefault(0L)
+                        appLockUiState = when {
+                            pinVerifierUnavailable -> AppLockUiState.PinVerifierUnavailable
+                            remainingMillis > 0L -> AppLockUiState.LockedOut(remainingMillis.ceilSeconds())
+                            else -> AppLockUiState.EnteringPin(0)
+                        }
                     }
+                }
+            }
+
+            LaunchedEffect(lockSettings?.enabled, isUnlocked) {
+                if (lockSettings?.enabled != true || isUnlocked) return@LaunchedEffect
+                while (true) {
+                    val remainingMillis = runCatching {
+                        userPreferences.pinLockoutStatus().remainingMillis
+                    }.getOrDefault(0L)
+                    when {
+                        remainingMillis > 0L && !pinVerifierUnavailable &&
+                            appLockUiState !is AppLockUiState.IncorrectPin &&
+                            appLockUiState != AppLockUiState.VerifyingPin -> {
+                            appLockUiState = AppLockUiState.LockedOut(remainingMillis.ceilSeconds())
+                        }
+                        remainingMillis <= 0L && appLockUiState is AppLockUiState.LockedOut -> {
+                            appLockUiState = if (pinVerifierUnavailable) {
+                                AppLockUiState.PinVerifierUnavailable
+                            } else {
+                                AppLockUiState.EnteringPin(0)
+                            }
+                        }
+                    }
+                    delay(1_000L)
                 }
             }
 
@@ -120,6 +172,7 @@ class MainActivity : FragmentActivity() {
 
             fun completeUnlock() {
                 enteredPin = ""
+                pinRecoveryAuthorized = false
                 appLockUiState = AppLockUiState.Unlocking
                 isUnlocked = true
             }
@@ -127,15 +180,38 @@ class MainActivity : FragmentActivity() {
             fun handlePinDigit(digit: Int) {
                 if (appLockUiState !is AppLockUiState.EnteringPin || enteredPin.length >= 4) return
                 val nextPin = enteredPin + digit
-                enteredPin = nextPin
-                if (nextPin.length == 4) {
-                    if (nextPin == lockSettings?.pinCode) {
-                        completeUnlock()
-                    } else {
-                        appLockUiState = AppLockUiState.IncorrectPin
-                    }
-                } else {
+                if (nextPin.length < 4) {
+                    enteredPin = nextPin
                     appLockUiState = AppLockUiState.EnteringPin(nextPin.length)
+                    return
+                }
+
+                enteredPin = ""
+                appLockUiState = AppLockUiState.VerifyingPin
+                lifecycleScope.launch {
+                    val result = try {
+                        withContext(Dispatchers.IO) { userPreferences.verifyPin(nextPin) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        PinVerificationResult.KeyUnavailable
+                    }
+                    when (result) {
+                        PinVerificationResult.Verified -> {
+                            pinVerifierUnavailable = false
+                            completeUnlock()
+                        }
+                        PinVerificationResult.Incorrect -> {
+                            appLockUiState = AppLockUiState.IncorrectPin
+                        }
+                        is PinVerificationResult.LockedOut -> {
+                            appLockUiState = AppLockUiState.LockedOut(result.remainingMillis.ceilSeconds())
+                        }
+                        PinVerificationResult.KeyUnavailable -> {
+                            pinVerifierUnavailable = true
+                            appLockUiState = AppLockUiState.PinVerifierUnavailable
+                        }
+                    }
                 }
             }
 
@@ -150,8 +226,13 @@ class MainActivity : FragmentActivity() {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_STOP && lockSettings?.enabled == true) {
                         isUnlocked = false
+                        pinRecoveryAuthorized = false
                         enteredPin = ""
-                        appLockUiState = AppLockUiState.EnteringPin(0)
+                        appLockUiState = if (pinVerifierUnavailable) {
+                            AppLockUiState.PinVerifierUnavailable
+                        } else {
+                            AppLockUiState.EnteringPin(0)
+                        }
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -160,7 +241,7 @@ class MainActivity : FragmentActivity() {
 
             val rootContentTarget = when {
                 lockSettings == null -> RootContentTarget.LOADING
-                lockedSettings != null && !lockedSettings.hasValidPin() -> RootContentTarget.PIN_RECOVERY
+                pinRecoveryAuthorized -> RootContentTarget.PIN_RECOVERY
                 lockedSettings != null -> RootContentTarget.LOCK
                 !onboardingDone -> RootContentTarget.ONBOARDING
                 else -> RootContentTarget.HOME
@@ -225,7 +306,28 @@ class MainActivity : FragmentActivity() {
                                             dismissible = false,
                                             recovery = true,
                                             onDismissRequest = {},
-                                            onPinSaved = ::saveRecoveryPin
+                                            onPinSaved = { pin ->
+                                                lifecycleScope.launch {
+                                                    try {
+                                                        withContext(Dispatchers.IO) {
+                                                            userPreferences.setPinAndEnableAppLock(
+                                                                pin,
+                                                                replaceLostKey = true
+                                                            )
+                                                        }
+                                                        pinVerifierUnavailable = false
+                                                        completeUnlock()
+                                                    } catch (cancelled: CancellationException) {
+                                                        throw cancelled
+                                                    } catch (_: Exception) {
+                                                        Toast.makeText(
+                                                            this@MainActivity,
+                                                            R.string.save_pin_failed,
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
+                                                }
+                                            }
                                         )
                                     }
 
@@ -235,7 +337,26 @@ class MainActivity : FragmentActivity() {
                                             onDigitClick = { digit -> handlePinDigit(digit) },
                                             onBackspaceClick = { handlePinBackspace() },
                                             onBiometricClick = {
-                                                authenticateWithBiometrics { completeUnlock() }
+                                                authenticateWithBiometrics {
+                                                    lifecycleScope.launch {
+                                                        try {
+                                                            withContext(Dispatchers.IO) {
+                                                                userPreferences.recordBiometricUnlock()
+                                                            }
+                                                        } catch (cancelled: CancellationException) {
+                                                            throw cancelled
+                                                        } catch (_: Exception) {
+                                                            // Biometric success remains an unlock even if retry metadata cannot be reset.
+                                                        }
+                                                        if (pinVerifierUnavailable ||
+                                                            lockSettings?.pinIsSet != true
+                                                        ) {
+                                                            pinRecoveryAuthorized = true
+                                                        } else {
+                                                            completeUnlock()
+                                                        }
+                                                    }
+                                                }
                                             },
                                             isBiometricAvailable = isBiometricAvailable
                                         )
@@ -316,19 +437,6 @@ class MainActivity : FragmentActivity() {
         prompt.authenticate(promptInfo)
     }
 
-    private fun saveRecoveryPin(pin: String) {
-        lifecycleScope.launch {
-            try {
-                userPreferences.setPinCodeAndEnableAppLock(pin)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.e("MainActivity", "Could not save recovery PIN", error)
-                Toast.makeText(this@MainActivity, R.string.save_pin_failed, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
     private fun saveOnboardingCompletion() {
         lifecycleScope.launch {
             try {
@@ -364,5 +472,5 @@ private enum class RootContentTarget {
     HOME
 }
 
-private fun AppLockSettings.hasValidPin(): Boolean =
-    pinCode.length == 4 && pinCode.all { it in '0'..'9' }
+private fun Long.ceilSeconds(): Int =
+    ((this + 999L) / 1_000L).coerceAtLeast(1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()

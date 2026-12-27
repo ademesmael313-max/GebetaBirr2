@@ -41,7 +41,15 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (messages.isNullOrEmpty()) return
 
-        val grouped = messages.groupBy { it.originatingAddress ?: "" }
+        val grouped = SmsMessageIdentity.assembleMultipart(
+            messages.map { message ->
+                SmsMessagePart(
+                    sender = message.originatingAddress.orEmpty(),
+                    body = message.messageBody.orEmpty(),
+                    timestamp = message.timestampMillis
+                )
+            }
+        )
 
         val pendingResult = goAsync()
 
@@ -49,10 +57,11 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
             try {
                 var demoCleared = false
                 val reviewMessages = mutableListOf<BroadcastSmsReview>()
-                for ((sender, parts) in grouped) {
+                for (message in grouped) {
+                    val sender = message.sender
                     if (sender.isBlank()) continue
-                    val fullBody = parts.joinToString("") { it.messageBody ?: "" }
-                    val timestamp = parts.first().timestampMillis
+                    val fullBody = message.body
+                    val timestamp = message.timestamp
                     if (CarrierBalanceSmsFilter.isServiceBalanceNotice(sender, fullBody)) continue
                     if (BankRegistry.shouldIgnoreSmsSender(sender)) continue
 

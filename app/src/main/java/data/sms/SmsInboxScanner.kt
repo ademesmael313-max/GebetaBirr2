@@ -22,7 +22,7 @@ data class SmsInboxScanProgress(
 private data class SmsInboxCandidate(
     val sender: String,
     val body: String,
-    val date: Long
+    val timestamp: Long
 )
 
 private data class PendingSmsReview(
@@ -50,21 +50,36 @@ class SmsInboxScanner @Inject constructor(
         val knownSenders = BankRegistry.allBanks.flatMap { it.senderIds }
             .map { it.lowercase() }
             .toSet()
-        val projection = arrayOf(
+        val baseProjection = arrayOf(
             Telephony.Sms.ADDRESS,
             Telephony.Sms.BODY,
             Telephony.Sms.DATE
         )
+        val projection = baseProjection + Telephony.Sms.DATE_SENT
+        val orderBy = "${Telephony.Sms.DATE} DESC"
         val cursor = try {
             context.contentResolver.query(
                 Telephony.Sms.Inbox.CONTENT_URI,
                 projection,
                 null,
                 null,
-                "${Telephony.Sms.DATE} DESC"
+                orderBy
             )
         } catch (_: SecurityException) {
             return@withContext 0
+        } catch (_: IllegalArgumentException) {
+            // DATE_SENT is standard but some OEM SMS providers omit it; retain DATE fallback.
+            try {
+                context.contentResolver.query(
+                    Telephony.Sms.Inbox.CONTENT_URI,
+                    baseProjection,
+                    null,
+                    null,
+                    orderBy
+                )
+            } catch (_: SecurityException) {
+                return@withContext 0
+            }
         }
 
         // Header discovery intentionally stays indeterminate. Keep only likely financial SMS
@@ -73,11 +88,18 @@ class SmsInboxScanner @Inject constructor(
             val addressIdx = it.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
             val bodyIdx = it.getColumnIndexOrThrow(Telephony.Sms.BODY)
             val dateIdx = it.getColumnIndexOrThrow(Telephony.Sms.DATE)
+            val dateSentIdx = it.getColumnIndex(Telephony.Sms.DATE_SENT)
 
             while (it.moveToNext()) {
                 val sender = it.getString(addressIdx) ?: continue
                 val body = it.getString(bodyIdx) ?: continue
-                val date = it.getLong(dateIdx)
+                val dateReceived = it.getLong(dateIdx)
+                val dateSent = if (dateSentIdx >= 0 && !it.isNull(dateSentIdx)) {
+                    it.getLong(dateSentIdx)
+                } else {
+                    null
+                }
+                val timestamp = SmsMessageIdentity.inboxMessageTime(dateSent, dateReceived)
                 if (CarrierBalanceSmsFilter.isServiceBalanceNotice(sender, body)) continue
                 if (BankRegistry.shouldIgnoreSmsSender(sender)) continue
 
@@ -89,7 +111,7 @@ class SmsInboxScanner @Inject constructor(
                     val hasBankKeyword = knownSenders.any { senderId -> bodyLower.contains(senderId) }
                     if (!hasBankKeyword) continue
                 }
-                candidates += SmsInboxCandidate(sender = sender, body = body, date = date)
+                candidates += SmsInboxCandidate(sender = sender, body = body, timestamp = timestamp)
             }
         }
 
@@ -105,7 +127,7 @@ class SmsInboxScanner @Inject constructor(
         var matchedMessages = 0
         var lastProgressPercent = -1
         candidates.forEachIndexed { index, candidate ->
-            val parsed = parser.parse(candidate.sender, candidate.body, candidate.date)
+            val parsed = parser.parse(candidate.sender, candidate.body, candidate.timestamp)
             if (parsed != null) {
                 parsedMessages.add(parsed)
                 matchedMessages++
@@ -120,7 +142,7 @@ class SmsInboxScanner @Inject constructor(
                     reviewMessages += PendingSmsReview(
                         sender = candidate.sender,
                         body = candidate.body,
-                        timestamp = candidate.date,
+                        timestamp = candidate.timestamp,
                         reason = reviewReason,
                         suggestedType = parsed.transactionType,
                         suggestedAmount = parsed.transactionAmount
@@ -130,7 +152,7 @@ class SmsInboxScanner @Inject constructor(
                 reviewMessages += PendingSmsReview(
                     sender = candidate.sender,
                     body = candidate.body,
-                    timestamp = candidate.date,
+                    timestamp = candidate.timestamp,
                     reason = "Financial SMS could not be parsed automatically."
                 )
                 matchedMessages++

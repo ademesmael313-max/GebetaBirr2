@@ -19,10 +19,21 @@ interface SmsReviewDao {
     @Query("""
         SELECT EXISTS(
             SELECT 1 FROM sms_review
-            WHERE sender = :sender AND body = :body AND ABS(timestamp - :timestamp) <= 5000
+            WHERE body = :body
+              AND ABS(timestamp - :timestamp) <= :maxTimestampDifference
+              AND (
+                  (:bankCode IS NOT NULL AND suggestedBankCode = :bankCode)
+                  OR (suggestedBankCode IS NULL AND sender = :sender)
+              )
         )
     """)
-    suspend fun hasDuplicate(sender: String, body: String, timestamp: Long): Boolean
+    suspend fun hasDuplicate(
+        sender: String,
+        bankCode: String?,
+        body: String,
+        timestamp: Long,
+        maxTimestampDifference: Long
+    ): Boolean
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: SmsReviewEntity): Long

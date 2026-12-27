@@ -64,11 +64,13 @@ interface TransactionDao {
 
     /**
      * Re-imports enrich an existing transaction with the current parser output instead of
-     * silently skipping it. Null or blank values preserve previously known details.
+     * silently skipping it. A verified message also moves legacy receive-time rows to its
+     * canonical event time; null or blank details preserve previously known values.
      */
     @Query("""
         UPDATE transactions
-        SET description = COALESCE(NULLIF(:description, ''), description),
+        SET timestamp = :timestamp,
+            description = COALESCE(NULLIF(:description, ''), description),
             smsBody = COALESCE(NULLIF(:smsBody, ''), smsBody),
             runningBalance = COALESCE(:runningBalance, runningBalance),
             counterpartyName = COALESCE(:counterpartyName, counterpartyName),
@@ -78,7 +80,8 @@ interface TransactionDao {
           AND accountMask = :accountMask
           AND type = :type
           AND amount = :amount
-          AND ABS(timestamp - :timestamp) <= 5000
+          AND smsBody = :smsBody
+          AND ABS(timestamp - :timestamp) <= :maxTimestampDifference
     """)
     suspend fun updateMatching(
         bankCode: String,
@@ -86,8 +89,9 @@ interface TransactionDao {
         type: String,
         amount: Double,
         timestamp: Long,
-        description: String,
         smsBody: String,
+        maxTimestampDifference: Long,
+        description: String,
         runningBalance: Double?,
         counterpartyName: String?,
         counterpartyMask: String?,
@@ -102,19 +106,33 @@ interface TransactionDao {
 
     @Query("""
         SELECT * FROM transactions
-        WHERE smsBody = :smsBody AND ABS(timestamp - :timestamp) <= 5000
+        WHERE bankCode = :bankCode
+          AND smsBody = :smsBody
+          AND ABS(timestamp - :timestamp) <= :maxTimestampDifference
         ORDER BY ABS(timestamp - :timestamp) ASC
         LIMIT 1
     """)
-    suspend fun findBySmsMessage(smsBody: String, timestamp: Long): TransactionEntity?
+    suspend fun findBySmsMessage(
+        bankCode: String,
+        smsBody: String,
+        timestamp: Long,
+        maxTimestampDifference: Long
+    ): TransactionEntity?
 
     @Query("""
         SELECT EXISTS(
             SELECT 1 FROM transactions
-            WHERE smsBody = :smsBody AND ABS(timestamp - :timestamp) <= 5000
+            WHERE bankCode = :bankCode
+              AND smsBody = :smsBody
+              AND ABS(timestamp - :timestamp) <= :maxTimestampDifference
         )
     """)
-    suspend fun hasDuplicateSmsMessage(smsBody: String, timestamp: Long): Boolean
+    suspend fun hasDuplicateSmsMessage(
+        bankCode: String,
+        smsBody: String,
+        timestamp: Long,
+        maxTimestampDifference: Long
+    ): Boolean
 
     @Query("""
         UPDATE transactions
@@ -160,22 +178,6 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
-
-    /**
-     * Collapses exact twins that appear when a mis-attributed account row is folded into the
-     * correct one and its transactions are rewritten under the same bank/mask/type/amount/time.
-     * Keeps the oldest row per group.
-     */
-    @Query(
-        """
-        DELETE FROM transactions WHERE id NOT IN (
-            SELECT MIN(id) FROM transactions
-            GROUP BY bankCode, accountMask, type, amount, timestamp,
-                     linkedTransferGroupId, isInternalTransfer
-        )
-    """
-    )
-    suspend fun dedupeTransactions()
 
     @Query("SELECT COUNT(*) FROM transactions")
     suspend fun getCount(): Int
