@@ -10,13 +10,22 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.withTransaction
+import com.gebetabirr.ethiopia.data.backup.BackupPreferencesSnapshot
+import com.gebetabirr.ethiopia.data.local.AppDatabase
+import com.gebetabirr.ethiopia.data.local.entity.BackupPreferenceEntity
+import com.gebetabirr.ethiopia.data.backup.isValidPositiveBudget
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BudgetThreshold
 import com.gebetabirr.ethiopia.domain.model.MonthlyBudgetTargets
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.security.SecureRandom
 import java.util.Locale
 import javax.inject.Inject
@@ -31,8 +40,11 @@ data class AppLockSettings(
 
 @Singleton
 class UserPreferences @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val database: AppDatabase
 ) {
+    private val portablePreferenceMigrationMutex = Mutex()
+    @Volatile private var portablePreferencesMigrated = false
     private object Keys {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val BALANCES_HIDDEN = booleanPreferencesKey("balances_hidden")
@@ -54,9 +66,13 @@ class UserPreferences @Inject constructor(
         val DEMO_DATA_LOADED = booleanPreferencesKey("demo_data_loaded")
         val CRYPTO_ENABLED = booleanPreferencesKey("crypto_enabled")
         val NOTIFICATION_CAPTURE_ENABLED = booleanPreferencesKey("notification_capture_enabled")
-        val PROP_FIRM_IMPORT_CONSENT = booleanPreferencesKey("prop_firm_import_consent")
-        val PROP_FIRM_LAST_IMPORT_AT = stringPreferencesKey("prop_firm_last_import_at")
-        val MONTHLY_BUDGET_OVERALL = stringPreferencesKey("monthly_budget_overall_etb")
+        const val PROP_FIRM_IMPORT_CONSENT_NAME = "prop_firm_import_consent"
+        const val PROP_FIRM_LAST_IMPORT_AT_NAME = "prop_firm_last_import_at"
+        const val MONTHLY_BUDGET_OVERALL_NAME = "monthly_budget_overall_etb"
+        val PROP_FIRM_IMPORT_CONSENT = booleanPreferencesKey(PROP_FIRM_IMPORT_CONSENT_NAME)
+        val PROP_FIRM_LAST_IMPORT_AT = stringPreferencesKey(PROP_FIRM_LAST_IMPORT_AT_NAME)
+        val MONTHLY_BUDGET_OVERALL = stringPreferencesKey(MONTHLY_BUDGET_OVERALL_NAME)
+        val PORTABLE_PREFERENCES_MIGRATED = booleanPreferencesKey("portable_preferences_migrated")
         const val MONTHLY_BUDGET_PROVIDER_PREFIX = "monthly_budget_provider_"
         const val MONTHLY_BUDGET_ALERT_PREFIX = "monthly_budget_alert_"
     }
@@ -185,27 +201,157 @@ class UserPreferences @Inject constructor(
      * Explicit opt-in for prop-firm email import. Off until the user grants it from the import
      * screen; the importer refuses to run without it.
      */
-    val isPropFirmImportConsentGranted: Flow<Boolean> = context.dataStore.data.map {
-        it[Keys.PROP_FIRM_IMPORT_CONSENT] ?: false
+    val isPropFirmImportConsentGranted: Flow<Boolean> = flow {
+        ensurePortablePreferencesMigrated()
+        emitAll(
+            database.backupPreferenceDao()
+                .observeValue(Keys.PROP_FIRM_IMPORT_CONSENT_NAME)
+                .map { it == "true" }
+        )
     }
 
     /** Epoch millis of the last successful import, or 0 when never imported. */
-    val propFirmLastImportAt: Flow<Long> = context.dataStore.data.map {
-        it[Keys.PROP_FIRM_LAST_IMPORT_AT]?.toLongOrNull() ?: 0L
+    val propFirmLastImportAt: Flow<Long> = flow {
+        ensurePortablePreferencesMigrated()
+        emitAll(
+            database.backupPreferenceDao()
+                .observeValue(Keys.PROP_FIRM_LAST_IMPORT_AT_NAME)
+                .map { it?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L }
+        )
     }
 
-    /** Optional overall and registered-provider targets; all values remain on this device. */
-    val monthlyBudgetTargets: Flow<MonthlyBudgetTargets> = context.dataStore.data.map { preferences ->
-        val overall = preferences[Keys.MONTHLY_BUDGET_OVERALL].validBudgetLimit()
-        val providerLimits = BankRegistry.allBanks.mapNotNull { bank ->
-            preferences[providerBudgetKey(bank.code)]
-                .validBudgetLimit()
+    /** Optional overall and registered-provider targets stored with the Room ledger. */
+    val monthlyBudgetTargets: Flow<MonthlyBudgetTargets> = flow {
+        ensurePortablePreferencesMigrated()
+        emitAll(database.backupPreferenceDao().observeAll().map { rows ->
+            val values = rows.associate { it.key to it.value }
+            val overall = values[Keys.MONTHLY_BUDGET_OVERALL_NAME].validBudgetLimit()
+            val providerLimits = BankRegistry.allBanks.mapNotNull { bank ->
+                values[providerBudgetRecordKey(bank.code)]
+                    .validBudgetLimit()
+                    ?.let { bank.code to it }
+            }.toMap()
+            MonthlyBudgetTargets(
+                overallLimitEtb = overall,
+                providerLimitsEtb = providerLimits
+            )
+        })
+    }
+
+    /** Read only the preferences explicitly included in an encrypted backup. */
+    suspend fun backupPreferencesSnapshot(): BackupPreferencesSnapshot {
+        ensurePortablePreferencesMigrated()
+        val values = database.backupPreferenceDao().getAllOnce().associate { it.key to it.value }
+        val providerBudgets = BankRegistry.allBanks.mapNotNull { bank ->
+            values[providerBudgetRecordKey(bank.code)]
+                ?.takeIf(String::isValidPositiveBudget)
                 ?.let { bank.code to it }
         }.toMap()
-        MonthlyBudgetTargets(
-            overallLimitEtb = overall,
-            providerLimitsEtb = providerLimits
+        return BackupPreferencesSnapshot(
+            overallBudgetEtb = values[Keys.MONTHLY_BUDGET_OVERALL_NAME]
+                ?.takeIf(String::isValidPositiveBudget),
+            providerBudgetsEtb = providerBudgets,
+            propFirmImportConsentGranted =
+                values[Keys.PROP_FIRM_IMPORT_CONSENT_NAME] == "true",
+            propFirmLastImportAt = values[Keys.PROP_FIRM_LAST_IMPORT_AT_NAME]
+                ?.toLongOrNull()
+                ?.coerceAtLeast(0L)
+                ?: 0L
         )
+    }
+
+    /**
+     * Must be called from the enclosing restore Room transaction. Merging overwrites only targets
+     * present in the backup; consent and import-time state are copied exactly.
+     */
+    suspend fun restoreBackupPreferences(
+        snapshot: BackupPreferencesSnapshot,
+        replace: Boolean
+    ) {
+        val dao = database.backupPreferenceDao()
+        if (replace) {
+            dao.deleteBudgetTargets(
+                Keys.MONTHLY_BUDGET_OVERALL_NAME,
+                Keys.MONTHLY_BUDGET_PROVIDER_PREFIX
+            )
+        }
+        val restored = mutableListOf(
+            BackupPreferenceEntity(
+                key = Keys.PROP_FIRM_IMPORT_CONSENT_NAME,
+                value = snapshot.propFirmImportConsentGranted.toString()
+            ),
+            BackupPreferenceEntity(
+                key = Keys.PROP_FIRM_LAST_IMPORT_AT_NAME,
+                value = snapshot.propFirmLastImportAt.coerceAtLeast(0L).toString()
+            )
+        )
+        snapshot.overallBudgetEtb
+            ?.takeIf(String::isValidPositiveBudget)
+            ?.let { restored += BackupPreferenceEntity(Keys.MONTHLY_BUDGET_OVERALL_NAME, it) }
+        snapshot.providerBudgetsEtb.forEach { (providerCode, amount) ->
+            val normalizedCode = providerCode.trim().uppercase(Locale.ROOT)
+            if (BankRegistry.findByCode(normalizedCode) != null && amount.isValidPositiveBudget()) {
+                restored += BackupPreferenceEntity(providerBudgetRecordKey(normalizedCode), amount)
+            }
+        }
+        dao.upsertAll(restored)
+    }
+
+    /**
+     * Move old backupable DataStore values into Room once. Restores thereafter can update every
+     * included table and preference in the same SQLite transaction without touching private keys.
+     */
+    suspend fun ensurePortablePreferencesMigrated() {
+        if (portablePreferencesMigrated) return
+        val stored = context.dataStore.data.first()
+        if (stored[Keys.PORTABLE_PREFERENCES_MIGRATED] == true) {
+            portablePreferencesMigrated = true
+            return
+        }
+        portablePreferenceMigrationMutex.withLock {
+            if (portablePreferencesMigrated) return@withLock
+            val legacy = context.dataStore.data.first()
+            if (legacy[Keys.PORTABLE_PREFERENCES_MIGRATED] == true) {
+                portablePreferencesMigrated = true
+                return@withLock
+            }
+
+            val rows = mutableListOf(
+                BackupPreferenceEntity(
+                    key = Keys.PROP_FIRM_IMPORT_CONSENT_NAME,
+                    value = (legacy[Keys.PROP_FIRM_IMPORT_CONSENT] ?: false).toString()
+                ),
+                BackupPreferenceEntity(
+                    key = Keys.PROP_FIRM_LAST_IMPORT_AT_NAME,
+                    value = legacy[Keys.PROP_FIRM_LAST_IMPORT_AT]
+                        ?.toLongOrNull()
+                        ?.coerceAtLeast(0L)
+                        ?.toString()
+                        ?: "0"
+                )
+            )
+            legacy[Keys.MONTHLY_BUDGET_OVERALL]
+                ?.takeIf(String::isValidPositiveBudget)
+                ?.let { rows += BackupPreferenceEntity(Keys.MONTHLY_BUDGET_OVERALL_NAME, it) }
+            BankRegistry.allBanks.forEach { bank ->
+                legacy[providerBudgetKey(bank.code)]
+                    ?.takeIf(String::isValidPositiveBudget)
+                    ?.let { rows += BackupPreferenceEntity(providerBudgetRecordKey(bank.code), it) }
+            }
+            database.withTransaction {
+                database.backupPreferenceDao().insertIfMissing(rows)
+            }
+            context.dataStore.edit { preferences ->
+                preferences[Keys.PORTABLE_PREFERENCES_MIGRATED] = true
+                preferences.remove(Keys.MONTHLY_BUDGET_OVERALL)
+                preferences.asMap().keys
+                    .filter { it.name.startsWith(Keys.MONTHLY_BUDGET_PROVIDER_PREFIX) }
+                    .forEach { key -> preferences.remove(key) }
+                preferences.remove(Keys.PROP_FIRM_IMPORT_CONSENT)
+                preferences.remove(Keys.PROP_FIRM_LAST_IMPORT_AT)
+            }
+            portablePreferencesMigrated = true
+        }
     }
 
     suspend fun isDemoDataLoaded(): Boolean =
@@ -272,28 +418,36 @@ class UserPreferences @Inject constructor(
     }
 
     suspend fun setPropFirmImportConsentGranted(granted: Boolean) {
-        context.dataStore.edit { it[Keys.PROP_FIRM_IMPORT_CONSENT] = granted }
+        ensurePortablePreferencesMigrated()
+        database.backupPreferenceDao().upsert(
+            BackupPreferenceEntity(Keys.PROP_FIRM_IMPORT_CONSENT_NAME, granted.toString())
+        )
     }
 
     suspend fun setPropFirmLastImportAt(epochMillis: Long) {
-        context.dataStore.edit { it[Keys.PROP_FIRM_LAST_IMPORT_AT] = epochMillis.toString() }
+        ensurePortablePreferencesMigrated()
+        database.backupPreferenceDao().upsert(
+            BackupPreferenceEntity(
+                Keys.PROP_FIRM_LAST_IMPORT_AT_NAME,
+                epochMillis.coerceAtLeast(0L).toString()
+            )
+        )
     }
 
     suspend fun setMonthlyBudgetLimit(providerCode: String?, amountEtb: Double?) {
         if (amountEtb != null && (!amountEtb.isFinite() || amountEtb <= 0.0)) return
+        ensurePortablePreferencesMigrated()
         val key = if (providerCode == null) {
-            Keys.MONTHLY_BUDGET_OVERALL
+            Keys.MONTHLY_BUDGET_OVERALL_NAME
         } else {
             val normalizedCode = providerCode.trim().uppercase(Locale.ROOT)
             if (BankRegistry.findByCode(normalizedCode) == null) return
-            providerBudgetKey(normalizedCode)
+            providerBudgetRecordKey(normalizedCode)
         }
-        context.dataStore.edit { preferences ->
-            if (amountEtb == null) {
-                preferences.remove(key)
-            } else {
-                preferences[key] = amountEtb.toString()
-            }
+        if (amountEtb == null) {
+            database.backupPreferenceDao().delete(key)
+        } else {
+            database.backupPreferenceDao().upsert(BackupPreferenceEntity(key, amountEtb.toString()))
         }
     }
 
@@ -321,6 +475,9 @@ class UserPreferences @Inject constructor(
         stringPreferencesKey(
             "${Keys.MONTHLY_BUDGET_PROVIDER_PREFIX}${code.trim().uppercase(Locale.ROOT)}"
         )
+
+    private fun providerBudgetRecordKey(code: String) =
+        "${Keys.MONTHLY_BUDGET_PROVIDER_PREFIX}${code.trim().uppercase(Locale.ROOT)}"
 
     private companion object {
         const val PIN_SALT_SIZE = 16

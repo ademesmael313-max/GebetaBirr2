@@ -33,6 +33,9 @@ interface CustomTransactionTagDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(tag: CustomTransactionTagEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(tags: List<CustomTransactionTagEntity>)
+
     @Query("UPDATE custom_transaction_tags SET name = :name WHERE id = :id")
     suspend fun rename(id: String, name: String): Int
 

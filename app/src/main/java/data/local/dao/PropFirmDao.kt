@@ -32,6 +32,12 @@ interface PropFirmDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCertificate(certificate: PropFirmCertificateEntity): Long
 
+    @Query("SELECT * FROM prop_firm_certificates ORDER BY importedAt DESC")
+    suspend fun getCertificates(): List<PropFirmCertificateEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCertificates(certificates: List<PropFirmCertificateEntity>)
+
     @Query("DELETE FROM prop_firm_certificates WHERE id = :id")
     suspend fun deleteCertificate(id: Long)
 

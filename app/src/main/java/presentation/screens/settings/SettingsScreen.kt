@@ -36,12 +36,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -65,6 +69,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -93,8 +98,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
+import com.gebetabirr.ethiopia.data.backup.BackupAuthenticationException
+import com.gebetabirr.ethiopia.data.backup.BackupPreview
+import com.gebetabirr.ethiopia.data.backup.BackupRestoreMode
+import com.gebetabirr.ethiopia.data.backup.InvalidBackupFileException
+import com.gebetabirr.ethiopia.data.backup.UnsupportedBackupVersionException
 import com.gebetabirr.ethiopia.presentation.components.ExportUiState
 import com.gebetabirr.ethiopia.presentation.components.GebetaExportStatusButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
@@ -111,6 +123,12 @@ private const val INSTAGRAM_HANDLE = "@adem_44474"
 private const val GITHUB_URL = "https://github.com/ademesmael313-max"
 private const val GITHUB_HANDLE = "ademesmael313-max"
 private const val CSV_EXPORT_MIME_TYPE = "text/csv"
+private const val BACKUP_MIME_TYPE = "application/vnd.gebetabirr.backup"
+
+private enum class BackupPasswordAction {
+    EXPORT,
+    RESTORE
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -144,6 +162,16 @@ fun SettingsScreen(
     var csvExportFileName by remember(csvExportSuggestedName) {
         mutableStateOf(csvExportSuggestedName)
     }
+    val backupSuggestedName = stringResource(R.string.backup_suggested_filename)
+    var backupExportUri by remember { mutableStateOf<Uri?>(null) }
+    var backupImportUri by remember { mutableStateOf<Uri?>(null) }
+    var backupPasswordAction by remember { mutableStateOf<BackupPasswordAction?>(null) }
+    var backupPassword by remember { mutableStateOf("") }
+    var backupPasswordConfirmation by remember { mutableStateOf("") }
+    var backupPasswordError by remember { mutableStateOf<Int?>(null) }
+    var backupBusy by remember { mutableStateOf(false) }
+    var backupPreview by remember { mutableStateOf<BackupPreview?>(null) }
+    var showReplaceRestoreConfirmation by remember { mutableStateOf(false) }
     val csvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(CSV_EXPORT_MIME_TYPE)
     ) { uri ->
@@ -166,6 +194,129 @@ fun SettingsScreen(
                     }
                 )
             }
+        }
+    }
+    val backupCreateLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)
+    ) { uri ->
+        if (uri != null) {
+            backupExportUri = uri
+            backupImportUri = null
+            backupPasswordAction = BackupPasswordAction.EXPORT
+            backupPassword = ""
+            backupPasswordConfirmation = ""
+            backupPasswordError = null
+        }
+    }
+    val backupOpenLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            backupImportUri = uri
+            backupExportUri = null
+            backupPasswordAction = BackupPasswordAction.RESTORE
+            backupPassword = ""
+            backupPasswordConfirmation = ""
+            backupPasswordError = null
+        }
+    }
+
+    fun launchBackupCreation() {
+        backupCreateLauncher.launch(backupSuggestedName)
+    }
+
+    fun launchBackupRestore() {
+        backupOpenLauncher.launch(arrayOf("*/*"))
+    }
+
+    fun dismissBackupPasswordDialog() {
+        backupPasswordAction = null
+        backupPassword = ""
+        backupPasswordConfirmation = ""
+        backupPasswordError = null
+        backupExportUri = null
+        backupImportUri = null
+    }
+
+    fun submitBackupPassword() {
+        val action = backupPasswordAction ?: return
+        if (backupBusy) return
+        if (backupPassword.length < 8 || backupPassword.length > 1024) {
+            backupPasswordError = R.string.backup_password_length_error
+            return
+        }
+        if (action == BackupPasswordAction.EXPORT &&
+            backupPassword != backupPasswordConfirmation
+        ) {
+            backupPasswordError = R.string.backup_password_mismatch
+            return
+        }
+
+        val passwordChars = backupPassword.toCharArray()
+        backupPassword = ""
+        backupPasswordConfirmation = ""
+        backupPasswordError = null
+        backupBusy = true
+        if (action == BackupPasswordAction.EXPORT) {
+            val uri = backupExportUri ?: run {
+                backupBusy = false
+                passwordChars.fill('\u0000')
+                return
+            }
+            viewModel.exportEncryptedBackup(uri, passwordChars, backupSuggestedName) { result ->
+                backupBusy = false
+                result.fold(
+                    onSuccess = { fileName ->
+                        backupPasswordAction = null
+                        backupExportUri = null
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.backup_export_success, fileName),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    },
+                    onFailure = { error -> backupPasswordError = backupErrorResource(error) }
+                )
+            }
+        } else {
+            val uri = backupImportUri ?: run {
+                backupBusy = false
+                passwordChars.fill('\u0000')
+                return
+            }
+            viewModel.prepareEncryptedRestore(uri, passwordChars) { result ->
+                backupBusy = false
+                result.fold(
+                    onSuccess = { preview ->
+                        backupPasswordAction = null
+                        backupImportUri = null
+                        backupPreview = preview
+                    },
+                    onFailure = { error -> backupPasswordError = backupErrorResource(error) }
+                )
+            }
+        }
+    }
+
+    fun applyBackupRestore(mode: BackupRestoreMode) {
+        if (backupBusy) return
+        backupBusy = true
+        viewModel.applyPendingRestore(mode) { result ->
+            backupBusy = false
+            result.fold(
+                onSuccess = {
+                    backupPreview = null
+                    showReplaceRestoreConfirmation = false
+                    Toast.makeText(context, R.string.backup_restore_success, Toast.LENGTH_LONG).show()
+                },
+                onFailure = { error ->
+                    Toast.makeText(
+                        context,
+                        backupErrorResource(error),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            )
         }
     }
 
@@ -445,6 +596,18 @@ fun SettingsScreen(
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                         SettingsRow(
+                            icon = Icons.Default.Lock,
+                            title = stringResource(R.string.encrypted_backup_title),
+                            subtitle = stringResource(R.string.encrypted_backup_desc),
+                            onClick = ::launchBackupCreation
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.Lock,
+                            title = stringResource(R.string.restore_backup_title),
+                            subtitle = stringResource(R.string.restore_backup_desc),
+                            onClick = ::launchBackupRestore
+                        )
+                        SettingsRow(
                             icon = Icons.Default.Science,
                             title = stringResource(R.string.load_demo),
                             subtitle = stringResource(R.string.load_demo_desc),
@@ -473,6 +636,218 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (backupPasswordAction != null) {
+        val action = backupPasswordAction
+        AlertDialog(
+            onDismissRequest = { if (!backupBusy) dismissBackupPasswordDialog() },
+            title = {
+                Text(
+                    stringResource(
+                        if (action == BackupPasswordAction.EXPORT) {
+                            R.string.backup_password_title
+                        } else {
+                            R.string.restore_password_title
+                        }
+                    )
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    if (action == BackupPasswordAction.EXPORT) {
+                        Text(
+                            stringResource(R.string.backup_format_description),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            stringResource(R.string.backup_contents_description),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Text(
+                        stringResource(
+                            if (action == BackupPasswordAction.EXPORT) {
+                                R.string.backup_password_warning
+                            } else {
+                                R.string.restore_password_help
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = backupPassword,
+                        onValueChange = { backupPassword = it.take(1024) },
+                        label = { Text(stringResource(R.string.backup_password_label)) },
+                        singleLine = true,
+                        enabled = !backupBusy,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                    )
+                    if (action == BackupPasswordAction.EXPORT) {
+                        OutlinedTextField(
+                            value = backupPasswordConfirmation,
+                            onValueChange = { backupPasswordConfirmation = it.take(1024) },
+                            label = { Text(stringResource(R.string.backup_password_confirm_label)) },
+                            singleLine = true,
+                            enabled = !backupBusy,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                        )
+                    }
+                    backupPasswordError?.let { errorId ->
+                        Text(
+                            text = stringResource(errorId),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = ::submitBackupPassword, enabled = !backupBusy) {
+                    Text(
+                        stringResource(
+                            if (action == BackupPasswordAction.EXPORT) {
+                                R.string.create_encrypted_backup
+                            } else {
+                                R.string.preview_backup
+                            }
+                        )
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = ::dismissBackupPasswordDialog,
+                    enabled = !backupBusy
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    backupPreview?.let { preview ->
+        AlertDialog(
+            onDismissRequest = {
+                if (!backupBusy) {
+                    backupPreview = null
+                    viewModel.cancelPendingRestore()
+                }
+            },
+            title = { Text(stringResource(R.string.backup_preview_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .height(420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    BackupPreviewCount(R.string.backup_preview_schema, preview.schemaVersion)
+                    BackupPreviewCount(R.string.backup_preview_accounts, preview.bankAccountCount)
+                    BackupPreviewCount(R.string.backup_preview_transactions, preview.transactionCount)
+                    BackupPreviewCount(R.string.backup_preview_tags, preview.customTagCount)
+                    BackupPreviewCount(R.string.backup_preview_reviews, preview.pendingReviewCount)
+                    BackupPreviewCount(R.string.backup_preview_crypto_balances, preview.cryptoBalanceCount)
+                    BackupPreviewCount(R.string.backup_preview_crypto_transactions, preview.cryptoTransactionCount)
+                    BackupPreviewCount(R.string.backup_preview_prop_accounts, preview.propFirmAccountCount)
+                    BackupPreviewCount(R.string.backup_preview_prop_events, preview.propFirmEventCount)
+                    BackupPreviewCount(R.string.backup_preview_prop_payments, preview.propFirmPaymentCount)
+                    BackupPreviewCount(R.string.backup_preview_prop_certificates, preview.propFirmCertificateCount)
+                    Text(
+                        stringResource(R.string.backup_certificate_reference_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    BackupPreviewCount(R.string.backup_preview_budgets, preview.budgetTargetCount)
+                    Text(
+                        stringResource(
+                            if (preview.propFirmImportConsentGranted) {
+                                R.string.backup_preview_consent_granted
+                            } else {
+                                R.string.backup_preview_consent_not_granted
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        stringResource(R.string.backup_merge_explanation),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        stringResource(R.string.backup_replace_explanation),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = { applyBackupRestore(BackupRestoreMode.MERGE) },
+                        enabled = !backupBusy
+                    ) {
+                        Text(stringResource(R.string.backup_merge))
+                    }
+                    TextButton(
+                        onClick = { showReplaceRestoreConfirmation = true },
+                        enabled = !backupBusy
+                    ) {
+                        Text(
+                            stringResource(R.string.backup_replace),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        if (!backupBusy) {
+                            backupPreview = null
+                            viewModel.cancelPendingRestore()
+                        }
+                    },
+                    enabled = !backupBusy
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showReplaceRestoreConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!backupBusy) showReplaceRestoreConfirmation = false },
+            title = { Text(stringResource(R.string.backup_replace_confirm_title)) },
+            text = { Text(stringResource(R.string.backup_replace_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = { applyBackupRestore(BackupRestoreMode.REPLACE) },
+                    enabled = !backupBusy
+                ) {
+                    Text(
+                        stringResource(R.string.backup_replace),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showReplaceRestoreConfirmation = false },
+                    enabled = !backupBusy
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     if (showThemeDialog) {
@@ -592,6 +967,21 @@ fun SettingsScreen(
             }
         )
     }
+}
+
+@Composable
+private fun BackupPreviewCount(labelRes: Int, count: Int) {
+    Text(
+        text = stringResource(labelRes, count),
+        style = MaterialTheme.typography.bodyMedium
+    )
+}
+
+private fun backupErrorResource(error: Throwable): Int = when (error) {
+    is BackupAuthenticationException -> R.string.backup_password_or_file_invalid
+    is UnsupportedBackupVersionException -> R.string.backup_version_unsupported
+    is InvalidBackupFileException -> R.string.backup_file_damaged
+    else -> R.string.backup_operation_failed
 }
 
 @Composable

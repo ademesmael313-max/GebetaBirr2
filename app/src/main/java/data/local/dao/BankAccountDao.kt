@@ -49,6 +49,9 @@ interface BankAccountDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(account: BankAccountEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(accounts: List<BankAccountEntity>)
+
     @Query("DELETE FROM bank_accounts")
     suspend fun deleteAll()
 
