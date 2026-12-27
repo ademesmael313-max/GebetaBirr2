@@ -12,6 +12,9 @@ interface CryptoTransactionDao {
     @Query("SELECT * FROM crypto_transactions ORDER BY timestampEpochMs DESC, transactionId DESC")
     fun observeAll(): Flow<List<CryptoTransactionEntity>>
 
+    @Query("SELECT * FROM crypto_transactions")
+    suspend fun getAllOnce(): List<CryptoTransactionEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(transactions: List<CryptoTransactionEntity>)
 

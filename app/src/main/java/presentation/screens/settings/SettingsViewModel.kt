@@ -4,6 +4,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gebetabirr.ethiopia.data.backup.BackupPreview
+import com.gebetabirr.ethiopia.data.backup.BackupRestoreMode
+import com.gebetabirr.ethiopia.data.backup.BackupRestoreRepository
+import com.gebetabirr.ethiopia.data.backup.DecodedBackup
 import com.gebetabirr.ethiopia.data.crypto.CryptoBalanceRepository
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.data.sms.DemoSmsSeeder
@@ -44,6 +48,7 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val prefs: UserPreferences,
     private val repository: FinanceRepository,
+    private val backupRepository: BackupRestoreRepository,
     private val cryptoBalanceRepository: CryptoBalanceRepository,
     private val scanner: SmsInboxScanner,
     private val seeder: DemoSmsSeeder
@@ -51,6 +56,7 @@ class SettingsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+    private var pendingBackup: DecodedBackup? = null
 
     init {
         viewModelScope.launch {
@@ -177,6 +183,80 @@ class SettingsViewModel @Inject constructor(
             repository.deleteAllData()
             cryptoBalanceRepository.clearLocalCryptoData()
         }
+    }
+
+    fun exportEncryptedBackup(
+        uri: Uri,
+        password: CharArray,
+        fallbackFileName: String,
+        onResult: (Result<String>) -> Unit
+    ) {
+        val passwordCopy = password.copyOf()
+        password.fill('\u0000')
+        viewModelScope.launch {
+            try {
+                backupRepository.exportEncryptedBackup(uri, passwordCopy)
+                val fileName = withContext(Dispatchers.IO) {
+                    ExportFileActions.displayName(context, uri, fallbackFileName)
+                }
+                onResult(Result.success(fileName))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                onResult(Result.failure(error))
+            } finally {
+                passwordCopy.fill('\u0000')
+            }
+        }
+    }
+
+    fun prepareEncryptedRestore(
+        uri: Uri,
+        password: CharArray,
+        onResult: (Result<BackupPreview>) -> Unit
+    ) {
+        val passwordCopy = password.copyOf()
+        password.fill('\u0000')
+        viewModelScope.launch {
+            try {
+                val decoded = backupRepository.readAndValidateBackup(uri, passwordCopy)
+                pendingBackup = decoded
+                onResult(Result.success(BackupPreview.from(decoded)))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                pendingBackup = null
+                onResult(Result.failure(error))
+            } finally {
+                passwordCopy.fill('\u0000')
+            }
+        }
+    }
+
+    fun applyPendingRestore(
+        mode: BackupRestoreMode,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        val backup = pendingBackup
+        if (backup == null) {
+            onResult(Result.failure(IllegalStateException("No validated backup is pending")))
+            return
+        }
+        viewModelScope.launch {
+            try {
+                backupRepository.restore(backup.payload, mode)
+                pendingBackup = null
+                onResult(Result.success(Unit))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                onResult(Result.failure(error))
+            }
+        }
+    }
+
+    fun cancelPendingRestore() {
+        pendingBackup = null
     }
 
     fun exportCsv(
