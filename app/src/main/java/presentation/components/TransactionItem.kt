@@ -1,6 +1,7 @@
 package com.gebetabirr.ethiopia.presentation.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -55,6 +57,8 @@ import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
 import com.gebetabirr.ethiopia.presentation.theme.DebitRed
+import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
+import com.gebetabirr.ethiopia.presentation.theme.isGebetaMotionEnabled
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import com.gebetabirr.ethiopia.util.DateUtils
 import kotlinx.coroutines.delay
@@ -73,6 +77,7 @@ fun TransactionItem(
     onRenameCustomTag: ((String, String) -> Unit)? = null,
     onDeleteCustomTag: ((String) -> Unit)? = null,
     spotlightOnLaunch: Boolean = false,
+    arrivalAnimationKey: Long? = null,
     linkedTransferPeerBankCode: String? = null,
     onUnlinkTransfer: (() -> Unit)? = null
 ) {
@@ -80,6 +85,20 @@ fun TransactionItem(
     val isCredit = transaction.type == TransactionType.CREDIT
     val amountColor = if (isCredit) CreditGreen else DebitRed
     val cardColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
+    val arrivalMotionEnabled = isGebetaMotionEnabled()
+    val arrivalProgress = remember(transaction.id) {
+        Animatable(if (arrivalAnimationKey != null && arrivalMotionEnabled) 0f else 1f)
+    }
+    val arrivalSpatialSpec = fastSpatial<Float>()
+    LaunchedEffect(transaction.id, arrivalAnimationKey, arrivalMotionEnabled) {
+        if (arrivalAnimationKey != null && arrivalMotionEnabled) {
+            arrivalProgress.snapTo(0f)
+            arrivalProgress.animateTo(1f, animationSpec = arrivalSpatialSpec)
+        } else {
+            arrivalProgress.snapTo(1f)
+        }
+    }
+    val arrivalFraction = arrivalProgress.value.coerceIn(0f, 1f)
     val icon = if (isCredit) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
     val receiptNamespace = sharedTransition?.keyNamespace
         ?: SharedCardTransitionNamespaces.TRANSACTIONS
@@ -119,12 +138,13 @@ fun TransactionItem(
     val fromParty = if (isCredit) counterparty else ownAccount
     val toParty = if (isCredit) ownAccount else counterparty
 
-    LaunchedEffect(transaction.id, spotlightOnLaunch) {
-        if (spotlightOnLaunch && !userInteracted) {
+    LaunchedEffect(transaction.id, spotlightOnLaunch, arrivalMotionEnabled) {
+        val shouldSpotlight = spotlightOnLaunch && arrivalMotionEnabled
+        if (shouldSpotlight && !userInteracted) {
             isSpotlightExpanded = true
             delay(1_650L)
             if (!userInteracted) isSpotlightExpanded = false
-        } else if (!spotlightOnLaunch && !userInteracted) {
+        } else if (!shouldSpotlight && !userInteracted) {
             isSpotlightExpanded = false
         }
     }
@@ -231,6 +251,13 @@ fun TransactionItem(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = arrivalFraction
+                val scale = 0.98f + arrivalFraction * 0.02f
+                scaleX = scale
+                scaleY = scale
+                translationY = (1f - arrivalFraction) * 8.dp.toPx()
+            }
             .pointerInput(transaction.id, gestureThresholdPx) {
                 var totalDrag = 0f
                 var handled = false

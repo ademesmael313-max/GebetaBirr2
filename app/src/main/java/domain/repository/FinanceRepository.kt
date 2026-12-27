@@ -73,6 +73,9 @@ interface FinanceRepository {
 
     suspend fun processParsedSms(parsed: ParsedSms)
 
+    /** Processes an inbox scan as one grouped arrival update instead of per-message feedback. */
+    suspend fun processParsedSmsBatch(parsedMessages: List<ParsedSms>)
+
     /** Keeps one canonical account row per bank and re-points its transactions. */
     suspend fun repairAccounts()
 

@@ -1,6 +1,7 @@
 package com.gebetabirr.ethiopia.presentation.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -53,6 +54,7 @@ fun GebetaOdometerText(
     color: Color = Color.Unspecified,
     numericValue: Double? = null,
     previousNumericValue: Double? = null,
+    animateDigits: Boolean = true,
     directionHint: OdometerDirection? = null,
     staggerIndex: Int = 0
 ) {
@@ -70,8 +72,12 @@ fun GebetaOdometerText(
         color = resolvedColor,
         fontFeatureSettings = fontFeatures
     )
-    val digitSlideSpec = defaultSpatial<IntOffset>()
-    val digitFadeSpec = fastEffects<Float>()
+    val digitSlideSpec = if (animateDigits) {
+        defaultSpatial<IntOffset>()
+    } else {
+        snap<IntOffset>()
+    }
+    val digitFadeSpec = if (animateDigits) fastEffects<Float>() else snap<Float>()
 
     val lastVisibleNumericValue = remember { NumericValueMemory() }
     val currentNumericValue = if (isHidden) {

@@ -828,4 +828,8 @@
     <string name="backup_replace">Replace</string>
     <string name="backup_replace_confirm_title">Replace local data?</string>
     <string name="backup_replace_confirm_body">This replaces all backed-up finance, crypto, review, tag, budget, and prop-firm data on this phone. This cannot be undone. PIN/lock settings and exchange API keys are not changed.</string>
+    <plurals name="transaction_arrival_notice">
+        <item quantity="one">%1$d new bank transaction saved</item>
+        <item quantity="other">%1$d new bank transactions saved</item>
+    </plurals>
 </resources>
