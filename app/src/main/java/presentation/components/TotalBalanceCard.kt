@@ -56,7 +56,9 @@ fun TotalBalanceCard(
     }
 
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .staggeredEntrance(itemKey = "total-balance-card", index = 0, maxDelayItems = 0),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -103,8 +105,8 @@ fun TotalBalanceCard(
             }
 
             Row(verticalAlignment = Alignment.Bottom) {
-                GebetaPrivacyBalanceText(
-                    text = CurrencyUtils.formatAmount(totalBalance),
+                GebetaOdometerText(
+                    formattedValue = CurrencyUtils.formatAmount(totalBalance),
                     isHidden = isBalanceHidden,
                     hiddenPlaceholder = stringResource(R.string.balance_hidden_placeholder),
                     style = MaterialTheme.typography.headlineMedium.copy(
@@ -112,6 +114,7 @@ fun TotalBalanceCard(
                         fontWeight = FontWeight.ExtraBold
                     ),
                     color = colors.onSurface,
+                    numericValue = totalBalance,
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
