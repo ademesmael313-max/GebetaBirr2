@@ -1,5 +1,6 @@
 package com.gebetabirr.ethiopia
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
@@ -59,10 +60,13 @@ import com.gebetabirr.ethiopia.presentation.feedback.TransactionArrivalFeedbackV
 import com.gebetabirr.ethiopia.presentation.screens.startup.StartupAnimationScreen
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import com.gebetabirr.ethiopia.presentation.theme.LocalGebetaMotionScheme
+import com.gebetabirr.ethiopia.presentation.widget.shouldDeliverWidgetManualEntry
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -70,6 +74,7 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
+    private val widgetManualEntryRequests = MutableStateFlow(0L)
 
     @Inject
     lateinit var userPreferences: UserPreferences
@@ -81,9 +86,20 @@ class MainActivity : FragmentActivity() {
             runCatching { userPreferences.migrateLegacyPinIfNeeded() }
             runCatching { userPreferences.clearRetiredFeaturePreferences() }
         }
+        widgetManualEntryRequests.value = savedInstanceState?.getLong(
+            STATE_WIDGET_MANUAL_ENTRY_REQUEST_ID,
+            0L
+        ) ?: 0L
+        if (savedInstanceState == null && intent?.action == ACTION_OPEN_MANUAL_ENTRY_FROM_WIDGET) {
+            widgetManualEntryRequests.update { it + 1L }
+        }
 
         setContent {
             val arrivalFeedbackViewModel: TransactionArrivalFeedbackViewModel = hiltViewModel()
+            val widgetManualEntryRequestId by widgetManualEntryRequests.collectAsState()
+            var handledWidgetManualEntryRequestId by rememberSaveable {
+                mutableStateOf(0L)
+            }
             val themeMode by userPreferences.themeMode.collectAsState(initial = "system")
             val languageCode by userPreferences.languageCode.collectAsState(initial = "en")
             val calendarSystem by userPreferences.calendarSystem.collectAsState(
@@ -260,6 +276,16 @@ class MainActivity : FragmentActivity() {
                 !onboardingDone -> RootContentTarget.ONBOARDING
                 else -> RootContentTarget.HOME
             }
+            val deliverWidgetManualEntryRequestId = widgetManualEntryRequestId.takeIf { requestId ->
+                rootContentTarget == RootContentTarget.HOME &&
+                    shouldDeliverWidgetManualEntry(
+                        requestId = requestId,
+                        lastHandledRequestId = handledWidgetManualEntryRequestId,
+                        appLockEnabled = lockSettings?.enabled == true,
+                        isUnlocked = isUnlocked,
+                        onboardingComplete = onboardingDone
+                    )
+            } ?: 0L
             LaunchedEffect(rootContentTarget) {
                 if (rootContentTarget != RootContentTarget.HOME) {
                     arrivalFeedbackViewModel.setActiveDestination(null, isStarted = false)
@@ -399,7 +425,14 @@ class MainActivity : FragmentActivity() {
                                             cryptoEnabled = cryptoEnabled,
                                             playLaunchMotion = false,
                                             languageTag = languageCode,
-                                            arrivalFeedbackViewModel = arrivalFeedbackViewModel
+                                            arrivalFeedbackViewModel = arrivalFeedbackViewModel,
+                                            widgetManualEntryRequestId = deliverWidgetManualEntryRequestId,
+                                            onWidgetManualEntryRequestConsumed = { requestId ->
+                                                handledWidgetManualEntryRequestId = maxOf(
+                                                    handledWidgetManualEntryRequestId,
+                                                    requestId
+                                                )
+                                            }
                                         )
                                     }
                                 }
@@ -409,6 +442,22 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == ACTION_OPEN_MANUAL_ENTRY_FROM_WIDGET) {
+            widgetManualEntryRequests.update { it + 1L }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putLong(
+            STATE_WIDGET_MANUAL_ENTRY_REQUEST_ID,
+            widgetManualEntryRequests.value
+        )
     }
 
     @Suppress("DEPRECATION")
@@ -472,6 +521,13 @@ class MainActivity : FragmentActivity() {
                 Log.e("MainActivity", "Could not save onboarding completion", error)
             }
         }
+    }
+
+    companion object {
+        const val ACTION_OPEN_MANUAL_ENTRY_FROM_WIDGET =
+            "com.gebetabirr.ethiopia.action.OPEN_MANUAL_ENTRY_FROM_WIDGET"
+        private const val STATE_WIDGET_MANUAL_ENTRY_REQUEST_ID =
+            "widget_manual_entry_request_id"
     }
 }
 

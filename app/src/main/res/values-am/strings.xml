@@ -368,6 +368,14 @@
     <string name="security">ደህንነት</string>
     <string name="app_lock">የመተግበሪያ ቁልፍ</string>
     <string name="app_lock_desc">መተግበሪያውን ለመክፈት ፒን ያስፈልጋል</string>
+    <string name="daily_spending_widget_amount_title">በየቀኑ የወጪ ዊጅት ውስጥ መጠኑን አሳይ</string>
+    <string name="daily_spending_widget_amount_warning">የመነሻ ማያ ገጽዎን የሚያይ ማንኛውም ሰው የዛሬን ወጪ ማየት ይችላል። የመተግበሪያ ቁልፍ ሲነቃ መጠኑ ሁልጊዜ ይደበቃል።</string>
+    <string name="widget_today_spending_title">የዛሬ ወጪ</string>
+    <string name="widget_today_spending_compact_title">ዛሬ</string>
+    <string name="widget_spent_today">ዛሬ የወጣ</string>
+    <string name="widget_no_spending_today">ዛሬ ወጪ የለም</string>
+    <string name="widget_add_transaction">＋ አስገባ</string>
+    <string name="widget_today_spending_description">በቅንብሮች ካልፈቀዱ በስተቀር የዛሬ ወጪ ድምር ተደብቆ ይቆያል።</string>
     <string name="data">መረጃ</string>
     <string name="rescan_sms">ኤስኤምኤስ እንደገና ይቃኙ</string>
     <string name="export_csv">CSV ወደ ውጭ ላኩ</string>

@@ -530,6 +530,13 @@ fun SettingsScreen(
                             checked = state.appLockEnabled,
                             onCheckedChange = { enabled -> requestAppLockChange(enabled) }
                         )
+                        SettingsToggleRow(
+                            icon = Icons.Default.AccountBalanceWallet,
+                            title = stringResource(R.string.daily_spending_widget_amount_title),
+                            subtitle = stringResource(R.string.daily_spending_widget_amount_warning),
+                            checked = state.dailySpendingWidgetAmountVisible,
+                            onCheckedChange = viewModel::setDailySpendingWidgetAmountVisible
+                        )
                         SettingsRow(
                             icon = Icons.Default.Lock,
                             title = stringResource(R.string.change_pin),

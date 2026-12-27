@@ -15,6 +15,7 @@ import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.presentation.calendar.calendarLocaleForLanguage
+import com.gebetabirr.ethiopia.presentation.widget.DailySpendingWidgetUpdater
 import com.gebetabirr.ethiopia.util.CsvExporter
 import com.gebetabirr.ethiopia.util.ExportFileActions
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,7 +44,8 @@ data class SettingsUiState(
     val smsScanProgress: Float? = null,
     val smsScanMatchedCount: Int = 0,
     val cryptoEnabled: Boolean = true,
-    val notificationCaptureEnabled: Boolean = false
+    val notificationCaptureEnabled: Boolean = false,
+    val dailySpendingWidgetAmountVisible: Boolean = false
 )
 
 @HiltViewModel
@@ -69,7 +71,8 @@ class SettingsViewModel @Inject constructor(
                 prefs.calendarSystem,
                 prefs.isAppLockEnabled,
                 prefs.pinIsSet,
-                prefs.isCryptoEnabled
+                prefs.isCryptoEnabled,
+                prefs.isDailySpendingWidgetAmountVisible
             ) { values ->
                 val theme = values[0] as String
                 val language = values[1] as String
@@ -77,6 +80,7 @@ class SettingsViewModel @Inject constructor(
                 val appLockEnabled = values[3] as Boolean
                 val pinIsSet = values[4] as Boolean
                 val cryptoEnabled = values[5] as Boolean
+                val dailySpendingWidgetAmountVisible = values[6] as Boolean
                 SettingsUiState(
                     themeMode = theme,
                     languageCode = language,
@@ -85,7 +89,8 @@ class SettingsViewModel @Inject constructor(
                     pinIsSet = pinIsSet,
                     accountCount = repository.getAccountCount(),
                     transactionCount = repository.getTransactionCount(),
-                    cryptoEnabled = cryptoEnabled
+                    cryptoEnabled = cryptoEnabled,
+                    dailySpendingWidgetAmountVisible = dailySpendingWidgetAmountVisible
                 )
             }
             combine(
@@ -112,7 +117,10 @@ class SettingsViewModel @Inject constructor(
     fun setLanguageCode(code: String) {
         val normalizedCode = if (code.startsWith("am", ignoreCase = true)) "am" else "en"
         _uiState.value = _uiState.value.copy(languageCode = normalizedCode)
-        viewModelScope.launch { prefs.setLanguageCode(normalizedCode) }
+        viewModelScope.launch {
+            prefs.setLanguageCode(normalizedCode)
+            DailySpendingWidgetUpdater.refreshAll(context)
+        }
     }
 
     fun setCalendarSystem(calendarSystem: CalendarSystem) {
@@ -121,7 +129,17 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
-        viewModelScope.launch { prefs.setAppLockEnabled(enabled) }
+        viewModelScope.launch {
+            prefs.setAppLockEnabled(enabled)
+            DailySpendingWidgetUpdater.refreshAll(context)
+        }
+    }
+
+    fun setDailySpendingWidgetAmountVisible(visible: Boolean) {
+        viewModelScope.launch {
+            prefs.setDailySpendingWidgetAmountVisible(visible)
+            DailySpendingWidgetUpdater.refreshAll(context)
+        }
     }
 
     fun setCryptoEnabled(enabled: Boolean) {
@@ -149,6 +167,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { prefs.setPinAndEnableAppLock(pin) }
+                DailySpendingWidgetUpdater.refreshAll(context)
                 onResult(true)
             } catch (cancelled: CancellationException) {
                 throw cancelled

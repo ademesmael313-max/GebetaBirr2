@@ -50,6 +50,9 @@ class UserPreferences @Inject constructor(
     private object Keys {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val BALANCES_HIDDEN = booleanPreferencesKey("balances_hidden")
+        val DAILY_SPENDING_WIDGET_AMOUNT_VISIBLE = booleanPreferencesKey(
+            "daily_spending_widget_amount_visible"
+        )
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
         val CALENDAR_SYSTEM = stringPreferencesKey("calendar_system")
@@ -163,6 +166,11 @@ class UserPreferences @Inject constructor(
 
     val areBalancesHidden: Flow<Boolean> = context.dataStore.data.map {
         it[Keys.BALANCES_HIDDEN] ?: false
+    }
+
+    /** Explicit opt-in; the widget still masks its amount whenever app lock is enabled. */
+    val isDailySpendingWidgetAmountVisible: Flow<Boolean> = context.dataStore.data.map {
+        it[Keys.DAILY_SPENDING_WIDGET_AMOUNT_VISIBLE] ?: false
     }
 
     val themeMode: Flow<String> = context.dataStore.data.map {
@@ -381,6 +389,10 @@ class UserPreferences @Inject constructor(
 
     suspend fun setBalancesHidden(hidden: Boolean) {
         context.dataStore.edit { it[Keys.BALANCES_HIDDEN] = hidden }
+    }
+
+    suspend fun setDailySpendingWidgetAmountVisible(visible: Boolean) {
+        context.dataStore.edit { it[Keys.DAILY_SPENDING_WIDGET_AMOUNT_VISIBLE] = visible }
     }
 
     suspend fun setThemeMode(mode: String) {

@@ -152,7 +152,9 @@ fun AppNavGraph(
     cryptoEnabled: Boolean,
     playLaunchMotion: Boolean,
     languageTag: String,
-    arrivalFeedbackViewModel: TransactionArrivalFeedbackViewModel
+    arrivalFeedbackViewModel: TransactionArrivalFeedbackViewModel,
+    widgetManualEntryRequestId: Long = 0L,
+    onWidgetManualEntryRequestConsumed: (Long) -> Unit = {}
 ) {
     val feedbackState by arrivalFeedbackViewModel.state.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -174,6 +176,20 @@ fun AppNavGraph(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    LaunchedEffect(widgetManualEntryRequestId, currentDestination?.route) {
+        if (
+            widgetManualEntryRequestId == 0L ||
+            currentDestination?.route == null ||
+            currentDestination.route == Screen.Home.route
+        ) {
+            return@LaunchedEffect
+        }
+        navController.navigate(Screen.Home.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
     val homeBackdrop = rememberGebetaProgressiveBackdrop()
     val homeScrollProgress = remember { mutableFloatStateOf(0f) }
 
@@ -293,6 +309,8 @@ fun AppNavGraph(
                             HomeScreen(
                                 sharedTransition = sharedTransition,
                                 viewModel = viewModel,
+                                widgetManualEntryRequestId = widgetManualEntryRequestId,
+                                onWidgetManualEntryRequestConsumed = onWidgetManualEntryRequestConsumed,
                                 arrivalUpdate = feedbackState.activeUpdate
                                     ?.takeIf {
                                         lifecycleStarted && it.destination == Screen.Home.route

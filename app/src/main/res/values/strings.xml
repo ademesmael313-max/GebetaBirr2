@@ -377,6 +377,14 @@
     <string name="security">Security</string>
     <string name="app_lock">App Lock</string>
     <string name="app_lock_desc">Require PIN to open the app</string>
+    <string name="daily_spending_widget_amount_title">Show the amount in the daily spending widget</string>
+    <string name="daily_spending_widget_amount_warning">Anyone who can see your home screen can see today’s spending. App Lock always keeps the amount hidden.</string>
+    <string name="widget_today_spending_title">Today’s spending</string>
+    <string name="widget_today_spending_compact_title">Today</string>
+    <string name="widget_spent_today">Spent today</string>
+    <string name="widget_no_spending_today">No spending today</string>
+    <string name="widget_add_transaction">＋ Add</string>
+    <string name="widget_today_spending_description">Today’s debit total, hidden unless you opt in from Settings.</string>
     <string name="data">Data</string>
     <string name="rescan_sms">Rescan SMS Inbox</string>
     <string name="export_csv">Export CSV</string>
