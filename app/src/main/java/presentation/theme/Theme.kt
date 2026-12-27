@@ -98,10 +98,15 @@ fun GebetaBirrTheme(
         SideEffect {
             val window = (view.context as Activity).window
             window.statusBarColor = colorScheme.surface.toArgb()
-            window.navigationBarColor = colorScheme.background.toArgb()
+            val lightNavigationIconsSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            window.navigationBarColor = if (!darkTheme && !lightNavigationIconsSupported) {
+                DarkColorScheme.background.toArgb()
+            } else {
+                colorScheme.background.toArgb()
+            }
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = !darkTheme
-                isAppearanceLightNavigationBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme && lightNavigationIconsSupported
             }
         }
     }
