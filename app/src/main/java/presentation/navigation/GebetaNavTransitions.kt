@@ -1,6 +1,5 @@
 package com.gebetabirr.ethiopia.presentation.navigation
 
-import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
@@ -52,7 +51,7 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.gebetaEnterTransi
     offsetPx: Int,
     specs: GebetaNavTransitionSpecs
 ): EnterTransition = if (isTopLevelTabSwitch()) {
-    fadeThroughEnter(specs, delayed = true)
+    fadeThroughEnter(specs)
 } else {
     fadeIn(animationSpec = specs.defaultEffects) +
         slideIntoContainer(
@@ -76,13 +75,19 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.gebetaExitTransit
         )
 }
 
+/**
+ * Navigation Compose 2.9.x seeks these regular pop transitions for system predictive back. Its
+ * callbacks do not expose the swipe edge, so a detail-to-source pop keeps the source stationary and
+ * lets shared bounds provide the direction-independent path to a matched source card. If the source
+ * is not composed, the detail's scale/fade exit below is the fallback.
+ */
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.gebetaPopEnterTransition(
     offsetPx: Int,
     specs: GebetaNavTransitionSpecs
-): EnterTransition = if (isTopLevelTabSwitch()) {
-    fadeThroughEnter(specs, delayed = true)
-} else {
-    fadeIn(animationSpec = specs.defaultEffects) +
+): EnterTransition = when {
+    isTopLevelTabSwitch() -> fadeThroughEnter(specs)
+    isPoppingSharedCardDetail() -> EnterTransition.None
+    else -> fadeIn(animationSpec = specs.defaultEffects) +
         scaleIn(initialScale = 0.96f, animationSpec = specs.fastSpatial) +
         slideIntoContainer(
             towards = AnimatedContentTransitionScope.SlideDirection.End,
@@ -94,46 +99,14 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.gebetaPopEnterTra
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.gebetaPopExitTransition(
     offsetPx: Int,
     specs: GebetaNavTransitionSpecs
-): ExitTransition = if (isTopLevelTabSwitch()) {
-    fadeOut(animationSpec = specs.fastEffects)
-} else {
-    fadeOut(animationSpec = specs.fastEffects) +
+): ExitTransition = when {
+    isTopLevelTabSwitch() -> fadeOut(animationSpec = specs.fastEffects)
+    isPoppingSharedCardDetail() -> fadeOut(animationSpec = specs.fastEffects) +
+        scaleOut(targetScale = 0.92f, animationSpec = specs.fastSpatial)
+    else -> fadeOut(animationSpec = specs.fastEffects) +
         scaleOut(targetScale = 0.92f, animationSpec = specs.fastSpatial) +
         slideOutOfContainer(
             towards = AnimatedContentTransitionScope.SlideDirection.End,
-            animationSpec = specs.spatialOffset,
-            targetOffset = { offsetPx }
-        )
-}
-
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.gebetaPredictivePopEnterTransition(
-    swipeEdge: Int,
-    offsetPx: Int,
-    specs: GebetaNavTransitionSpecs
-): EnterTransition = if (isTopLevelTabSwitch()) {
-    fadeThroughEnter(specs, delayed = false)
-} else {
-    fadeIn(animationSpec = specs.defaultEffects) +
-        scaleIn(initialScale = 0.96f, animationSpec = specs.fastSpatial) +
-        slideIntoContainer(
-            towards = predictivePopDirection(swipeEdge),
-            animationSpec = specs.spatialOffset,
-            initialOffset = { offsetPx }
-        )
-}
-
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.gebetaPredictivePopExitTransition(
-    swipeEdge: Int,
-    offsetPx: Int,
-    specs: GebetaNavTransitionSpecs
-): ExitTransition = if (isTopLevelTabSwitch()) {
-    fadeOut(targetAlpha = 0.94f, animationSpec = specs.fastEffects) +
-        scaleOut(targetScale = 0.97f, animationSpec = specs.fastSpatial)
-} else {
-    fadeOut(targetAlpha = 0.94f, animationSpec = specs.fastEffects) +
-        scaleOut(targetScale = 0.92f, animationSpec = specs.fastSpatial) +
-        slideOutOfContainer(
-            towards = predictivePopDirection(swipeEdge),
             animationSpec = specs.spatialOffset,
             targetOffset = { offsetPx }
         )
@@ -182,19 +155,18 @@ private fun String?.isTopLevelRoute(): Boolean = when (this) {
     else -> false
 }
 
-private fun fadeThroughEnter(
-    specs: GebetaNavTransitionSpecs,
-    delayed: Boolean
-): EnterTransition = fadeIn(
-    animationSpec = if (delayed) specs.fadeThroughEnterEffects else specs.defaultEffects
-) + scaleIn(
-    initialScale = 0.98f,
-    animationSpec = specs.fastSpatial
-)
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isPoppingSharedCardDetail(): Boolean =
+    initialState.destination.route.isSharedCardDetailRoute() &&
+        initialState.destination.route != targetState.destination.route
 
-private fun predictivePopDirection(swipeEdge: Int): AnimatedContentTransitionScope.SlideDirection =
-    if (swipeEdge == BackEventCompat.EDGE_LEFT) {
-        AnimatedContentTransitionScope.SlideDirection.End
-    } else {
-        AnimatedContentTransitionScope.SlideDirection.Start
-    }
+private fun String?.isSharedCardDetailRoute(): Boolean = when (this) {
+    Screen.Detail.route,
+    Screen.CryptoExchangeDetail.route -> true
+    else -> false
+}
+
+private fun fadeThroughEnter(specs: GebetaNavTransitionSpecs): EnterTransition =
+    fadeIn(animationSpec = specs.fadeThroughEnterEffects) + scaleIn(
+        initialScale = 0.98f,
+        animationSpec = specs.fastSpatial
+    )
