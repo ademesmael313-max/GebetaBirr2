@@ -111,7 +111,7 @@ class PropFirmAnalyticsTest {
         assertTrue(pending.isPendingPayoutReview)
         assertFalse(pending.countsTowardFinancialTotals)
         val insights = PropFirmAnalytics.insights(accounts = emptyList(), payments = listOf(pending))
-        assertEquals(0.0, insights.payoutsUsd, 0.01)
+        assertEquals(0.0, insights.firms.sumOf { it.payoutsUsd }, 0.01)
         assertTrue(insights.firms.isEmpty())
         assertTrue(PropFirmAnalytics.equityCurve(listOf(pending)).isEmpty())
         assertTrue(PropFirmAnalytics.spending(listOf(pending)).months.isEmpty())
