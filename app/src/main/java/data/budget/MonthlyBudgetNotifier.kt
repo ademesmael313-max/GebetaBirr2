@@ -40,7 +40,8 @@ class MonthlyBudgetNotifier @Inject constructor(
         if (!preferences.claimMonthlyBudgetAlert(
                 providerCode = providerKey,
                 monthStartEpochMillis = state.monthStartEpochMillis,
-                threshold = progress.threshold
+                threshold = progress.threshold,
+                calendarSystem = state.calendarSystem
             )
         ) return
 

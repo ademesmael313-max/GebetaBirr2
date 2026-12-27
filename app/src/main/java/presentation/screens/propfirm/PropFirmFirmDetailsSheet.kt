@@ -34,14 +34,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.data.registry.PropFirmRegistry
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
+import com.gebetabirr.ethiopia.util.DateUtils
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.PropFirmCertificate
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentKind
 import com.gebetabirr.ethiopia.presentation.components.GebetaPrivacyBalanceText
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 @Composable
@@ -230,6 +232,8 @@ private fun DetailMoneyRow(
 
 @Composable
 private fun FirmPaymentDetailRow(payment: PropFirmPayment, isHidden: Boolean) {
+    val calendarSystem = LocalCalendarSystem.current
+    val calendarLocale = LocalCalendarLocale.current
     val title = when (payment.kind) {
         PropFirmPaymentKind.PURCHASE -> stringResource(R.string.prop_firm_bought)
         PropFirmPaymentKind.RESET -> stringResource(R.string.prop_firm_reset)
@@ -259,7 +263,7 @@ private fun FirmPaymentDetailRow(payment: PropFirmPayment, isHidden: Boolean) {
         else -> null
     }
     val paymentMeta = buildString {
-        append(formatFirmDate(payment.occurredAt))
+        append(formatFirmDate(payment.occurredAt, calendarSystem, calendarLocale))
         paymentStatus?.let { append(" · ").append(it) }
     }
 
@@ -301,11 +305,13 @@ private fun FirmPaymentDetailRow(payment: PropFirmPayment, isHidden: Boolean) {
 
 @Composable
 private fun FirmEventDetailRow(event: PropFirmEvent) {
+    val calendarSystem = LocalCalendarSystem.current
+    val calendarLocale = LocalCalendarLocale.current
     val accountLabel = event.accountRef?.let {
         stringResource(R.string.prop_firm_account_ref, it)
     }
     val eventMeta = buildString {
-        append(formatFirmDate(event.occurredAt))
+        append(formatFirmDate(event.occurredAt, calendarSystem, calendarLocale))
         accountLabel?.let { append(" · ").append(it) }
     }
     Card(
@@ -359,6 +365,8 @@ private fun FirmCertificateRow(
     onOpen: () -> Unit,
     onRemove: () -> Unit
 ) {
+    val calendarSystem = LocalCalendarSystem.current
+    val calendarLocale = LocalCalendarLocale.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -381,7 +389,7 @@ private fun FirmCertificateRow(
                         maxLines = 2
                     )
                     Text(
-                        "${certificate.mimeType} · ${formatFirmDate(certificate.importedAt)}",
+                        "${certificate.mimeType} · ${formatFirmDate(certificate.importedAt, calendarSystem, calendarLocale)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -418,5 +426,8 @@ private fun DetailEmptyText(stringRes: Int) {
     )
 }
 
-private fun formatFirmDate(epochMs: Long): String =
-    SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(epochMs))
+private fun formatFirmDate(
+    epochMs: Long,
+    calendarSystem: CalendarSystem,
+    locale: Locale
+): String = DateUtils.formatLongDate(epochMs, calendarSystem, locale)

@@ -17,7 +17,9 @@ import com.gebetabirr.ethiopia.data.local.entity.BackupPreferenceEntity
 import com.gebetabirr.ethiopia.data.backup.isValidPositiveBudget
 import com.gebetabirr.ethiopia.data.registry.BankRegistry
 import com.gebetabirr.ethiopia.domain.model.BudgetThreshold
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.MonthlyBudgetTargets
+import com.gebetabirr.ethiopia.domain.util.CalendarPeriodUtils
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -50,6 +52,7 @@ class UserPreferences @Inject constructor(
         val BALANCES_HIDDEN = booleanPreferencesKey("balances_hidden")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
+        val CALENDAR_SYSTEM = stringPreferencesKey("calendar_system")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         // PIN_CODE is retained only as a private, one-time legacy migration key.
         val PIN_CODE = stringPreferencesKey("pin_code")
@@ -168,6 +171,10 @@ class UserPreferences @Inject constructor(
 
     val languageCode: Flow<String> = context.dataStore.data.map {
         it[Keys.LANGUAGE_CODE] ?: "en"
+    }
+
+    val calendarSystem: Flow<CalendarSystem> = context.dataStore.data.map {
+        CalendarSystem.fromPreference(it[Keys.CALENDAR_SYSTEM])
     }
 
     val isAppLockEnabled: Flow<Boolean> = context.dataStore.data.map {
@@ -384,6 +391,10 @@ class UserPreferences @Inject constructor(
         context.dataStore.edit { it[Keys.LANGUAGE_CODE] = code }
     }
 
+    suspend fun setCalendarSystem(calendarSystem: CalendarSystem) {
+        context.dataStore.edit { it[Keys.CALENDAR_SYSTEM] = calendarSystem.preferenceValue }
+    }
+
     suspend fun setAppLockEnabled(enabled: Boolean) {
         pinSecurityManager.setAppLockEnabled(enabled)
     }
@@ -455,18 +466,26 @@ class UserPreferences @Inject constructor(
     suspend fun claimMonthlyBudgetAlert(
         providerCode: String,
         monthStartEpochMillis: Long,
-        threshold: BudgetThreshold
+        threshold: BudgetThreshold,
+        calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN,
+        atEpochMillis: Long = System.currentTimeMillis()
     ): Boolean {
-        val key = booleanPreferencesKey(
-            "${Keys.MONTHLY_BUDGET_ALERT_PREFIX}${providerCode.trim().uppercase(Locale.ROOT)}_" +
-                "${monthStartEpochMillis}_${threshold.name}"
-        )
+        // Keep the exact pre-calendar key for upgrades, and claim both active calendar periods so
+        // switching calendars cannot create a second warning for the same ongoing spending month.
+        val periodStarts = CalendarPeriodUtils.budgetMonthStartAliases(atEpochMillis) +
+            CalendarPeriodUtils.budgetMonthPeriod(atEpochMillis, calendarSystem).startEpochMillis +
+            monthStartEpochMillis
+        val provider = providerCode.trim().uppercase(Locale.ROOT)
+        val keys = periodStarts.map { start ->
+            booleanPreferencesKey(
+                "${Keys.MONTHLY_BUDGET_ALERT_PREFIX}${provider}_${start}_${threshold.name}"
+            )
+        }
         var claimed = false
         context.dataStore.edit { preferences ->
-            if (preferences[key] != true) {
-                preferences[key] = true
-                claimed = true
-            }
+            val alreadyClaimed = keys.any { preferences[it] == true }
+            keys.forEach { preferences[it] = true }
+            claimed = !alreadyClaimed
         }
         return claimed
     }

@@ -1,11 +1,11 @@
 package com.gebetabirr.ethiopia.domain.util
 
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.MonthlyCategoryBreakdownItem
 import com.gebetabirr.ethiopia.domain.model.TransactionCategoryIds
 import com.gebetabirr.ethiopia.domain.model.TransactionType
-import java.util.Calendar
 
 /** Pure, local-ledger-only calculation for current-month category spending. */
 object MonthlyCategoryBreakdownCalculator {
@@ -13,19 +13,12 @@ object MonthlyCategoryBreakdownCalculator {
     fun calculate(
         transactions: List<BankTransaction>,
         customTags: List<CustomTransactionTag> = emptyList(),
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN
     ): List<MonthlyCategoryBreakdownItem> {
-        val monthCalendar = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val monthStart = monthCalendar.timeInMillis
-        monthCalendar.add(Calendar.MONTH, 1)
-        val nextMonthStart = monthCalendar.timeInMillis
+        val budgetPeriod = CalendarPeriodUtils.budgetMonthPeriod(now, calendarSystem)
+        val monthStart = budgetPeriod.startEpochMillis
+        val nextMonthStart = budgetPeriod.endEpochMillis
         val internalTransferIds = FinancialInsights.internalTransferIds(transactions)
         val customNames = customTags.associate { it.id to it.name }
 

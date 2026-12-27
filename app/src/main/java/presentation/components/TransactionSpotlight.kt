@@ -18,6 +18,8 @@ import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
 import com.gebetabirr.ethiopia.presentation.theme.DebitRed
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import com.gebetabirr.ethiopia.util.DateUtils
 import androidx.compose.ui.res.stringResource
@@ -86,7 +88,11 @@ internal fun TransactionSpotlight(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = DateUtils.formatDateTime(timestamp),
+                text = DateUtils.formatDateTime(
+                    timestamp,
+                    LocalCalendarSystem.current,
+                    LocalCalendarLocale.current
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

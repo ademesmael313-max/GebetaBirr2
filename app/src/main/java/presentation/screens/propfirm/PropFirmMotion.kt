@@ -75,12 +75,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.util.PropFirmEquityPoint
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
+import com.gebetabirr.ethiopia.util.DateUtils
 import com.gebetabirr.ethiopia.domain.util.PropFirmSpending
 import com.gebetabirr.ethiopia.presentation.components.GebetaCipherBalance
 import kotlinx.coroutines.delay
-import java.text.DateFormat
 import java.text.NumberFormat
-import java.util.Date
 import java.util.Locale
 
 /**
@@ -669,11 +670,13 @@ private fun pointIndexAt(x: Float, width: Int, pointCount: Int, insetPx: Float):
     return (fraction * (pointCount - 1)).toInt().coerceIn(0, pointCount - 1)
 }
 
+@Composable
 private fun formatEquityDate(epochMillis: Long): String =
-    DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(Date(epochMillis))
+    DateUtils.formatLongDate(epochMillis, LocalCalendarSystem.current, LocalCalendarLocale.current)
 
+@Composable
 private fun formatSpendingMonth(epochMillis: Long): String =
-    java.text.SimpleDateFormat("MMM yy", Locale.getDefault()).format(Date(epochMillis))
+    DateUtils.getMonthYearLabel(epochMillis, LocalCalendarSystem.current, LocalCalendarLocale.current)
 
 private fun motionMoneyText(value: Double, signed: Boolean = false): String {
     val format = NumberFormat.getNumberInstance(Locale.US)

@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.MonthlyCategoryBreakdownItem
 import com.gebetabirr.ethiopia.domain.model.InternalTransferSuggestion
 import com.gebetabirr.ethiopia.domain.model.TransactionCategoryIds
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.util.MonthlyCategoryBreakdownCalculator
+import com.gebetabirr.ethiopia.domain.util.calendarMonthBoundaryTicks
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import com.gebetabirr.ethiopia.domain.util.InternalTransferMatcher
@@ -20,9 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
-import java.util.Calendar
 import javax.inject.Inject
 
 data class TransactionsUiState(
@@ -46,7 +46,8 @@ data class TransactionsUiState(
 private data class TransactionsLedgerSnapshot(
     val transactions: List<BankTransaction>,
     val customTags: List<CustomTransactionTag>,
-    val isBalanceHidden: Boolean
+    val isBalanceHidden: Boolean,
+    val calendarSystem: CalendarSystem
 )
 
 @HiltViewModel
@@ -64,9 +65,10 @@ class TransactionsViewModel @Inject constructor(
                 repository.getAllTransactions(),
                 repository.observeCustomTransactionTags(),
                 preferences.areBalancesHidden,
-                monthBoundaryTicks()
-            ) { transactions, customTags, hidden, _ ->
-                TransactionsLedgerSnapshot(transactions, customTags, hidden)
+                preferences.calendarSystem,
+                calendarMonthBoundaryTicks(preferences.calendarSystem, budgetPeriods = true)
+            ) { transactions, customTags, hidden, calendarSystem, _ ->
+                TransactionsLedgerSnapshot(transactions, customTags, hidden, calendarSystem)
             }.collect { snapshot ->
                 val currentFilter = _uiState.value.categoryFilter
                 val validCustomTagIds = snapshot.customTags.mapTo(mutableSetOf()) { it.id }
@@ -84,7 +86,8 @@ class TransactionsViewModel @Inject constructor(
                     customTags = snapshot.customTags,
                     monthlyCategoryBreakdown = MonthlyCategoryBreakdownCalculator.calculate(
                         transactions = snapshot.transactions,
-                        customTags = snapshot.customTags
+                        customTags = snapshot.customTags,
+                        calendarSystem = snapshot.calendarSystem
                     ),
                     internalTransferIds = FinancialInsights.internalTransferIds(snapshot.transactions),
                     transferSuggestions = InternalTransferMatcher.suggestPairs(snapshot.transactions),
@@ -235,22 +238,6 @@ class TransactionsViewModel @Inject constructor(
         }
 
         _uiState.value = state.copy(filteredTransactions = filtered)
-    }
-
-    private fun monthBoundaryTicks(): Flow<Unit> = flow {
-        while (true) {
-            emit(Unit)
-            val nextMonthStart = Calendar.getInstance().apply {
-                timeInMillis = System.currentTimeMillis()
-                set(Calendar.DAY_OF_MONTH, 1)
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-                add(Calendar.MONTH, 1)
-            }.timeInMillis
-            delay((nextMonthStart - System.currentTimeMillis()).coerceAtLeast(1L))
-        }
     }
 
     private companion object {

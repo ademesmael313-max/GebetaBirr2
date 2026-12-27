@@ -80,6 +80,8 @@ import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.presentation.theme.GebetaBirrTheme
 import com.gebetabirr.ethiopia.presentation.theme.LocalGebetaMotionScheme
 import com.gebetabirr.ethiopia.util.CurrencyUtils
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
 import com.gebetabirr.ethiopia.util.DateUtils
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -563,7 +565,11 @@ private fun SmsReviewCardFace(
             ?: BankRegistry.findBySender(item.sender)
     }
     val providerName = bankInfo?.name ?: item.sender
-    val receivedTime = DateUtils.formatDateTime(item.timestamp)
+    val receivedTime = DateUtils.formatDateTime(
+        item.timestamp,
+        LocalCalendarSystem.current,
+        LocalCalendarLocale.current
+    )
     val accountMask = remember(item.body) { extractAccountMask(item.body) }
     val amount = item.suggestedAmount?.takeIf { it.isFinite() && it > 0.0 }
     val directionLabel = when (item.suggestedType) {

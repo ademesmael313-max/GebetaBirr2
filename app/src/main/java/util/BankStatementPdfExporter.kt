@@ -12,14 +12,13 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.BankAccount
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.BankCategory
 import com.gebetabirr.ethiopia.domain.model.BankInfo
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import kotlin.math.min
 
@@ -36,7 +35,9 @@ object BankStatementPdfExporter {
         uri: Uri,
         bankInfo: BankInfo,
         account: BankAccount,
-        transactions: List<BankTransaction>
+        transactions: List<BankTransaction>,
+        calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN,
+        locale: Locale = Locale.getDefault()
     ) {
         val document = PdfDocument()
         val logo = BitmapFactory.decodeResource(context.resources, bankInfo.logoResId)
@@ -52,12 +53,12 @@ object BankStatementPdfExporter {
                 )
                 val canvas = page.canvas
                 val compactHeader = pageNumber > 1
-                drawHeader(canvas, context, bankInfo, account, createdAt, logo, compactHeader)
+                drawHeader(canvas, context, bankInfo, account, createdAt, logo, compactHeader, calendarSystem, locale)
 
                 var tableTop = if (compactHeader) 126f else 294f
                 if (!compactHeader) {
                     drawSummary(canvas, context, bankInfo, account, orderedTransactions)
-                    drawPeriod(canvas, context, orderedTransactions)
+                    drawPeriod(canvas, context, orderedTransactions, calendarSystem, locale)
                 } else {
                     drawText(
                         canvas,
@@ -90,7 +91,9 @@ object BankStatementPdfExporter {
                             context,
                             orderedTransactions[nextTransaction],
                             nextTransaction,
-                            tableTop
+                            tableTop,
+                            calendarSystem,
+                            locale
                         )
                         nextTransaction += 1
                         tableTop += ROW_HEIGHT
@@ -118,7 +121,9 @@ object BankStatementPdfExporter {
         account: BankAccount,
         createdAt: Long,
         logo: Bitmap?,
-        compact: Boolean
+        compact: Boolean,
+        calendarSystem: CalendarSystem,
+        locale: Locale
     ) {
         val brand = parseColor(bankInfo.brandColorHex, NAVY)
         val headerHeight = if (compact) 96f else 152f
@@ -143,7 +148,7 @@ object BankStatementPdfExporter {
         drawText(canvas, "${context.getString(R.string.statement_account)}: ${account.accountMask}", 132f, 111f, 10f, LIGHT_TEXT)
         drawText(
             canvas,
-            "${context.getString(R.string.statement_generated)} ${formatDateTime(createdAt)}",
+            "${context.getString(R.string.statement_generated)} ${formatDateTime(createdAt, calendarSystem, locale)}",
             132f,
             132f,
             8.5f,
@@ -219,15 +224,21 @@ object BankStatementPdfExporter {
         }
     }
 
-    private fun drawPeriod(canvas: Canvas, context: Context, transactions: List<BankTransaction>) {
+    private fun drawPeriod(
+        canvas: Canvas,
+        context: Context,
+        transactions: List<BankTransaction>,
+        calendarSystem: CalendarSystem,
+        locale: Locale
+    ) {
         val ordered = transactions.sortedBy { it.timestamp }
         val period = if (ordered.isEmpty()) {
             context.getString(R.string.statement_no_period)
         } else {
             context.getString(
                 R.string.statement_period_range,
-                DateUtils.formatDate(ordered.first().timestamp),
-                DateUtils.formatDate(ordered.last().timestamp)
+                DateUtils.formatLongDate(ordered.first().timestamp, calendarSystem, locale),
+                DateUtils.formatLongDate(ordered.last().timestamp, calendarSystem, locale)
             )
         }
         drawText(
@@ -264,7 +275,9 @@ object BankStatementPdfExporter {
         context: Context,
         transaction: BankTransaction,
         index: Int,
-        top: Float
+        top: Float,
+        calendarSystem: CalendarSystem,
+        locale: Locale
     ) {
         if (index % 2 == 1) {
             canvas.drawRect(LEFT, top, RIGHT, top + ROW_HEIGHT, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ROW_ALT })
@@ -283,7 +296,14 @@ object BankStatementPdfExporter {
             .replace('\r', ' ')
         val counterparty = transaction.counterpartyName ?: transaction.counterpartyMask.orEmpty()
 
-        drawText(canvas, formatShortDate(transaction.timestamp), DATE_X, top + 24f, 8f, NAVY)
+        drawText(
+            canvas,
+            DateUtils.formatShortDate(transaction.timestamp, calendarSystem, locale),
+            DATE_X,
+            top + 24f,
+            8f,
+            NAVY
+        )
         drawText(canvas, fitText(description, DESCRIPTION_WIDTH, 8.5f), DESCRIPTION_X, top + 18f, 8.5f, NAVY, true)
         if (counterparty.isNotBlank()) {
             drawText(canvas, fitText(counterparty, DESCRIPTION_WIDTH, 7.5f), DESCRIPTION_X, top + 31f, 7.5f, MUTED)
@@ -352,11 +372,11 @@ object BankStatementPdfExporter {
         return text.substring(0, end).trimEnd() + ellipsis
     }
 
-    private fun formatDateTime(timestamp: Long): String =
-        SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(timestamp))
-
-    private fun formatShortDate(timestamp: Long): String =
-        SimpleDateFormat("dd MMM yy", Locale.getDefault()).format(Date(timestamp))
+    private fun formatDateTime(
+        timestamp: Long,
+        calendarSystem: CalendarSystem,
+        locale: Locale
+    ): String = DateUtils.formatLongDateTime(timestamp, calendarSystem, locale)
 
     private fun parseColor(color: String, fallback: Int): Int = try {
         Color.parseColor(color)

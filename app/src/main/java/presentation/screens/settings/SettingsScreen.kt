@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContactMail
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OpenInNew
@@ -107,6 +108,7 @@ import com.gebetabirr.ethiopia.data.backup.BackupPreview
 import com.gebetabirr.ethiopia.data.backup.BackupRestoreMode
 import com.gebetabirr.ethiopia.data.backup.InvalidBackupFileException
 import com.gebetabirr.ethiopia.data.backup.UnsupportedBackupVersionException
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.presentation.components.ExportUiState
 import com.gebetabirr.ethiopia.presentation.components.GebetaExportStatusButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
@@ -142,6 +144,7 @@ fun SettingsScreen(
     val context = LocalContext.current
 
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showCalendarDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showContactDialog by remember { mutableStateOf(false) }
     var showPinSetupDialog by remember { mutableStateOf(false) }
@@ -449,6 +452,18 @@ fun SettingsScreen(
                         SettingsLanguageSelector(
                             languageTag = state.languageCode,
                             onLanguageSelected = viewModel::setLanguageCode
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.DateRange,
+                            title = stringResource(R.string.calendar_system),
+                            subtitle = stringResource(
+                                if (state.calendarSystem == CalendarSystem.ETHIOPIAN) {
+                                    R.string.calendar_ethiopian
+                                } else {
+                                    R.string.calendar_gregorian
+                                }
+                            ),
+                            onClick = { showCalendarDialog = true }
                         )
                     }
                 }
@@ -889,6 +904,48 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) { Text("OK") }
+            }
+        )
+    }
+
+    if (showCalendarDialog) {
+        AlertDialog(
+            onDismissRequest = { showCalendarDialog = false },
+            title = { Text(stringResource(R.string.calendar_system)) },
+            text = {
+                Column {
+                    listOf(
+                        CalendarSystem.GREGORIAN to stringResource(R.string.calendar_gregorian),
+                        CalendarSystem.ETHIOPIAN to stringResource(R.string.calendar_ethiopian)
+                    ).forEach { (calendarSystem, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .pressScaleClickable(
+                                    role = Role.Button,
+                                    onClick = {
+                                        viewModel.setCalendarSystem(calendarSystem)
+                                        showCalendarDialog = false
+                                    }
+                                )
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = state.calendarSystem == calendarSystem,
+                                onClick = {
+                                    viewModel.setCalendarSystem(calendarSystem)
+                                    showCalendarDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCalendarDialog = false }) { Text("OK") }
             }
         )
     }

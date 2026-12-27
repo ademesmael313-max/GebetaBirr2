@@ -9,6 +9,7 @@ import com.gebetabirr.ethiopia.presentation.components.TakeoutImportUiState
 import com.gebetabirr.ethiopia.data.propfirm.GmailTakeoutReader
 import com.gebetabirr.ethiopia.data.propfirm.PropFirmImportResult
 import com.gebetabirr.ethiopia.data.propfirm.PropFirmImporter
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
 import com.gebetabirr.ethiopia.domain.model.PropFirmCertificate
@@ -58,6 +59,7 @@ data class PropFirmUiState(
     val equityCurve: List<PropFirmEquityPoint> = emptyList(),
     val payoutWindows: List<PropFirmPayoutWindow> = emptyList(),
     val spending: PropFirmSpending = PropFirmSpending(),
+    val calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN,
     val importPhase: PropFirmImportPhase = PropFirmImportPhase.IDLE,
     /** Null until a cleanup action has completed; then contains the number of email keys removed. */
     val lastCleanupCount: Int? = null,
@@ -198,7 +200,8 @@ class PropFirmViewModel @Inject constructor(
                 repository.observeSummary(),
                 repository.observeInsights(),
                 prefs.areBalancesHidden,
-                repository.observeCertificates()
+                repository.observeCertificates(),
+                prefs.calendarSystem
             ) { values ->
                 @Suppress("UNCHECKED_CAST")
                 val consent = values[0] as Boolean
@@ -210,6 +213,7 @@ class PropFirmViewModel @Inject constructor(
                 val insights = values[6] as PropFirmInsights
                 val balancesHidden = values[7] as Boolean
                 val certificates = values[8] as List<PropFirmCertificate>
+                val calendarSystem = values[9] as CalendarSystem
                 _uiState.value.copy(
                     consentGranted = consent,
                     lastImportAt = lastImport,
@@ -222,7 +226,8 @@ class PropFirmViewModel @Inject constructor(
                     insights = insights,
                     equityCurve = PropFirmAnalytics.equityCurve(payments),
                     payoutWindows = PropFirmAnalytics.payoutWindows(accounts, payments),
-                    spending = PropFirmAnalytics.spending(payments)
+                    spending = PropFirmAnalytics.spending(payments, calendarSystem),
+                    calendarSystem = calendarSystem
                 )
             }.collect { _uiState.value = it }
         }

@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.CryptoExchange
 import com.gebetabirr.ethiopia.domain.model.CryptoTransaction
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
 import com.gebetabirr.ethiopia.util.DateUtils
 
 @Composable
@@ -115,7 +117,11 @@ fun CryptoTransactionCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        DateUtils.formatDateTime(transaction.timestampEpochMs),
+                        DateUtils.formatDateTime(
+                            transaction.timestampEpochMs,
+                            LocalCalendarSystem.current,
+                            LocalCalendarLocale.current
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

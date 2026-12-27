@@ -2,6 +2,7 @@ package com.gebetabirr.ethiopia.domain.util
 
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.BudgetThreshold
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.MonthlyBudgetTargets
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import org.junit.Assert.assertEquals
@@ -137,6 +138,29 @@ class MonthlyBudgetCalculatorTest {
         assertEquals(112, farExceeded.percentage)
         assertEquals(1f, farExceeded.progressFraction, 0.001f)
         assertTrue((farExceeded.remainingEtb ?: 0.0) < 0.0)
+    }
+
+    @Test
+    fun `Ethiopian budget month includes Pagume spending in Nehase`() {
+        val nehaseStart = CalendarPeriodUtils.localMidnightEpochMillis(GregorianDate(2023, 8, 7))
+        val beforeNehase = CalendarPeriodUtils.localMidnightEpochMillis(GregorianDate(2023, 8, 6))
+        val pagumeSix = CalendarPeriodUtils.localMidnightEpochMillis(GregorianDate(2023, 9, 11))
+        val nextMeskerem = CalendarPeriodUtils.localMidnightEpochMillis(GregorianDate(2023, 9, 12))
+        val state = MonthlyBudgetCalculator.calculate(
+            transactions = listOf(
+                transaction(1, "CBE", TransactionType.DEBIT, 400.0, beforeNehase),
+                transaction(2, "CBE", TransactionType.DEBIT, 40.0, nehaseStart),
+                transaction(3, "CBE", TransactionType.DEBIT, 60.0, pagumeSix),
+                transaction(4, "CBE", TransactionType.DEBIT, 500.0, nextMeskerem)
+            ),
+            targets = MonthlyBudgetTargets(overallLimitEtb = 500.0),
+            now = pagumeSix,
+            calendarSystem = CalendarSystem.ETHIOPIAN
+        )
+
+        assertEquals(100.0, state.overall.spentEtb, 0.001)
+        assertEquals(nehaseStart, state.monthStartEpochMillis)
+        assertEquals(CalendarSystem.ETHIOPIAN, state.calendarSystem)
     }
 
     @Test

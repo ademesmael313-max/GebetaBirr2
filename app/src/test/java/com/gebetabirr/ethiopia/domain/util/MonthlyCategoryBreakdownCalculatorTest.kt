@@ -1,6 +1,7 @@
 package com.gebetabirr.ethiopia.domain.util
 
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.TransactionCategoryIds
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -87,6 +88,27 @@ class MonthlyCategoryBreakdownCalculatorTest {
         assertEquals(1, items.size)
         assertEquals(TransactionCategoryIds.OTHER, items.single().categoryId)
         assertEquals(100.0, items.single().totalEtb, 0.001)
+    }
+
+    @Test
+    fun `Ethiopian category month includes Pagume in Nehase`() {
+        val nehaseStart = CalendarPeriodUtils.localMidnightEpochMillis(GregorianDate(2023, 8, 7))
+        val beforeNehase = CalendarPeriodUtils.localMidnightEpochMillis(GregorianDate(2023, 8, 6))
+        val pagumeSix = CalendarPeriodUtils.localMidnightEpochMillis(GregorianDate(2023, 9, 11))
+        val nextMeskerem = CalendarPeriodUtils.localMidnightEpochMillis(GregorianDate(2023, 9, 12))
+        val items = MonthlyCategoryBreakdownCalculator.calculate(
+            transactions = listOf(
+                transaction(1, TransactionType.DEBIT, 400.0, beforeNehase, TransactionCategoryIds.FOOD),
+                transaction(2, TransactionType.DEBIT, 40.0, nehaseStart, TransactionCategoryIds.FOOD),
+                transaction(3, TransactionType.DEBIT, 60.0, pagumeSix, TransactionCategoryIds.TRANSPORT),
+                transaction(4, TransactionType.DEBIT, 500.0, nextMeskerem, TransactionCategoryIds.FOOD)
+            ),
+            now = pagumeSix,
+            calendarSystem = CalendarSystem.ETHIOPIAN
+        )
+
+        assertEquals(100.0, items.sumOf { it.totalEtb }, 0.001)
+        assertEquals(60.0, items.single { it.categoryId == TransactionCategoryIds.TRANSPORT }.totalEtb, 0.001)
     }
 
     @Test

@@ -59,6 +59,8 @@ import com.gebetabirr.ethiopia.presentation.theme.CreditGreen
 import com.gebetabirr.ethiopia.presentation.theme.DebitRed
 import com.gebetabirr.ethiopia.presentation.theme.fastSpatial
 import com.gebetabirr.ethiopia.presentation.theme.isGebetaMotionEnabled
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarLocale
+import com.gebetabirr.ethiopia.presentation.calendar.LocalCalendarSystem
 import com.gebetabirr.ethiopia.util.CurrencyUtils
 import com.gebetabirr.ethiopia.util.DateUtils
 import kotlinx.coroutines.delay
@@ -469,7 +471,11 @@ fun TransactionItem(
                         )
                     }
                     Text(
-                        text = DateUtils.formatDateTime(transaction.timestamp),
+                        text = DateUtils.formatDateTime(
+                            transaction.timestamp,
+                            LocalCalendarSystem.current,
+                            LocalCalendarLocale.current
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

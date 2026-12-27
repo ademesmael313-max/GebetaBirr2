@@ -7,6 +7,7 @@ import android.graphics.Color
 import com.gebetabirr.ethiopia.R
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankCategory
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.BankInfo
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.TransactionType
@@ -14,8 +15,6 @@ import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import java.io.IOException
 import java.math.BigDecimal
 import java.nio.charset.StandardCharsets
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -29,7 +28,9 @@ object BankStatementExcelExporter {
         uri: Uri,
         bankInfo: BankInfo,
         account: BankAccount,
-        transactions: List<BankTransaction>
+        transactions: List<BankTransaction>,
+        calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN,
+        locale: Locale = Locale.getDefault()
     ) {
         val logoBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeResource(context.resources, bankInfo.logoResId, logoBounds)
@@ -43,8 +44,8 @@ object BankStatementExcelExporter {
         } else {
             context.getString(
                 R.string.statement_period_range,
-                formatDate(orderedTransactions.first().timestamp),
-                formatDate(orderedTransactions.last().timestamp)
+                DateUtils.formatLongDate(orderedTransactions.first().timestamp, calendarSystem, locale),
+                DateUtils.formatLongDate(orderedTransactions.last().timestamp, calendarSystem, locale)
             )
         }
         val internalTransferIds = FinancialInsights.internalTransferIds(orderedTransactions)
@@ -66,7 +67,18 @@ object BankStatementExcelExporter {
             zip.addXml("xl/styles.xml", stylesXml(accentFillHex))
             zip.addXml(
                 "xl/worksheets/sheet1.xml",
-                worksheetXml(context, bankInfo, account, orderedTransactions, generatedAt, period, creditTotal, debitTotal)
+                worksheetXml(
+                    context,
+                    bankInfo,
+                    account,
+                    orderedTransactions,
+                    generatedAt,
+                    period,
+                    creditTotal,
+                    debitTotal,
+                    calendarSystem,
+                    locale
+                )
             )
             zip.addXml("xl/worksheets/_rels/sheet1.xml.rels", worksheetRelationshipsXml())
             zip.addXml("xl/drawings/drawing1.xml", drawingXml(logoDimensions.first, logoDimensions.second))
@@ -85,7 +97,9 @@ object BankStatementExcelExporter {
         generatedAt: Long,
         period: String,
         creditTotal: Double,
-        debitTotal: Double
+        debitTotal: Double,
+        calendarSystem: CalendarSystem,
+        locale: Locale
     ): String {
         val rows = mutableListOf<String>()
         val documentTitle = context.getString(
@@ -117,7 +131,7 @@ object BankStatementExcelExporter {
             5,
             listOf(
                 inlineCell("A5", context.getString(R.string.statement_generated), 2),
-                inlineCell("B5", formatDateTime(generatedAt), 3)
+                inlineCell("B5", DateUtils.formatYearFirstDateTime(generatedAt, calendarSystem, locale), 3)
             )
         )
         rows += row(
@@ -160,7 +174,11 @@ object BankStatementExcelExporter {
                 val amountStyle = if (isCredit) 6 else 7
                 val description = transaction.description.ifBlank { transaction.smsBody }
                 val cells = listOf(
-                    inlineCell("A$rowNumber", formatTransactionDate(transaction.timestamp), 0),
+                    inlineCell(
+                        "A$rowNumber",
+                        DateUtils.formatYearFirstDateTime(transaction.timestamp, calendarSystem, locale),
+                        0
+                    ),
                     inlineCell("B$rowNumber", description, 11),
                     inlineCell("C$rowNumber", transaction.counterpartyName ?: transaction.counterpartyMask.orEmpty(), 11),
                     inlineCell("D$rowNumber", type, if (isCredit) 6 else 7),
@@ -319,15 +337,6 @@ object BankStatementExcelExporter {
         }
         return result.toString()
     }
-
-    private fun formatDate(timestamp: Long): String =
-        SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(timestamp))
-
-    private fun formatDateTime(timestamp: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))
-
-    private fun formatTransactionDate(timestamp: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(timestamp))
 
     private fun lightenedBrandHex(value: String): String = try {
         val color = Color.parseColor(value)

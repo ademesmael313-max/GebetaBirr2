@@ -6,11 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.gebetabirr.ethiopia.data.local.datastore.UserPreferences
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
+import com.gebetabirr.ethiopia.domain.util.CalendarPeriodUtils
 import com.gebetabirr.ethiopia.domain.util.FinancialInsights
 import com.gebetabirr.ethiopia.domain.util.InternalTransferMatcher
+import com.gebetabirr.ethiopia.domain.util.calendarMonthBoundaryTicks
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +22,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.Calendar
 import javax.inject.Inject
 
 data class DetailUiState(
@@ -31,7 +33,8 @@ data class DetailUiState(
     val linkedPeerProviderCodes: Map<Long, String> = emptyMap(),
     val monthCredit: Double = 0.0,
     val monthDebit: Double = 0.0,
-    val hidden: Boolean = false
+    val hidden: Boolean = false,
+    val calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN
 )
 
 @HiltViewModel
@@ -59,22 +62,28 @@ class BankDetailViewModel @Inject constructor(
                 repository.getTransactionsByBank(bankCode),
                 repository.getAllTransactions(),
                 repository.observeCustomTransactionTags(),
-                prefs.areBalancesHidden
-            ) { accounts, transactions, allTransactions, customTags, hidden ->
+                prefs.areBalancesHidden,
+                prefs.calendarSystem,
+                calendarMonthBoundaryTicks(prefs.calendarSystem, budgetPeriods = false)
+            ) { values ->
+                @Suppress("UNCHECKED_CAST")
+                val accounts = values[0] as List<BankAccount>
+                @Suppress("UNCHECKED_CAST")
+                val transactions = values[1] as List<BankTransaction>
+                @Suppress("UNCHECKED_CAST")
+                val allTransactions = values[2] as List<BankTransaction>
+                @Suppress("UNCHECKED_CAST")
+                val customTags = values[3] as List<CustomTransactionTag>
+                val hidden = values[4] as Boolean
+                val calendarSystem = values[5] as CalendarSystem
                 val internalTransferIds = FinancialInsights.internalTransferIds(allTransactions)
-                val cal = Calendar.getInstance()
-                cal.set(Calendar.DAY_OF_MONTH, 1)
-                cal.set(Calendar.HOUR_OF_DAY, 0)
-                cal.set(Calendar.MINUTE, 0)
-                cal.set(Calendar.SECOND, 0)
-                cal.set(Calendar.MILLISECOND, 0)
-                val monthStart = cal.timeInMillis
-                cal.add(Calendar.MONTH, 1)
-                val nextMonthStart = cal.timeInMillis
-
+                val monthPeriod = CalendarPeriodUtils.displayMonthPeriod(
+                    System.currentTimeMillis(),
+                    calendarSystem
+                )
                 val monthTxs = transactions.filter {
-                    it.timestamp >= monthStart &&
-                        it.timestamp < nextMonthStart &&
+                    it.timestamp >= monthPeriod.startEpochMillis &&
+                        it.timestamp < monthPeriod.endEpochMillis &&
                         it.id !in internalTransferIds
                 }
                 val credit = monthTxs.filter { it.type == TransactionType.CREDIT }.sumOf { it.amount }
@@ -92,7 +101,8 @@ class BankDetailViewModel @Inject constructor(
                         InternalTransferMatcher.linkedPeerProviderCodes(allTransactions),
                     monthCredit = credit,
                     monthDebit = debit,
-                    hidden = hidden
+                    hidden = hidden,
+                    calendarSystem = calendarSystem
                 )
             }.collect { _uiState.value = it }
         }

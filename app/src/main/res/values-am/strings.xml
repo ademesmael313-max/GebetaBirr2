@@ -355,6 +355,9 @@
     <string name="theme_light">ብርሃን</string>
     <string name="theme_dark">ጨለማ</string>
     <string name="language">ቋንቋ</string>
+    <string name="calendar_system">የቀን አቆጣጠር</string>
+    <string name="calendar_gregorian">ጎርጎርያን</string>
+    <string name="calendar_ethiopian">ኢትዮጵያዊ</string>
     <string name="language_english_code">EN</string>
     <string name="language_english_name">English</string>
     <string name="language_amharic_code">አማ</string>
