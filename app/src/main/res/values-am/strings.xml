@@ -825,4 +825,37 @@
         <item quantity="one">%1$d አዲስ የባንክ ግብይት ተቀምጧል።</item>
         <item quantity="other">%1$d አዲስ የባንክ ግብይቶች ተቀምጠዋል።</item>
     </plurals>
+    <string name="monthly_summary_launcher_title">የወሩ የገንዘብ ማጠቃለያ</string>
+    <string name="monthly_summary_launcher_subtitle">የ%1$s ማጠቃለያን በግል ይመልከቱ።</string>
+    <string name="monthly_summary_launcher_subtitle_so_far">እስካሁን የ%1$s ማጠቃለያን በግል ይመልከቱ።</string>
+    <string name="monthly_summary_open_accessibility">የ%1$s ወር የገንዘብ ማጠቃለያን ክፈት</string>
+    <string name="monthly_summary_title">የወር የገንዘብ ማጠቃለያ</string>
+    <string name="monthly_summary_screen_intro">በአካባቢያዊ የግብይት ታሪክዎ ውስጥ ያሉ ጥቂት መረጃዎችን ያንሸራትቱ።</string>
+    <string name="monthly_summary_so_far">እስካሁን</string>
+    <string name="monthly_summary_complete_month">ሙሉ ወር</string>
+    <string name="monthly_summary_previous_month">ወደ ቀደመው ወር</string>
+    <string name="monthly_summary_next_month">ወደ ቀጣዩ ወር</string>
+    <string name="monthly_summary_total_spent">ጠቅላላ ወጪ</string>
+    <string name="monthly_summary_total_received">ጠቅላላ ገቢ</string>
+    <string name="monthly_summary_top_categories">ዋና የወጪ ምድቦች</string>
+    <string name="monthly_summary_largest_expense">ትልቁ ወጪ</string>
+    <string name="monthly_summary_spending_change">የወጪ ለውጥ</string>
+    <string name="monthly_summary_period_spent">የተመዘገቡ የወጪ ግብይቶች</string>
+    <string name="monthly_summary_period_received">የተመዘገቡ የገቢ ግብይቶች</string>
+    <string name="monthly_summary_change_more">ከማነጻጸሪያው ጊዜ የበለጠ ወጪ፦ %1$s።</string>
+    <string name="monthly_summary_change_less">ከማነጻጸሪያው ጊዜ ያነሰ ወጪ፦ %1$s።</string>
+    <string name="monthly_summary_change_same">ወጪው ከማነጻጸሪያው ጊዜ ጋር እኩል ነው።</string>
+    <string name="monthly_summary_no_previous_spending">በማነጻጸሪያው ጊዜ ወጪ አልተመዘገበም፤ መቶኛ አይታይም።</string>
+    <string name="monthly_summary_no_transactions">በዚህ ወር ገቢ ወይም ወጪ አልተመዘገበም።</string>
+    <string name="monthly_summary_no_expenses">በዚህ ወር ወጪ አልተመዘገበም፤ የወጪ ካርዶች አይታዩም።</string>
+    <string name="monthly_summary_no_income">በዚህ ወር ገቢ አልተመዘገበም፤ የተቀበሉት ካርድ አይታይም።</string>
+    <string name="monthly_summary_first_month">ወርን ከወር ለማነጻጸር በቂ የቀድሞ ታሪክ የለም።</string>
+    <string name="monthly_summary_amount_out_of_range">አንዳንድ መጠኖች በደህና ለማጠቃለል በጣም ትልቅ ናቸው።</string>
+    <string name="monthly_summary_no_available_cards">ማጠቃለያ ለማሳየት በቂ ደህንነቱ የተጠበቀ መረጃ የለም።</string>
+    <string name="monthly_summary_hidden_amount">መጠኑ ተደብቋል</string>
+    <string name="monthly_summary_hidden_change_detail">ሂሳቦች ሲደበቁ የንጽጽር ዝርዝሮችም ተደብቀዋል።</string>
+    <string name="monthly_summary_same_days_comparison">ካለፈው ወር ተመሳሳይ ቀናት ጋር ተነጻጽሯል።</string>
+    <string name="monthly_summary_last_month_comparison">ካለፈው ወር ጋር ተነጻጽሯል።</string>
+    <string name="monthly_summary_card_position">ካርድ %1$d ከ %2$d</string>
+    <string name="monthly_summary_swipe_hint">ካርዶቹን ለማየት ወደ ጎን ያንሸራትቱ።</string>
 </resources>

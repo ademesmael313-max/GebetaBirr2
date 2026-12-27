@@ -835,4 +835,37 @@
         <item quantity="one">%1$d new bank transaction saved</item>
         <item quantity="other">%1$d new bank transactions saved</item>
     </plurals>
+    <string name="monthly_summary_launcher_title">Monthly money summary</string>
+    <string name="monthly_summary_launcher_subtitle">A private look at %1$s.</string>
+    <string name="monthly_summary_launcher_subtitle_so_far">A private look at %1$s so far.</string>
+    <string name="monthly_summary_open_accessibility">Open the monthly money summary for %1$s</string>
+    <string name="monthly_summary_title">Monthly money summary</string>
+    <string name="monthly_summary_screen_intro">Swipe through a few facts from your local transaction history.</string>
+    <string name="monthly_summary_so_far">So far</string>
+    <string name="monthly_summary_complete_month">Full month</string>
+    <string name="monthly_summary_previous_month">Earlier month</string>
+    <string name="monthly_summary_next_month">Later month</string>
+    <string name="monthly_summary_total_spent">Total spent</string>
+    <string name="monthly_summary_total_received">Total received</string>
+    <string name="monthly_summary_top_categories">Top spending categories</string>
+    <string name="monthly_summary_largest_expense">Largest expense</string>
+    <string name="monthly_summary_spending_change">Spending change</string>
+    <string name="monthly_summary_period_spent">Recorded expense transactions</string>
+    <string name="monthly_summary_period_received">Recorded income transactions</string>
+    <string name="monthly_summary_change_more">More spending than the comparison period: %1$s.</string>
+    <string name="monthly_summary_change_less">Less spending than the comparison period: %1$s.</string>
+    <string name="monthly_summary_change_same">Spending matched the comparison period.</string>
+    <string name="monthly_summary_no_previous_spending">No spending was recorded in the comparison period; a percentage is not available.</string>
+    <string name="monthly_summary_no_transactions">No income or expenses are recorded for this month.</string>
+    <string name="monthly_summary_no_expenses">No expenses are recorded for this month, so spending cards are unavailable.</string>
+    <string name="monthly_summary_no_income">No income is recorded for this month, so the received card is unavailable.</string>
+    <string name="monthly_summary_first_month">Not enough earlier history for a month-to-month comparison.</string>
+    <string name="monthly_summary_amount_out_of_range">Some amounts are too large to summarize safely.</string>
+    <string name="monthly_summary_no_available_cards">There are not enough safe amounts to show a summary.</string>
+    <string name="monthly_summary_hidden_amount">Amount hidden</string>
+    <string name="monthly_summary_hidden_change_detail">Comparison details are hidden while balances are hidden.</string>
+    <string name="monthly_summary_same_days_comparison">Compared with the same days last month.</string>
+    <string name="monthly_summary_last_month_comparison">Compared with last month.</string>
+    <string name="monthly_summary_card_position">Card %1$d of %2$d</string>
+    <string name="monthly_summary_swipe_hint">Swipe horizontally to review the cards.</string>
 </resources>

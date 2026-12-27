@@ -72,6 +72,7 @@ import com.gebetabirr.ethiopia.presentation.screens.settings.CryptoExchangeConne
 import com.gebetabirr.ethiopia.presentation.screens.crypto.CryptoExchangeDetailScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeScreen
 import com.gebetabirr.ethiopia.presentation.screens.home.HomeViewModel
+import com.gebetabirr.ethiopia.presentation.screens.home.MonthlyMoneySummaryScreen
 import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmImportScreen
 import com.gebetabirr.ethiopia.presentation.screens.propfirm.PropFirmScreen
 import com.gebetabirr.ethiopia.presentation.screens.settings.SettingsScreen
@@ -89,6 +90,12 @@ sealed class Screen(
     val unselectedIcon: ImageVector
 ) {
     data object Home : Screen("home", R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home)
+    data object MonthlySummary : Screen(
+        "monthly_summary",
+        R.string.monthly_summary_title,
+        Icons.Filled.ReceiptLong,
+        Icons.Outlined.ReceiptLong
+    )
     data object Transactions : Screen("transactions", R.string.transactions, Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong)
     data object CryptoBalances : Screen(
         "crypto_balances",
@@ -317,7 +324,29 @@ fun AppNavGraph(
                                         Screen.Detail.createRoute(bankCode, accountId, balancesHidden)
                                     )
                                 },
-                                onReviewSms = { navController.navigate(Screen.ReviewSms.route) }
+                                onReviewSms = { navController.navigate(Screen.ReviewSms.route) },
+                                onMonthlySummaryClick = {
+                                    navController.navigate(Screen.MonthlySummary.route) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    composable(Screen.MonthlySummary.route) {
+                        LocaleTransitionDestination(
+                            languageTag = languageTag,
+                            animatedVisibilityScope = this,
+                            roundOnPredictivePop = true
+                        ) {
+                            val homeBackStackEntry = remember(navController) {
+                                navController.getBackStackEntry(Screen.Home.route)
+                            }
+                            val viewModel: HomeViewModel = hiltViewModel(homeBackStackEntry)
+                            MonthlyMoneySummaryScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() }
                             )
                         }
                     }

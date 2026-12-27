@@ -103,6 +103,7 @@ import com.gebetabirr.ethiopia.presentation.components.QuickDialAction
 import com.gebetabirr.ethiopia.presentation.components.ReceiptCaptureDialog
 import com.gebetabirr.ethiopia.presentation.components.SectionHeader
 import com.gebetabirr.ethiopia.presentation.components.TotalBalanceCard
+import com.gebetabirr.ethiopia.presentation.components.MonthlyMoneySummaryLauncherCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -121,7 +122,8 @@ fun HomeScreen(
     onCryptoExchangeClick: (CryptoExchange, Boolean) -> Unit = { _, _ -> },
     sharedTransition: SharedCardTransitionContext? = null,
     progressiveBackdrop: GebetaProgressiveBackdrop? = null,
-    onChromeScrollProgressChanged: (Float) -> Unit = {}
+    onChromeScrollProgressChanged: (Float) -> Unit = {},
+    onMonthlySummaryClick: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     var activeArrivalUpdate by remember { mutableStateOf<TransactionArrivalUpdate?>(null) }
@@ -321,6 +323,14 @@ fun HomeScreen(
                         state = state.budget,
                         balancesHidden = state.hidden,
                         onEdit = { showBudgetEditSheet = true },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+
+                item(key = "home-monthly-money-summary") {
+                    MonthlyMoneySummaryLauncherCard(
+                        summary = state.monthlyMoneySummary,
+                        onClick = onMonthlySummaryClick,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }

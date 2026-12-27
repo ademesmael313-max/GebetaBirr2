@@ -14,11 +14,15 @@ object MonthlyCategoryBreakdownCalculator {
         transactions: List<BankTransaction>,
         customTags: List<CustomTransactionTag> = emptyList(),
         now: Long = System.currentTimeMillis(),
-        calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN
+        calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN,
+        period: CalendarPeriod? = null
     ): List<MonthlyCategoryBreakdownItem> {
-        val budgetPeriod = CalendarPeriodUtils.budgetMonthPeriod(now, calendarSystem)
-        val monthStart = budgetPeriod.startEpochMillis
-        val nextMonthStart = budgetPeriod.endEpochMillis
+        val categoryPeriod = period ?: CalendarPeriodUtils.budgetMonthPeriod(now, calendarSystem)
+        require(categoryPeriod.startEpochMillis < categoryPeriod.endEpochMillis) {
+            "Category period must be a non-empty half-open interval"
+        }
+        val monthStart = categoryPeriod.startEpochMillis
+        val nextMonthStart = categoryPeriod.endEpochMillis
         val internalTransferIds = FinancialInsights.internalTransferIds(transactions)
         val customNames = customTags.associate { it.id to it.name }
 
