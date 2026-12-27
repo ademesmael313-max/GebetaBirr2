@@ -34,6 +34,19 @@ object SharedCardTransitionNamespaces {
     const val DEFAULT = "default"
     const val HOME = "home"
     const val CRYPTO_BALANCES = "crypto_balances"
+    const val TRANSACTIONS = "transactions"
+}
+
+/** Transaction receipt pairs stay stable while rows are filtered, sorted, or recomposed. */
+object TransactionReceiptSharedKeys {
+    fun surface(transactionId: Long, namespace: String): String =
+        "transaction_${namespace.lowercase()}_receipt_surface_$transactionId"
+
+    fun logo(transactionId: Long, namespace: String): String =
+        "transaction_${namespace.lowercase()}_receipt_logo_$transactionId"
+
+    fun amount(transactionId: Long, namespace: String): String =
+        "transaction_${namespace.lowercase()}_receipt_amount_$transactionId"
 }
 
 /** Stable, namespaced keys. Provider keys use account IDs so duplicate accounts at one institution

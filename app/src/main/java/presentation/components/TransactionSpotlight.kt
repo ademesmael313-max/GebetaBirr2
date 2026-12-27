@@ -31,6 +31,7 @@ internal fun TransactionSpotlight(
     timestamp: Long,
     amount: Double,
     type: TransactionType,
+    isBalanceHidden: Boolean = false,
     onOpenFullMessage: () -> Unit
 ) {
     val isCredit = type == TransactionType.CREDIT
@@ -61,7 +62,11 @@ internal fun TransactionSpotlight(
                 )
             }
             Text(
-                text = CurrencyUtils.formatSignedAmount(amount, type),
+                text = if (isBalanceHidden) {
+                    stringResource(R.string.balance_hidden_placeholder)
+                } else {
+                    CurrencyUtils.formatSignedAmount(amount, type)
+                },
                 color = accentColor,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
