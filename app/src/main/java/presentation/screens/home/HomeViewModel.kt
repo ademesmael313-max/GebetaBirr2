@@ -11,11 +11,16 @@ import com.gebetabirr.ethiopia.data.sms.SmsInboxScanner
 import com.gebetabirr.ethiopia.domain.model.BankAccount
 import com.gebetabirr.ethiopia.domain.model.BankTransaction
 import com.gebetabirr.ethiopia.domain.model.BudgetUiState
+import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.domain.model.CryptoBalance
+import com.gebetabirr.ethiopia.domain.model.CustomTransactionTag
+import com.gebetabirr.ethiopia.domain.model.MonthlyMoneySummary
 import com.gebetabirr.ethiopia.domain.model.SmsReviewItem
 import com.gebetabirr.ethiopia.domain.model.TransactionType
 import com.gebetabirr.ethiopia.domain.repository.FinanceRepository
 import com.gebetabirr.ethiopia.domain.repository.MonthlyBudgetRepository
+import com.gebetabirr.ethiopia.domain.util.MonthlyMoneySummaryCalculator
+import com.gebetabirr.ethiopia.domain.util.calendarMonthBoundaryTicks
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,11 +30,27 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private data class HomeSummaryInputs(
+    val transactions: List<BankTransaction>,
+    val customTags: List<CustomTransactionTag>,
+    val calendarSystem: CalendarSystem,
+    val monthOffset: Int
+)
+
+private data class HomeSummarySnapshot(
+    val summary: MonthlyMoneySummary,
+    val customTags: List<CustomTransactionTag>
+)
+
 data class HomeUiState(
     val accounts: List<BankAccount> = emptyList(),
     val cryptoBalances: List<CryptoBalance> = emptyList(),
     val budget: BudgetUiState = BudgetUiState(),
+    val customTags: List<CustomTransactionTag> = emptyList(),
+    val monthlyMoneySummary: MonthlyMoneySummary? = null,
+    val summaryMonthOffset: Int = 0,
     val hidden: Boolean = false,
+    val balancesPrivacyLoaded: Boolean = false,
     val isScanning: Boolean = false,
     val smsScanProgress: Float? = null,
     val smsScanMatchedCount: Int = 0,
@@ -48,6 +69,8 @@ class HomeViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private val summaryMonthOffset = MutableStateFlow(0)
+    private val summaryRefreshTick = MutableStateFlow(0L)
 
     init {
         // Clean up duplicate/placeholder accounts left behind by earlier imports.
@@ -72,16 +95,57 @@ class HomeViewModel @Inject constructor(
                 HomeUiState(
                     accounts = accounts.sortedByDescending { it.balance },
                     cryptoBalances = cryptoBalances,
-                    hidden = hidden
+                    hidden = hidden,
+                    balancesPrivacyLoaded = true
                 )
             }.collect { state ->
                 _uiState.update { current ->
                     state.copy(
                         budget = current.budget,
+                        customTags = current.customTags,
+                        monthlyMoneySummary = current.monthlyMoneySummary,
+                        summaryMonthOffset = current.summaryMonthOffset,
                         isScanning = current.isScanning,
                         smsScanProgress = current.smsScanProgress,
                         smsScanMatchedCount = current.smsScanMatchedCount,
                         pendingSmsReviews = current.pendingSmsReviews
+                    )
+                }
+            }
+        }
+
+        val summaryInputs = combine(
+            repository.getAllTransactions(),
+            repository.observeCustomTransactionTags(),
+            prefs.calendarSystem,
+            summaryMonthOffset,
+            calendarMonthBoundaryTicks(prefs.calendarSystem, budgetPeriods = false)
+        ) { transactions, customTags, calendarSystem, monthOffset, _ ->
+            HomeSummaryInputs(
+                transactions = transactions,
+                customTags = customTags,
+                calendarSystem = calendarSystem,
+                monthOffset = monthOffset
+            )
+        }
+        viewModelScope.launch {
+            combine(summaryInputs, summaryRefreshTick) { inputs, _ ->
+                HomeSummarySnapshot(
+                    summary = MonthlyMoneySummaryCalculator.calculate(
+                        transactions = inputs.transactions,
+                        customTags = inputs.customTags,
+                        now = System.currentTimeMillis(),
+                        calendarSystem = inputs.calendarSystem,
+                        monthOffset = inputs.monthOffset
+                    ),
+                    customTags = inputs.customTags
+                )
+            }.collect { snapshot ->
+                _uiState.update { current ->
+                    current.copy(
+                        customTags = snapshot.customTags,
+                        monthlyMoneySummary = snapshot.summary,
+                        summaryMonthOffset = snapshot.summary.selectedMonthOffset
                     )
                 }
             }
@@ -98,6 +162,19 @@ class HomeViewModel @Inject constructor(
             repository.getSmsReviewQueue().collect { items ->
                 _uiState.update { it.copy(pendingSmsReviews = items) }
             }
+        }
+    }
+
+    fun refreshMonthlySummary() {
+        summaryRefreshTick.update { it + 1L }
+    }
+
+    fun shiftSummaryMonth(monthDelta: Int) {
+        if (monthDelta == 0) return
+        summaryMonthOffset.update { current ->
+            (current.toLong() + monthDelta)
+                .coerceIn(0L, MonthlyMoneySummaryCalculator.MAX_MONTH_OFFSET.toLong())
+                .toInt()
         }
     }
 
