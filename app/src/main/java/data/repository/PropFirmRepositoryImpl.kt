@@ -2,10 +2,12 @@ package com.gebetabirr.ethiopia.data.repository
 
 import com.gebetabirr.ethiopia.data.local.dao.PropFirmDao
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmAccountEntity
+import com.gebetabirr.ethiopia.data.local.entity.PropFirmCertificateEntity
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmEventEntity
 import com.gebetabirr.ethiopia.data.local.entity.PropFirmPaymentEntity
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccount
 import com.gebetabirr.ethiopia.domain.model.PropFirmAccountStatus
+import com.gebetabirr.ethiopia.domain.model.PropFirmCertificate
 import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmEventKind
 import com.gebetabirr.ethiopia.domain.model.PropFirmPayment
@@ -35,6 +37,21 @@ class PropFirmRepositoryImpl @Inject constructor(
 
     override fun observeEvents(): Flow<List<PropFirmEvent>> =
         dao.observeEvents().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeCertificates(): Flow<List<PropFirmCertificate>> =
+        dao.observeCertificates().map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun addCertificate(certificate: PropFirmCertificate) {
+        dao.insertCertificate(certificate.toEntity())
+    }
+
+    override suspend fun removeCertificate(id: Long) {
+        dao.deleteCertificate(id)
+    }
+
+    override suspend fun clearCertificates() {
+        dao.deleteAllCertificates()
+    }
 
     override fun observeSummary(): Flow<PropFirmSummary> =
         combine(
@@ -115,6 +132,24 @@ class PropFirmRepositoryImpl @Inject constructor(
         )
     }
 }
+
+private fun PropFirmCertificateEntity.toDomain() = PropFirmCertificate(
+    id = id,
+    firmCode = firmCode,
+    uri = uri,
+    displayName = displayName,
+    mimeType = mimeType,
+    importedAt = importedAt
+)
+
+private fun PropFirmCertificate.toEntity() = PropFirmCertificateEntity(
+    id = id,
+    firmCode = firmCode,
+    uri = uri,
+    displayName = displayName,
+    mimeType = mimeType,
+    importedAt = importedAt
+)
 
 private fun PropFirmAccountEntity.toDomain() = PropFirmAccount(
     id = id,

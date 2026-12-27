@@ -1,7 +1,16 @@
 package com.gebetabirr.ethiopia.presentation.screens.propfirm
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.CheckCircle
@@ -35,12 +45,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,8 +64,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -78,7 +92,48 @@ fun PropFirmScreen(
     onOpenImport: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     var showClearDialog by remember { mutableStateOf(false) }
+    var selectedFirmCode by rememberSaveable { mutableStateOf<String?>(null) }
+    val certificatePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val firmCode = selectedFirmCode
+            val displayName = documentDisplayName(context, uri)
+            val mimeType = documentMimeType(context, uri, displayName)
+            when {
+                firmCode == null -> Unit
+                mimeType == null -> Toast.makeText(
+                    context,
+                    R.string.prop_firm_certificate_unsupported,
+                    Toast.LENGTH_LONG
+                ).show()
+                else -> {
+                    val permissionSaved = runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }.isSuccess
+                    if (permissionSaved) {
+                        viewModel.addCertificate(firmCode, uri.toString(), displayName, mimeType)
+                        Toast.makeText(
+                            context,
+                            R.string.prop_firm_certificate_imported,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        Toast.makeText(
+                            context,
+                            R.string.prop_firm_certificate_permission_error,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
+    }
     // Which dashboard section is open. Remembered across recomposition so a returning user lands
     // where they were rather than at the top of a long page.
     var tab by rememberSaveable { mutableStateOf(PropFirmTab.OVERVIEW) }
@@ -122,9 +177,64 @@ fun PropFirmScreen(
                     onOpenImport = onOpenImport,
                     onSetAmount = { id, amount -> viewModel.setPurchaseAmount(id, amount) },
                     onCleanupUnverified = viewModel::cleanupUnverifiedFinancialRecords,
-                    onClear = { showClearDialog = true }
+                    onClear = { showClearDialog = true },
+                    onOpenFirm = { selectedFirmCode = it }
                 )
             }
+        }
+    }
+
+    selectedFirmCode?.let { firmCode ->
+        ModalBottomSheet(
+            onDismissRequest = { selectedFirmCode = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            PropFirmFirmDetailsSheet(
+                firmCode = firmCode,
+                state = state,
+                onImportCertificate = {
+                    certificatePicker.launch(arrayOf("application/pdf", "image/*"))
+                },
+                onOpenCertificate = { certificate ->
+                    val viewIntent = Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(Uri.parse(certificate.uri), certificate.mimeType)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    try {
+                        context.startActivity(
+                            Intent.createChooser(
+                                viewIntent,
+                                context.getString(R.string.prop_firm_certificate_open)
+                            )
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(
+                            context,
+                            R.string.prop_firm_certificate_open_error,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } catch (_: SecurityException) {
+                        Toast.makeText(
+                            context,
+                            R.string.prop_firm_certificate_unavailable,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
+                onRemoveCertificate = { certificate ->
+                    val stillAttached = state.certificates.any {
+                        it.id != certificate.id && it.uri == certificate.uri
+                    }
+                    if (!stillAttached) {
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(certificate.uri),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                    }
+                    viewModel.removeCertificate(certificate.id)
+                }
+            )
         }
     }
 
@@ -137,7 +247,16 @@ fun PropFirmScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
+                    state.certificates.forEach { certificate ->
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(certificate.uri),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                    }
                     viewModel.clearImportedData()
+                    selectedFirmCode = null
                     showClearDialog = false
                 }) { Text(stringResource(R.string.prop_firm_clear), color = MaterialTheme.colorScheme.error) }
             },
@@ -605,13 +724,10 @@ internal fun PayoutRow(
 }
 
 @Composable
-internal fun MarketingOnlyCard(firms: List<String>) {
-    val localizedFirmNames = mutableListOf<String>()
-    for (firmCode in firms) {
-        localizedFirmNames += stringResource(PropFirmRegistry.displayNameResId(firmCode))
-    }
-    val firmNames = localizedFirmNames.joinToString(" · ")
-
+internal fun MarketingOnlyCard(
+    firms: List<String>,
+    onFirmClick: (String) -> Unit = {}
+) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -635,17 +751,36 @@ internal fun MarketingOnlyCard(firms: List<String>) {
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                firmNames,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
                 stringResource(R.string.prop_firm_marketing_only_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            firms.forEach { firmCode ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(role = Role.Button) { onFirmClick(firmCode) }
+                        .padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GebetaPropFirmLogo(firmCode = firmCode, size = 28.dp)
+                    Spacer(Modifier.width(9.dp))
+                    Text(
+                        stringResource(PropFirmRegistry.displayNameResId(firmCode)),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -806,6 +941,43 @@ private fun signedUsd(value: Double): String =
 
 private fun formatPlain(value: Double): String =
     if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+
+private fun documentDisplayName(context: Context, uri: Uri): String {
+    val providerName = runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (cursor.moveToFirst() && nameIndex >= 0) cursor.getString(nameIndex) else null
+        }
+    }.getOrNull()
+    return providerName?.takeIf(String::isNotBlank)
+        ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf(String::isNotBlank)
+        ?: "certificate"
+}
+
+private fun documentMimeType(context: Context, uri: Uri, displayName: String): String? {
+    val providerMime = runCatching { context.contentResolver.getType(uri) }
+        .getOrNull()
+        ?.substringBefore(';')
+        ?.lowercase(Locale.ROOT)
+    if (providerMime == "application/pdf" || providerMime?.startsWith("image/") == true) {
+        return providerMime
+    }
+    return when (displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+        "pdf" -> "application/pdf"
+        "jpg", "jpeg" -> "image/jpeg"
+        "png" -> "image/png"
+        "webp" -> "image/webp"
+        "gif" -> "image/gif"
+        "bmp" -> "image/bmp"
+        else -> null
+    }
+}
 
 private fun formatDate(epochMs: Long): String =
     java.text.SimpleDateFormat("d MMM yyyy", Locale.US).format(java.util.Date(epochMs))
