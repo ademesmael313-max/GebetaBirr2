@@ -69,6 +69,7 @@ dependencies {
     implementation(libs.androidx.graphics.shapes)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.foundation)
+    implementation(libs.androidx.glance.appwidget)
 
     implementation(libs.androidx.navigation.compose)
 

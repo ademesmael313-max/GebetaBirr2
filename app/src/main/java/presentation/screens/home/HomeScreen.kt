@@ -112,6 +112,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 fun HomeScreen(
     viewModel: HomeViewModel,
     onAccountClick: (Long, String, Boolean) -> Unit,
+    widgetManualEntryRequestId: Long = 0L,
+    onWidgetManualEntryRequestConsumed: (Long) -> Unit = {},
     arrivalUpdate: TransactionArrivalUpdate? = null,
     onArrivalUpdateConsumed: (Long) -> Unit = {},
     isArrivalFeedbackActive: Boolean = true,
@@ -204,6 +206,16 @@ fun HomeScreen(
     }
     val transferEntryDescription = stringResource(R.string.manual_transfer_description)
     val receiptEntryDescription = stringResource(R.string.manual_receipt_description)
+
+    LaunchedEffect(widgetManualEntryRequestId) {
+        if (widgetManualEntryRequestId == 0L) return@LaunchedEffect
+        manualEntryType = TransactionType.DEBIT
+        manualEntryDescription = ""
+        manualEntryActionType = MorphingEntryActionTypes.MANUAL
+        showReceiptCapture = false
+        showManualEntry = true
+        onWidgetManualEntryRequestConsumed(widgetManualEntryRequestId)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
