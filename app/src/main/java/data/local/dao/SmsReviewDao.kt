@@ -13,6 +13,9 @@ interface SmsReviewDao {
     @Query("SELECT * FROM sms_review ORDER BY timestamp DESC")
     fun getAll(): Flow<List<SmsReviewEntity>>
 
+    @Query("SELECT * FROM sms_review ORDER BY timestamp DESC")
+    suspend fun getAllOnce(): List<SmsReviewEntity>
+
     @Query("SELECT * FROM sms_review WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): SmsReviewEntity?
 

@@ -90,11 +90,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -117,6 +120,7 @@ import com.gebetabirr.ethiopia.presentation.components.GebetaLanguageToggle
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
+import com.gebetabirr.ethiopia.presentation.theme.LocalThemeTransitionActions
 import com.gebetabirr.ethiopia.util.ExportFileActions
 import kotlinx.coroutines.delay
 
@@ -142,8 +146,21 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-
+    val themeTransitionActions = LocalThemeTransitionActions.current
+    val themeOptionCentersOnScreen = remember { mutableMapOf<String, Offset>() }
     var showThemeDialog by remember { mutableStateOf(false) }
+
+    fun selectThemeMode(value: String) {
+        val originOnScreen = themeOptionCentersOnScreen[value] ?: Offset.Unspecified
+        val selectWithTransition = themeTransitionActions?.selectThemeMode
+        if (selectWithTransition != null) {
+            selectWithTransition(value, originOnScreen, viewModel::setThemeMode)
+        } else {
+            viewModel.setThemeMode(value)
+        }
+        showThemeDialog = false
+    }
+
     var showCalendarDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showContactDialog by remember { mutableStateOf(false) }
@@ -356,8 +373,11 @@ fun SettingsScreen(
         viewModel.setNotificationCaptureEnabled(notificationAccessGranted)
     }
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, context) {
+    DisposableEffect(lifecycleOwner, context, themeTransitionActions) {
         val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                themeTransitionActions?.cancel?.invoke()
+            }
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationAccessGranted = NotificationManagerCompat.getEnabledListenerPackages(context)
                     .contains(context.packageName)
@@ -877,6 +897,7 @@ fun SettingsScreen(
             onDismissRequest = { showThemeDialog = false },
             title = { Text(stringResource(R.string.theme)) },
             text = {
+                val themeDialogView = LocalView.current
                 Column {
                     listOf(
                         "system" to stringResource(R.string.theme_system),
@@ -886,22 +907,31 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .onGloballyPositioned { coordinates ->
+                                    val centerInWindow = coordinates.localToWindow(
+                                        Offset(
+                                            x = coordinates.size.width / 2f,
+                                            y = coordinates.size.height / 2f
+                                        )
+                                    )
+                                    val viewLocationOnScreen = IntArray(2)
+                                    themeDialogView.getLocationOnScreen(viewLocationOnScreen)
+                                    val centerOnScreen = centerInWindow + Offset(
+                                        x = viewLocationOnScreen[0].toFloat(),
+                                        y = viewLocationOnScreen[1].toFloat()
+                                    )
+                                    themeOptionCentersOnScreen[value] = centerOnScreen
+                                }
                                 .pressScaleClickable(
                                     role = Role.Button,
-                                    onClick = {
-                                        viewModel.setThemeMode(value)
-                                        showThemeDialog = false
-                                    }
+                                    onClick = { selectThemeMode(value) }
                                 )
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
                                 selected = state.themeMode == value,
-                                onClick = {
-                                    viewModel.setThemeMode(value)
-                                    showThemeDialog = false
-                                }
+                                onClick = { selectThemeMode(value) }
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(label)
