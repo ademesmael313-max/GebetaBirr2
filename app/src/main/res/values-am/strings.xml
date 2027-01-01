@@ -337,6 +337,11 @@
     <string name="crypto_disconnect_confirm">የተመሰጠሩ የAPI ምስክርነቶች ከዚህ ስልክ ይወገዳሉ። የተቀመጡ ቀሪ ሂሳቦችና የግብይት ታሪክ አካባቢያዊ ውሂብን እስኪያጸዱ ድረስ ይቆያሉ።</string>
     <string name="crypto_clear_local">የተቀመጠ የክሪፕቶ ውሂብን አጽዳ</string>
     <string name="crypto_clear_local_confirm">በዚህ ስልክ የተቀመጡ የክሪፕቶ ቀሪ ሂሳቦችንና የግብይት ታሪክን ይሰርዙ? ይህ የልውውጥ API ቁልፎችን አያቋርጥም፤ ቁልፍን ለማስወገድ በቅንብሮች &gt; የልውውጥ API ግንኙነቶች ውስጥ ግንኙነት አቋርጥን ይጠቀሙ።</string>
+    <string name="crypto_clear_hold_action">ተጭነው ለማጽዳት ይያዙ</string>
+    <string name="crypto_clear_hold_instruction">የተቀመጡ የክሪፕቶ ቀሪ ሂሳቦችንና የግብይት ታሪክን ለማጽዳት ቁልፉን ለ1.5 ሰከንድ ተጭነው ይያዙ። ቀድመው ከለቀቁት ማጽዳቱ ይቋረጣል።</string>
+    <string name="crypto_clear_hold_accessibility">የተቀመጡ የክሪፕቶ ቀሪ ሂሳቦችንና የግብይት ታሪክን ለማጽዳት ተጭነው ይያዙ። መደበኛውን የማረጋገጫ መስኮት ለመጠቀም ያግብሩ።</string>
+    <string name="crypto_clear_hold_progress">የማጽዳት ሂደት፦ %1$d በመቶ</string>
+    <string name="crypto_clear_confirmation_alternative">በማረጋገጫ ዘዴ ይቀጥሉ</string>
 
     <string name="crypto_clear">ሰርዝ</string>
     <string name="cancel">ሰርዝ</string>
@@ -386,6 +391,11 @@
     <string name="clear_data">ሁሉንም መረጃ ያጽዱ</string>
     <string name="clear_data_desc">በስልኩ የተቀመጡ የባንክ፣ የግብይትና የክሪፕቶ ቀሪ ሂሳብ መረጃዎችን ይሰርዙ</string>
     <string name="clear_data_confirm">ይህ በስልኩ የተቀመጡ የባንክና የሞባይል ቦርሳ ሂሳቦችን፣ ግብይቶችን፣ በመጠባበቅ ላይ ያሉ የኤስኤምኤስ ግምገማዎችን፣ የክሪፕቶ ቀሪ ሂሳቦችንና እንቅስቃሴዎችን በቋሚነት ይሰርዛል። የተቀመጡ የልውውጥ API ቁልፎችና በባንክ ወይም በልውውጥ ሂሳቦችዎ ያሉ መረጃዎች አይቀየሩም። ይቀጥሉ?</string>
+    <string name="clear_data_hold_action">ተጭነው ለማጽዳት ይያዙ</string>
+    <string name="clear_data_hold_instruction">በስልኩ የተቀመጠውን መረጃ ለማጽዳት ቁልፉን ለ1.5 ሰከንድ ተጭነው ይያዙ። ቀድመው ከለቀቁት ማጽዳቱ ይቋረጣል።</string>
+    <string name="clear_data_hold_accessibility">በስልኩ የተቀመጠውን መረጃ ለማጽዳት ተጭነው ይያዙ። መደበኛውን የማረጋገጫ መስኮት ለመጠቀም ያግብሩ።</string>
+    <string name="clear_data_hold_progress">የመያዝ ሂደት፦ %1$d በመቶ</string>
+    <string name="clear_data_confirmation_alternative">በማረጋገጫ ዘዴ ይቀጥሉ</string>
 
     <string name="contact">አግኙን</string>
     <string name="contact_builder">የገንቢውን ያገኙ</string>
@@ -511,6 +521,11 @@
     <string name="prop_firm_clear_data">ውሂብ አጽዳ</string>
     <string name="prop_firm_clear_title">የፕሮፕ ፈርም ውሂብ ይጸዳ?</string>
     <string name="prop_firm_clear_confirm">ይህ ከዚህ ስልክ ላይ የፕሮፕ ፈርም መለያዎችን፣ ክፍያዎችን፣ ክስተቶችን እና የተያያዙ ሰርተፊኬቶችን ያስወግዳል። የGmail ውጪ ፋይልዎ እና ዋናዎቹ የሰርተፊኬት ፋይሎች አይነኩም።</string>
+    <string name="prop_firm_clear_hold_action">ተጭነው ለማጽዳት ይያዙ</string>
+    <string name="prop_firm_clear_hold_instruction">የገቡ የፕሮፕ ፈርም ውሂቦችንና የሰርተፊኬት ማጣቀሻዎችን ከዚህ ስልክ ለማጽዳት ቁልፉን ለ1.5 ሰከንድ ተጭነው ይያዙ። ቀድመው ከለቀቁት ማጽዳቱ ይቋረጣል።</string>
+    <string name="prop_firm_clear_hold_accessibility">የገቡ የፕሮፕ ፈርም ውሂቦችንና የሰርተፊኬት ማጣቀሻዎችን ለማጽዳት ተጭነው ይያዙ። መደበኛውን የማረጋገጫ መስኮት ለመጠቀም ያግብሩ።</string>
+    <string name="prop_firm_clear_hold_progress">የማጽዳት ሂደት፦ %1$d በመቶ</string>
+    <string name="prop_firm_clear_confirmation_alternative">በማረጋገጫ ዘዴ ይቀጥሉ</string>
     <string name="prop_firm_clear">አጽዳ</string>
     <string name="prop_firm_cancel">ተወው</string>
     <string name="prop_firm_review_opt_in">ገምግምና ተስማማ</string>

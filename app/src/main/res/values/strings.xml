@@ -345,6 +345,11 @@
     <string name="crypto_disconnect_confirm">The encrypted API credentials will be removed from this phone. Saved balance snapshots and transaction history remain until you clear local crypto data.</string>
     <string name="crypto_clear_local">Clear saved crypto data</string>
     <string name="crypto_clear_local_confirm">Delete saved crypto balances and transaction history from this phone? This does not disconnect exchange API keys; use Settings &gt; Exchange API connections to remove a saved key.</string>
+    <string name="crypto_clear_hold_action">Hold to clear</string>
+    <string name="crypto_clear_hold_instruction">Hold the button for 1.5 seconds to remove saved crypto balances and transaction history. Release early to cancel.</string>
+    <string name="crypto_clear_hold_accessibility">Hold to remove saved crypto balances and transaction history. Activate to use the standard confirmation dialog.</string>
+    <string name="crypto_clear_hold_progress">Clear progress: %1$d percent</string>
+    <string name="crypto_clear_confirmation_alternative">Use confirmation instead</string>
 
     <string name="crypto_clear">Clear</string>
     <string name="cancel">Cancel</string>
@@ -395,6 +400,11 @@
     <string name="clear_data">Clear All Data</string>
     <string name="clear_data_desc">Delete locally saved bank, transaction, and crypto balance data</string>
     <string name="clear_data_confirm">This permanently deletes locally stored bank and mobile-wallet accounts, transactions, pending SMS reviews, crypto balances, and crypto activity from this device. Saved exchange API keys and information in your bank or exchange accounts are not changed. Continue?</string>
+    <string name="clear_data_hold_action">Hold to clear</string>
+    <string name="clear_data_hold_instruction">Hold the button for 1.5 seconds to clear all local data. Release early to cancel.</string>
+    <string name="clear_data_hold_accessibility">Hold to clear all locally stored data. Activate to use the standard confirmation dialog.</string>
+    <string name="clear_data_hold_progress">Hold progress: %1$d percent</string>
+    <string name="clear_data_confirmation_alternative">Use confirmation instead</string>
 
     <!-- Contact the builder -->
     <string name="contact">Contact</string>
@@ -523,6 +533,11 @@
     <string name="prop_firm_clear_data">Clear data</string>
     <string name="prop_firm_clear_title">Clear prop-firm data?</string>
     <string name="prop_firm_clear_confirm">This removes imported prop-firm accounts, payments, events, and attached certificates from this phone. Your Gmail export and original certificate files are untouched.</string>
+    <string name="prop_firm_clear_hold_action">Hold to clear</string>
+    <string name="prop_firm_clear_hold_instruction">Hold the button for 1.5 seconds to remove imported prop-firm data and saved certificate references from this phone. Release early to cancel.</string>
+    <string name="prop_firm_clear_hold_accessibility">Hold to remove imported prop-firm data and saved certificate references. Activate to use the standard confirmation dialog.</string>
+    <string name="prop_firm_clear_hold_progress">Clear progress: %1$d percent</string>
+    <string name="prop_firm_clear_confirmation_alternative">Use confirmation instead</string>
     <string name="prop_firm_clear">Clear</string>
     <string name="prop_firm_cancel">Cancel</string>
     <string name="prop_firm_review_opt_in">Review and opt in</string>
