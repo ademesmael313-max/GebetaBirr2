@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,6 +84,7 @@ import com.gebetabirr.ethiopia.domain.model.PropFirmEvent
 import com.gebetabirr.ethiopia.domain.model.PropFirmPaymentSource
 import com.gebetabirr.ethiopia.domain.model.PropFirmPhase
 import com.gebetabirr.ethiopia.presentation.components.GebetaCipherBalance
+import com.gebetabirr.ethiopia.presentation.components.GebetaHoldToDeleteButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import com.gebetabirr.ethiopia.presentation.components.PrimaryGlowingButton
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
@@ -97,7 +100,29 @@ fun PropFirmScreen(
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var showClearDialog by remember { mutableStateOf(false) }
+    var showAccessibleClearConfirmation by remember { mutableStateOf(false) }
     var selectedFirmCode by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun clearImportedPropFirmData() {
+        state.certificates.forEach { certificate ->
+            runCatching {
+                context.contentResolver.releasePersistableUriPermission(
+                    Uri.parse(certificate.uri),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
+        viewModel.clearImportedData()
+        selectedFirmCode = null
+        showClearDialog = false
+        showAccessibleClearConfirmation = false
+    }
+
+    fun openAccessibleClearConfirmation() {
+        showClearDialog = false
+        showAccessibleClearConfirmation = true
+    }
+
     val certificatePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -246,25 +271,77 @@ fun PropFirmScreen(
             onDismissRequest = { showClearDialog = false },
             title = { Text(stringResource(R.string.prop_firm_clear_title)) },
             text = {
-                Text(stringResource(R.string.prop_firm_clear_confirm))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.prop_firm_clear_confirm))
+                    Text(
+                        stringResource(R.string.prop_firm_clear_hold_instruction),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(
+                        onClick = ::openAccessibleClearConfirmation,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.prop_firm_clear_confirmation_alternative))
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    state.certificates.forEach { certificate ->
-                        runCatching {
-                            context.contentResolver.releasePersistableUriPermission(
-                                Uri.parse(certificate.uri),
-                                Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            )
-                        }
-                    }
-                    viewModel.clearImportedData()
-                    selectedFirmCode = null
-                    showClearDialog = false
-                }) { Text(stringResource(R.string.prop_firm_clear), color = MaterialTheme.colorScheme.error) }
+                GebetaHoldToDeleteButton(
+                    label = stringResource(R.string.prop_firm_clear_hold_action),
+                    accessibilityDescription = stringResource(
+                        R.string.prop_firm_clear_hold_accessibility
+                    ),
+                    holdInstruction = stringResource(R.string.prop_firm_clear_hold_instruction),
+                    accessibilityActionLabel = stringResource(
+                        R.string.prop_firm_clear_confirmation_alternative
+                    ),
+                    progressStateDescription = { percent ->
+                        context.getString(R.string.prop_firm_clear_hold_progress, percent)
+                    },
+                    onHoldComplete = ::clearImportedPropFirmData,
+                    onAccessibleActivate = ::openAccessibleClearConfirmation,
+                    modifier = Modifier
+                        .widthIn(min = 144.dp, max = 190.dp)
+                        .heightIn(min = 48.dp)
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) { Text(stringResource(R.string.prop_firm_cancel)) }
+                TextButton(
+                    onClick = { showClearDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.prop_firm_cancel))
+                }
+            }
+        )
+    }
+
+    if (showAccessibleClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showAccessibleClearConfirmation = false },
+            title = { Text(stringResource(R.string.prop_firm_clear_title)) },
+            text = { Text(stringResource(R.string.prop_firm_clear_confirm)) },
+            confirmButton = {
+                TextButton(
+                    onClick = ::clearImportedPropFirmData,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.prop_firm_clear),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showAccessibleClearConfirmation = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.prop_firm_cancel))
+                }
             }
         )
     }

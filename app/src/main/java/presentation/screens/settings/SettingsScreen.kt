@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -114,10 +115,11 @@ import com.gebetabirr.ethiopia.data.backup.UnsupportedBackupVersionException
 import com.gebetabirr.ethiopia.domain.model.CalendarSystem
 import com.gebetabirr.ethiopia.presentation.components.ExportUiState
 import com.gebetabirr.ethiopia.presentation.components.GebetaExportStatusButton
-import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
-import com.gebetabirr.ethiopia.presentation.components.GebetaWavyLinearProgress
+import com.gebetabirr.ethiopia.presentation.components.GebetaHoldToDeleteButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaLanguageToggle
+import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
 import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
+import com.gebetabirr.ethiopia.presentation.components.GebetaWavyLinearProgress
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
 import com.gebetabirr.ethiopia.presentation.theme.LocalThemeTransitionActions
@@ -163,7 +165,19 @@ fun SettingsScreen(
 
     var showCalendarDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var showAccessibleClearConfirmation by remember { mutableStateOf(false) }
     var showContactDialog by remember { mutableStateOf(false) }
+
+    fun clearAllLocalData() {
+        viewModel.clearAllData()
+        showClearDialog = false
+        showAccessibleClearConfirmation = false
+    }
+
+    fun openAccessibleClearConfirmation() {
+        showClearDialog = false
+        showAccessibleClearConfirmation = true
+    }
     var showPinSetupDialog by remember { mutableStateOf(false) }
     var enableLockAfterPinSetup by remember { mutableStateOf(false) }
 
@@ -991,15 +1005,76 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
             title = { Text(stringResource(R.string.clear_data)) },
-            text = { Text(stringResource(R.string.clear_data_confirm)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.clear_data_confirm))
+                    Text(
+                        stringResource(R.string.clear_data_hold_instruction),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(
+                        onClick = ::openAccessibleClearConfirmation,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.clear_data_confirmation_alternative))
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.clearAllData()
-                    showClearDialog = false
-                }) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+                GebetaHoldToDeleteButton(
+                    label = stringResource(R.string.clear_data_hold_action),
+                    accessibilityDescription = stringResource(R.string.clear_data_hold_accessibility),
+                    holdInstruction = stringResource(R.string.clear_data_hold_instruction),
+                    accessibilityActionLabel = stringResource(
+                        R.string.clear_data_confirmation_alternative
+                    ),
+                    progressStateDescription = { percent ->
+                        context.getString(R.string.clear_data_hold_progress, percent)
+                    },
+                    onHoldComplete = ::clearAllLocalData,
+                    onAccessibleActivate = ::openAccessibleClearConfirmation,
+                    modifier = Modifier
+                        .widthIn(min = 144.dp, max = 190.dp)
+                        .heightIn(min = 48.dp)
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) { Text("Cancel") }
+                TextButton(
+                    onClick = { showClearDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showAccessibleClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showAccessibleClearConfirmation = false },
+            title = { Text(stringResource(R.string.clear_data)) },
+            text = { Text(stringResource(R.string.clear_data_confirm)) },
+            confirmButton = {
+                TextButton(
+                    onClick = ::clearAllLocalData,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.clear_data),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showAccessibleClearConfirmation = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
             }
         )
     }

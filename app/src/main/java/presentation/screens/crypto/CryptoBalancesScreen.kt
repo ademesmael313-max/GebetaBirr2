@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -60,6 +63,7 @@ import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeLogoBadge
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.presentation.components.CryptoAssetSnapshot
 import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
+import com.gebetabirr.ethiopia.presentation.components.GebetaHoldToDeleteButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import com.gebetabirr.ethiopia.presentation.components.MorphingBadgeState
 import com.gebetabirr.ethiopia.presentation.components.MorphingStatusBadge
@@ -83,7 +87,21 @@ fun CryptoBalancesScreen(
     sharedTransition: SharedCardTransitionContext? = null
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
+    var showAccessibleClearConfirmation by rememberSaveable { mutableStateOf(false) }
+
+    fun clearLocalCryptoData() {
+        viewModel.clearLocalCryptoData()
+        showClearDialog = false
+        showAccessibleClearConfirmation = false
+    }
+
+    fun openAccessibleCryptoClearConfirmation() {
+        showClearDialog = false
+        showAccessibleClearConfirmation = true
+    }
+
     val snapshotBadgeState = when {
         state.isSyncing && !state.isRefreshingActivity -> MorphingBadgeState.Syncing
         state.snapshotRefreshFailed -> MorphingBadgeState.Error
@@ -295,15 +313,73 @@ fun CryptoBalancesScreen(
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
             title = { Text(stringResource(R.string.crypto_clear_local)) },
-            text = { Text(stringResource(R.string.crypto_clear_local_confirm)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.crypto_clear_local_confirm))
+                    Text(
+                        stringResource(R.string.crypto_clear_hold_instruction),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(
+                        onClick = ::openAccessibleCryptoClearConfirmation,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.crypto_clear_confirmation_alternative))
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.clearLocalCryptoData()
-                    showClearDialog = false
-                }) { Text(stringResource(R.string.crypto_clear)) }
+                GebetaHoldToDeleteButton(
+                    label = stringResource(R.string.crypto_clear_hold_action),
+                    accessibilityDescription = stringResource(
+                        R.string.crypto_clear_hold_accessibility
+                    ),
+                    holdInstruction = stringResource(R.string.crypto_clear_hold_instruction),
+                    accessibilityActionLabel = stringResource(
+                        R.string.crypto_clear_confirmation_alternative
+                    ),
+                    progressStateDescription = { percent ->
+                        context.getString(R.string.crypto_clear_hold_progress, percent)
+                    },
+                    onHoldComplete = ::clearLocalCryptoData,
+                    onAccessibleActivate = ::openAccessibleCryptoClearConfirmation,
+                    modifier = Modifier
+                        .widthIn(min = 144.dp, max = 190.dp)
+                        .heightIn(min = 48.dp)
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
+                TextButton(
+                    onClick = { showClearDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showAccessibleClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showAccessibleClearConfirmation = false },
+            title = { Text(stringResource(R.string.crypto_clear_local)) },
+            text = { Text(stringResource(R.string.crypto_clear_local_confirm)) },
+            confirmButton = {
+                TextButton(
+                    onClick = ::clearLocalCryptoData,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.crypto_clear))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showAccessibleClearConfirmation = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
             }
