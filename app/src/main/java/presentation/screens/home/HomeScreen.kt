@@ -88,6 +88,7 @@ import com.gebetabirr.ethiopia.presentation.components.AccountDeckFanOut
 import com.gebetabirr.ethiopia.presentation.components.SharedCardTransitionContext
 import com.gebetabirr.ethiopia.presentation.components.ContextualActionDial
 import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
+import com.gebetabirr.ethiopia.presentation.components.RefreshStaggeredItem
 import com.gebetabirr.ethiopia.presentation.components.GebetaLiquidSwitch
 import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeCards
 import com.gebetabirr.ethiopia.presentation.components.GebetaBudgetEditSheet
@@ -289,6 +290,9 @@ fun HomeScreen(
             isRefreshing = state.isScanning,
             onRefresh = viewModel::scanInbox,
             enabled = smsPermissionGranted,
+            refreshFailed = state.scanFailed,
+            onRetry = viewModel::scanInbox,
+            playfulRefreshEnabled = state.playfulRefreshEnabled,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -308,110 +312,128 @@ fun HomeScreen(
             ) {
                 state.pendingSmsReviews.firstOrNull()?.let { review ->
                     item(key = "pending-sms-${review.id}") {
-                        PendingSmsBanner(
-                            item = review,
-                            onApprove = {
-                                if (!viewModel.approveSuggestedSms(review)) onReviewSms()
-                            },
-                            onDismiss = { viewModel.dismissSmsReview(review.id) },
-                            onReview = onReviewSms,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                        RefreshStaggeredItem(index = 0) {
+                            PendingSmsBanner(
+                                item = review,
+                                onApprove = {
+                                    if (!viewModel.approveSuggestedSms(review)) onReviewSms()
+                                },
+                                onDismiss = { viewModel.dismissSmsReview(review.id) },
+                                onReview = onReviewSms,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
                     }
                 }
 
                 if (state.accounts.isNotEmpty()) {
                     item(key = "home-total-balance") {
-                        TotalBalanceCard(
-                            totalBalance = totalBankBalance,
-                            isBalanceHidden = state.hidden,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                        RefreshStaggeredItem(index = 1) {
+                            TotalBalanceCard(
+                                totalBalance = totalBankBalance,
+                                isBalanceHidden = state.hidden,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
                     }
                 }
 
                 item(key = "home-monthly-budget") {
-                    GebetaBudgetProgressCard(
-                        state = state.budget,
-                        balancesHidden = state.hidden,
-                        onEdit = { showBudgetEditSheet = true },
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                    RefreshStaggeredItem(index = 2) {
+                        GebetaBudgetProgressCard(
+                            state = state.budget,
+                            balancesHidden = state.hidden,
+                            onEdit = { showBudgetEditSheet = true },
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
                 }
 
                 item(key = "home-monthly-money-summary") {
-                    MonthlyMoneySummaryLauncherCard(
-                        summary = state.monthlyMoneySummary,
-                        onClick = onMonthlySummaryClick,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                    RefreshStaggeredItem(index = 3) {
+                        MonthlyMoneySummaryLauncherCard(
+                            summary = state.monthlyMoneySummary,
+                            onClick = onMonthlySummaryClick,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
                 }
 
                 if (state.accounts.isEmpty()) {
                     item(key = "home-bank-heading") {
-                        SectionHeader(title = stringResource(R.string.accounts_and_wallets))
+                        RefreshStaggeredItem(index = 4) {
+                            SectionHeader(title = stringResource(R.string.accounts_and_wallets))
+                        }
                     }
                     item(key = "home-bank-empty") {
-                        EmptyBankTrackerCard(
-                            onScan = viewModel::scanInbox,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                        RefreshStaggeredItem(index = 5) {
+                            EmptyBankTrackerCard(
+                                onScan = viewModel::scanInbox,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
                     }
                 } else {
                     item(key = "home-bank-deck") {
-                        AccountDeckFanOut(
-                            accounts = state.accounts,
-                            isExpanded = showAllAccounts,
-                            isBalanceHidden = state.hidden,
-                            selectedIndex = selectedAccountIndex,
-                            onToggleExpanded = { showAllAccounts = !showAllAccounts },
-                            onAccountClick = { accountId ->
-                                val account = state.accounts.firstOrNull {
-                                    it.id.toString() == accountId
+                        RefreshStaggeredItem(index = 4) {
+                            AccountDeckFanOut(
+                                accounts = state.accounts,
+                                isExpanded = showAllAccounts,
+                                isBalanceHidden = state.hidden,
+                                selectedIndex = selectedAccountIndex,
+                                onToggleExpanded = { showAllAccounts = !showAllAccounts },
+                                onAccountClick = { accountId ->
+                                    val account = state.accounts.firstOrNull {
+                                        it.id.toString() == accountId
+                                    }
+                                    if (account != null) {
+                                        onAccountClick(account.id, account.bankCode, state.hidden)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                onSelectedIndexChange = { selectedAccountIndex = it },
+                                sharedTransition = sharedTransition,
+                                playBalanceReveal = playLaunchMotion,
+                                arrivalUpdate = activeArrivalUpdate,
+                                headerContent = { toggleMode, toggleDescription, countLabel ->
+                                    SectionHeader(
+                                        title = stringResource(R.string.accounts_and_wallets),
+                                        countLabel = countLabel,
+                                        actionLabel = stringResource(
+                                            if (showAllAccounts) R.string.show_less else R.string.view_all
+                                        ),
+                                        actionContentDescription = toggleDescription,
+                                        onActionClick = toggleMode
+                                    )
                                 }
-                                if (account != null) {
-                                    onAccountClick(account.id, account.bankCode, state.hidden)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            onSelectedIndexChange = { selectedAccountIndex = it },
-                            sharedTransition = sharedTransition,
-                            playBalanceReveal = playLaunchMotion,
-                            arrivalUpdate = activeArrivalUpdate,
-                            headerContent = { toggleMode, toggleDescription, countLabel ->
-                                SectionHeader(
-                                    title = stringResource(R.string.accounts_and_wallets),
-                                    countLabel = countLabel,
-                                    actionLabel = stringResource(
-                                        if (showAllAccounts) R.string.show_less else R.string.view_all
-                                    ),
-                                    actionContentDescription = toggleDescription,
-                                    onActionClick = toggleMode
-                                )
-                            }
-                        )
+                            )
+                        }
                     }
                 }
 
                 if (cryptoEnabled) {
                     item(key = "home-crypto-wallet-header") {
-                        SectionHeader(
-                            title = stringResource(R.string.crypto_home_wallet_heading),
-                            subtitle = stringResource(R.string.crypto_home_wallet_subtitle),
-                            actionLabel = stringResource(R.string.view_all),
-                            onActionClick = onCryptoClick
-                        )
+                        RefreshStaggeredItem(index = 5) {
+                            SectionHeader(
+                                title = stringResource(R.string.crypto_home_wallet_heading),
+                                subtitle = stringResource(R.string.crypto_home_wallet_subtitle),
+                                actionLabel = stringResource(R.string.view_all),
+                                onActionClick = onCryptoClick
+                            )
+                        }
                     }
                     item(key = "home-crypto-wallet-card") {
-                        CryptoExchangeCards(
-                            balances = state.cryptoBalances,
-                            hidden = state.hidden,
-                            onExchangeClick = { exchange ->
-                                onCryptoExchangeClick(exchange, state.hidden)
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            sharedTransition = sharedTransition
-                        )
+                        RefreshStaggeredItem(index = 6) {
+                            CryptoExchangeCards(
+                                balances = state.cryptoBalances,
+                                hidden = state.hidden,
+                                onExchangeClick = { exchange ->
+                                    onCryptoExchangeClick(exchange, state.hidden)
+                                },
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                sharedTransition = sharedTransition
+                            )
+                        }
                     }
                 }
             }

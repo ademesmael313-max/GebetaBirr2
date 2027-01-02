@@ -19,6 +19,9 @@
     <string name="scanning_sms">በመቃኘት ላይ</string>
     <string name="pull_to_refresh">ለማደስ ወደ ታች ይጎትቱ</string>
     <string name="refreshing">በማደስ ላይ</string>
+    <string name="refresh_action">አድስ</string>
+    <string name="refresh_retry">እንደገና ሞክር</string>
+    <string name="refresh_default_error">ማደሱ አልተጠናቀቀም። እንደገና ይሞክሩ።</string>
     <string name="tab_all">ሁሉም</string>
     <string name="tab_banks">ባንኮች</string>
 
@@ -348,6 +351,9 @@
 
     <string name="settings">ቅንብሮች</string>
     <string name="appearance">መልክ</string>
+    <string name="playful_refresh_title">የጨዋታ ጨርቅ ማደስ</string>
+    <string name="playful_refresh_enabled_desc">በማደስ ጊዜ እጅ ገጹን ይይዘውና ይጎትተዋል።</string>
+    <string name="playful_refresh_disabled_desc">የተለመደውን የላስቲክ ማደሻ ማሳያ ይጠቀሙ።</string>
     <string name="features">ባህሪያት</string>
     <string name="connections">ግንኙነቶች</string>
     <string name="crypto_feature_title">የክሪፕቶ ባህሪ</string>

@@ -28,6 +28,7 @@ data class CryptoBalancesUiState(
     val transactions: List<CryptoTransaction> = emptyList(),
     val connectedExchanges: Set<CryptoExchange> = emptySet(),
     val isSyncing: Boolean = false,
+    val playfulRefreshEnabled: Boolean = true,
     val isRefreshingActivity: Boolean = false,
     val snapshotRefreshFailed: Boolean = false,
     val activityRefreshFailed: Boolean = false,
@@ -58,6 +59,11 @@ class CryptoBalancesViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferences.areBalancesHidden.collect { hidden ->
                 _uiState.update { it.copy(balancesHidden = hidden) }
+            }
+        }
+        viewModelScope.launch {
+            userPreferences.isPlayfulRefreshEnabled.collect { playfulEnabled ->
+                _uiState.update { it.copy(playfulRefreshEnabled = playfulEnabled) }
             }
         }
         viewModelScope.launch {

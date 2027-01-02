@@ -22,6 +22,7 @@ import com.gebetabirr.ethiopia.domain.repository.MonthlyBudgetRepository
 import com.gebetabirr.ethiopia.domain.util.MonthlyMoneySummaryCalculator
 import com.gebetabirr.ethiopia.domain.util.calendarMonthBoundaryTicks
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +53,8 @@ data class HomeUiState(
     val hidden: Boolean = false,
     val balancesPrivacyLoaded: Boolean = false,
     val isScanning: Boolean = false,
+    val scanFailed: Boolean = false,
+    val playfulRefreshEnabled: Boolean = true,
     val smsScanProgress: Float? = null,
     val smsScanMatchedCount: Int = 0,
     val pendingSmsReviews: List<SmsReviewItem> = emptyList()
@@ -90,13 +93,15 @@ class HomeViewModel @Inject constructor(
             combine(
                 repository.getAllAccounts(),
                 prefs.areBalancesHidden,
-                cryptoBalanceRepository.balances
-            ) { accounts, hidden, cryptoBalances ->
+                cryptoBalanceRepository.balances,
+                prefs.isPlayfulRefreshEnabled
+            ) { accounts, hidden, cryptoBalances, playfulRefreshEnabled ->
                 HomeUiState(
                     accounts = accounts.sortedByDescending { it.balance },
                     cryptoBalances = cryptoBalances,
                     hidden = hidden,
-                    balancesPrivacyLoaded = true
+                    balancesPrivacyLoaded = true,
+                    playfulRefreshEnabled = playfulRefreshEnabled
                 )
             }.collect { state ->
                 _uiState.update { current ->
@@ -106,6 +111,7 @@ class HomeViewModel @Inject constructor(
                         monthlyMoneySummary = current.monthlyMoneySummary,
                         summaryMonthOffset = current.summaryMonthOffset,
                         isScanning = current.isScanning,
+                        scanFailed = current.scanFailed,
                         smsScanProgress = current.smsScanProgress,
                         smsScanMatchedCount = current.smsScanMatchedCount,
                         pendingSmsReviews = current.pendingSmsReviews
@@ -204,8 +210,14 @@ class HomeViewModel @Inject constructor(
         if (_uiState.value.isScanning) return
         viewModelScope.launch {
             _uiState.update {
-                it.copy(isScanning = true, smsScanProgress = null, smsScanMatchedCount = 0)
+                it.copy(
+                    isScanning = true,
+                    scanFailed = false,
+                    smsScanProgress = null,
+                    smsScanMatchedCount = 0
+                )
             }
+            var failed = false
             try {
                 scanner.scanInbox { progress ->
                     _uiState.update {
@@ -215,8 +227,12 @@ class HomeViewModel @Inject constructor(
                         )
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failed = true
             } finally {
-                _uiState.update { it.copy(isScanning = false) }
+                _uiState.update { it.copy(isScanning = false, scanFailed = failed) }
             }
         }
     }

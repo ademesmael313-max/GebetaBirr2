@@ -527,6 +527,19 @@ fun SettingsScreen(
                             ),
                             onClick = { showCalendarDialog = true }
                         )
+                        SettingsToggleRow(
+                            icon = Icons.Default.Refresh,
+                            title = stringResource(R.string.playful_refresh_title),
+                            subtitle = stringResource(
+                                if (state.playfulRefreshEnabled) {
+                                    R.string.playful_refresh_enabled_desc
+                                } else {
+                                    R.string.playful_refresh_disabled_desc
+                                }
+                            ),
+                            checked = state.playfulRefreshEnabled,
+                            onCheckedChange = viewModel::setPlayfulRefreshEnabled
+                        )
                     }
                 }
             }
