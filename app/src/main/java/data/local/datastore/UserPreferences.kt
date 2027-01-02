@@ -54,6 +54,7 @@ class UserPreferences @Inject constructor(
             "daily_spending_widget_amount_visible"
         )
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val PLAYFUL_REFRESH_ENABLED = booleanPreferencesKey("playful_refresh_enabled")
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
         val CALENDAR_SYSTEM = stringPreferencesKey("calendar_system")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
@@ -175,6 +176,10 @@ class UserPreferences @Inject constructor(
 
     val themeMode: Flow<String> = context.dataStore.data.map {
         it[Keys.THEME_MODE] ?: "system"
+    }
+
+    val isPlayfulRefreshEnabled: Flow<Boolean> = context.dataStore.data.map {
+        it[Keys.PLAYFUL_REFRESH_ENABLED] ?: true
     }
 
     val languageCode: Flow<String> = context.dataStore.data.map {
@@ -397,6 +402,10 @@ class UserPreferences @Inject constructor(
 
     suspend fun setThemeMode(mode: String) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode }
+    }
+
+    suspend fun setPlayfulRefreshEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.PLAYFUL_REFRESH_ENABLED] = enabled }
     }
 
     suspend fun setLanguageCode(code: String) {

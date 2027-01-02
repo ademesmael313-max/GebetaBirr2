@@ -63,6 +63,7 @@ import com.gebetabirr.ethiopia.presentation.components.CryptoExchangeLogoBadge
 import com.gebetabirr.ethiopia.presentation.components.CryptoTransactionCard
 import com.gebetabirr.ethiopia.presentation.components.CryptoAssetSnapshot
 import com.gebetabirr.ethiopia.presentation.components.GebetaElasticRefreshBox
+import com.gebetabirr.ethiopia.presentation.components.RefreshStaggeredItem
 import com.gebetabirr.ethiopia.presentation.components.GebetaHoldToDeleteButton
 import com.gebetabirr.ethiopia.presentation.components.GebetaOdometerText
 import com.gebetabirr.ethiopia.presentation.components.MorphingBadgeState
@@ -158,6 +159,10 @@ fun CryptoBalancesScreen(
             isRefreshing = state.isSyncing,
             onRefresh = viewModel::refreshForPullToRefresh,
             enabled = state.connectedExchanges.isNotEmpty(),
+            refreshFailed = state.pullRefreshFailed,
+            refreshFailureMessage = stringResource(R.string.crypto_pull_refresh_failed),
+            onRetry = viewModel::refreshForPullToRefresh,
+            playfulRefreshEnabled = state.playfulRefreshEnabled,
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
             LazyColumn(
@@ -167,122 +172,125 @@ fun CryptoBalancesScreen(
             ) {
                 if (state.connectedExchange != null && state.connectedBalanceCount != null) {
                     item {
-                        Text(
-                            stringResource(
-                                R.string.crypto_exchange_connected,
-                                state.connectedExchange!!.displayName,
-                                state.connectedBalanceCount!!
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
+                        RefreshStaggeredItem(index = 0) {
+                            Text(
+                                stringResource(
+                                    R.string.crypto_exchange_connected,
+                                    state.connectedExchange!!.displayName,
+                                    state.connectedBalanceCount!!
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
                     }
                 }
 
                 state.refreshSummary?.let { summary ->
                     item {
-                        Text(
-                            stringResource(
-                                R.string.crypto_refresh_complete,
-                                summary.exchangesUpdated,
-                                summary.balancesFound
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                    }
-                }
-
-                if (state.pullRefreshFailed) {
-                    item(key = "crypto-pull-refresh-failed") {
-                        Text(
-                            text = stringResource(R.string.crypto_pull_refresh_failed),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
+                        RefreshStaggeredItem(index = 1) {
+                            Text(
+                                stringResource(
+                                    R.string.crypto_refresh_complete,
+                                    summary.exchangesUpdated,
+                                    summary.balancesFound
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
                     }
                 }
 
                 state.errorMessage?.takeIf { it.isNotBlank() }?.let { error ->
                     item {
+                        RefreshStaggeredItem(index = 2) {
+                            Text(
+                                text = error,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                item(key = "crypto-exchange-wallet-cards") {
+                    RefreshStaggeredItem(index = 3) {
+                        CryptoExchangeCards(
+                            balances = state.balances,
+                            hidden = state.balancesHidden,
+                            onExchangeClick = { exchange ->
+                                onExchangeClick(exchange, state.balancesHidden)
+                            },
+                            connectedExchanges = state.connectedExchanges,
+                            sharedTransition = sharedTransition
+                        )
+                    }
+                }
+                item {
+                    RefreshStaggeredItem(index = 4) {
                         Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                            text = stringResource(R.string.crypto_last_updated_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp)
                         )
                     }
                 }
 
-                item(key = "crypto-exchange-wallet-cards") {
-                    CryptoExchangeCards(
-                        balances = state.balances,
-                        hidden = state.balancesHidden,
-                        onExchangeClick = { exchange ->
-                            onExchangeClick(exchange, state.balancesHidden)
-                        },
-                        connectedExchanges = state.connectedExchanges,
-                        sharedTransition = sharedTransition
-                    )
-                }
                 item {
-                    Text(
-                        text = stringResource(R.string.crypto_last_updated_note),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                }
-
-                item {
-                    CryptoActivityHeader(
-                        isBinanceConnected = CryptoExchange.BINANCE in state.connectedExchanges,
-                        isSyncing = state.isRefreshingActivity,
-                        isBusy = state.isSyncing,
-                        isRefreshFailed = state.activityRefreshFailed,
-                        hasRefreshResult = state.activityRefreshResult != null,
-                        onRefresh = viewModel::refreshBinanceActivity
-                    )
+                    RefreshStaggeredItem(index = 4) {
+                        CryptoActivityHeader(
+                            isBinanceConnected = CryptoExchange.BINANCE in state.connectedExchanges,
+                            isSyncing = state.isRefreshingActivity,
+                            isBusy = state.isSyncing,
+                            isRefreshFailed = state.activityRefreshFailed,
+                            hasRefreshResult = state.activityRefreshResult != null,
+                            onRefresh = viewModel::refreshBinanceActivity
+                        )
+                    }
                 }
 
                 state.activityRefreshResult?.let { result ->
                     item {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                stringResource(
-                                    R.string.crypto_activity_sync_summary,
-                                    result.transactions.size,
-                                    result.successfulSources,
-                                    result.attemptedSources
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            if (result.failedSources.isNotEmpty()) {
+                        RefreshStaggeredItem(index = 4) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Text(
                                     stringResource(
-                                        R.string.crypto_activity_partial_warning,
-                                        localizedActivitySourceNames(result.failedSources)
+                                        R.string.crypto_activity_sync_summary,
+                                        result.transactions.size,
+                                        result.successfulSources,
+                                        result.attemptedSources
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
+                                    color = MaterialTheme.colorScheme.primary
                                 )
-                            }
-                            if (result.truncatedSources.isNotEmpty()) {
-                                Text(
-                                    stringResource(
-                                        R.string.crypto_activity_truncated_warning,
-                                        localizedActivitySourceNames(result.truncatedSources)
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (result.failedSources.isNotEmpty()) {
+                                    Text(
+                                        stringResource(
+                                            R.string.crypto_activity_partial_warning,
+                                            localizedActivitySourceNames(result.failedSources)
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                if (result.truncatedSources.isNotEmpty()) {
+                                    Text(
+                                        stringResource(
+                                            R.string.crypto_activity_truncated_warning,
+                                            localizedActivitySourceNames(result.truncatedSources)
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -299,10 +307,12 @@ fun CryptoBalancesScreen(
                     }
                 } else if (state.transactions.isNotEmpty()) {
                     items(state.transactions, key = CryptoTransaction::id) { transaction ->
-                        CryptoTransactionCard(
-                            transaction = transaction,
-                            modifier = Modifier.animateItemPlacement()
-                        )
+                        RefreshStaggeredItem(index = 4) {
+                            CryptoTransactionCard(
+                                transaction = transaction,
+                                modifier = Modifier.animateItemPlacement()
+                            )
+                        }
                     }
                 }
             }

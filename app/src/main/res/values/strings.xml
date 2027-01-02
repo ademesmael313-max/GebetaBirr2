@@ -21,6 +21,9 @@
     <string name="scanning_sms">Scanning</string>
     <string name="pull_to_refresh">Pull down to refresh</string>
     <string name="refreshing">Refreshing</string>
+    <string name="refresh_action">Refresh</string>
+    <string name="refresh_retry">Retry</string>
+    <string name="refresh_default_error">Refresh didn’t complete. Please try again.</string>
     <string name="tab_all">All</string>
     <string name="tab_banks">Banks</string>
 
@@ -357,6 +360,9 @@
     <!-- Settings -->
     <string name="settings">Settings</string>
     <string name="appearance">Appearance</string>
+    <string name="playful_refresh_title">Playful cloth refresh</string>
+    <string name="playful_refresh_enabled_desc">A hand grabs the page as it refreshes.</string>
+    <string name="playful_refresh_disabled_desc">Use the classic elastic refresh indicator.</string>
     <string name="features">Features</string>
     <string name="connections">Connections</string>
     <string name="crypto_feature_title">Crypto feature</string>

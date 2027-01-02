@@ -45,7 +45,8 @@ data class SettingsUiState(
     val smsScanMatchedCount: Int = 0,
     val cryptoEnabled: Boolean = true,
     val notificationCaptureEnabled: Boolean = false,
-    val dailySpendingWidgetAmountVisible: Boolean = false
+    val dailySpendingWidgetAmountVisible: Boolean = false,
+    val playfulRefreshEnabled: Boolean = true
 )
 
 @HiltViewModel
@@ -72,7 +73,8 @@ class SettingsViewModel @Inject constructor(
                 prefs.isAppLockEnabled,
                 prefs.pinIsSet,
                 prefs.isCryptoEnabled,
-                prefs.isDailySpendingWidgetAmountVisible
+                prefs.isDailySpendingWidgetAmountVisible,
+                prefs.isPlayfulRefreshEnabled
             ) { values ->
                 val theme = values[0] as String
                 val language = values[1] as String
@@ -81,6 +83,7 @@ class SettingsViewModel @Inject constructor(
                 val pinIsSet = values[4] as Boolean
                 val cryptoEnabled = values[5] as Boolean
                 val dailySpendingWidgetAmountVisible = values[6] as Boolean
+                val playfulRefreshEnabled = values[7] as Boolean
                 SettingsUiState(
                     themeMode = theme,
                     languageCode = language,
@@ -90,7 +93,8 @@ class SettingsViewModel @Inject constructor(
                     accountCount = repository.getAccountCount(),
                     transactionCount = repository.getTransactionCount(),
                     cryptoEnabled = cryptoEnabled,
-                    dailySpendingWidgetAmountVisible = dailySpendingWidgetAmountVisible
+                    dailySpendingWidgetAmountVisible = dailySpendingWidgetAmountVisible,
+                    playfulRefreshEnabled = playfulRefreshEnabled
                 )
             }
             combine(
@@ -113,6 +117,11 @@ class SettingsViewModel @Inject constructor(
     fun setThemeMode(mode: String) {
         _uiState.update { it.copy(themeMode = mode) }
         viewModelScope.launch { prefs.setThemeMode(mode) }
+    }
+
+    fun setPlayfulRefreshEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(playfulRefreshEnabled = enabled) }
+        viewModelScope.launch { prefs.setPlayfulRefreshEnabled(enabled) }
     }
 
     fun setLanguageCode(code: String) {
