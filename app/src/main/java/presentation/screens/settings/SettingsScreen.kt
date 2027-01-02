@@ -23,9 +23,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +36,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +48,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,6 +63,7 @@ import androidx.compose.material.icons.filled.ContactMail
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Notifications
@@ -92,6 +99,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -102,6 +110,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -122,9 +133,12 @@ import com.gebetabirr.ethiopia.presentation.components.GebetaMarkBadge
 import com.gebetabirr.ethiopia.presentation.components.GebetaWavyLinearProgress
 import com.gebetabirr.ethiopia.presentation.components.pressScaleClickable
 import com.gebetabirr.ethiopia.presentation.screens.lock.PinSetupDialog
+import com.gebetabirr.ethiopia.presentation.theme.LocalGebetaMotionScheme
 import com.gebetabirr.ethiopia.presentation.theme.LocalThemeTransitionActions
+import com.gebetabirr.ethiopia.presentation.theme.THEME_SWITCH_MORPH_DURATION_MILLIS
 import com.gebetabirr.ethiopia.util.ExportFileActions
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 private const val INSTAGRAM_URL = "https://www.instagram.com/adem_44474"
 private const val INSTAGRAM_HANDLE = "@adem_44474"
@@ -149,18 +163,21 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val themeTransitionActions = LocalThemeTransitionActions.current
-    val themeOptionCentersOnScreen = remember { mutableMapOf<String, Offset>() }
-    var showThemeDialog by remember { mutableStateOf(false) }
+    var themeSwitchCenterOnScreen by remember { mutableStateOf(Offset.Unspecified) }
+    var themeSwitchBoundsOnScreen by remember { mutableStateOf<Rect?>(null) }
 
     fun selectThemeMode(value: String) {
-        val originOnScreen = themeOptionCentersOnScreen[value] ?: Offset.Unspecified
         val selectWithTransition = themeTransitionActions?.selectThemeMode
         if (selectWithTransition != null) {
-            selectWithTransition(value, originOnScreen, viewModel::setThemeMode)
+            selectWithTransition(
+                value,
+                themeSwitchCenterOnScreen,
+                themeSwitchBoundsOnScreen,
+                viewModel::setThemeMode
+            )
         } else {
             viewModel.setThemeMode(value)
         }
-        showThemeDialog = false
     }
 
     var showCalendarDialog by remember { mutableStateOf(false) }
@@ -399,7 +416,10 @@ fun SettingsScreen(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            themeTransitionActions?.cancel?.invoke()
+        }
     }
 
     fun requestNotificationCaptureChange(enabled: Boolean) {
@@ -471,8 +491,7 @@ fun SettingsScreen(
             item(key = "settings-appearance") {
                 SettingsEntrance(delayMillis = 40L) {
                     SettingsSection(title = stringResource(R.string.appearance)) {
-                        SettingsRow(
-                            icon = Icons.Default.DarkMode,
+                        SettingsThemeRow(
                             title = stringResource(R.string.theme),
                             subtitle = stringResource(
                                 when (state.themeMode) {
@@ -481,7 +500,16 @@ fun SettingsScreen(
                                     else -> R.string.theme_system
                                 }
                             ),
-                            onClick = { showThemeDialog = true }
+                            themeMode = state.themeMode,
+                            systemIsDark = isSystemInDarkTheme(),
+                            onSystemClick = { selectThemeMode("system") },
+                            onAppearanceChange = { isDark ->
+                                selectThemeMode(if (isDark) "dark" else "light")
+                            },
+                            onPillBoundsChanged = { bounds ->
+                                themeSwitchBoundsOnScreen = bounds
+                                themeSwitchCenterOnScreen = bounds.center
+                            }
                         )
                         SettingsLanguageSelector(
                             languageTag = state.languageCode,
@@ -902,59 +930,6 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.cancel))
                 }
-            }
-        )
-    }
-
-    if (showThemeDialog) {
-        AlertDialog(
-            onDismissRequest = { showThemeDialog = false },
-            title = { Text(stringResource(R.string.theme)) },
-            text = {
-                val themeDialogView = LocalView.current
-                Column {
-                    listOf(
-                        "system" to stringResource(R.string.theme_system),
-                        "light" to stringResource(R.string.theme_light),
-                        "dark" to stringResource(R.string.theme_dark)
-                    ).forEach { (value, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onGloballyPositioned { coordinates ->
-                                    val centerInWindow = coordinates.localToWindow(
-                                        Offset(
-                                            x = coordinates.size.width / 2f,
-                                            y = coordinates.size.height / 2f
-                                        )
-                                    )
-                                    val viewLocationOnScreen = IntArray(2)
-                                    themeDialogView.getLocationOnScreen(viewLocationOnScreen)
-                                    val centerOnScreen = centerInWindow + Offset(
-                                        x = viewLocationOnScreen[0].toFloat(),
-                                        y = viewLocationOnScreen[1].toFloat()
-                                    )
-                                    themeOptionCentersOnScreen[value] = centerOnScreen
-                                }
-                                .pressScaleClickable(
-                                    role = Role.Button,
-                                    onClick = { selectThemeMode(value) }
-                                )
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = state.themeMode == value,
-                                onClick = { selectThemeMode(value) }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(label)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showThemeDialog = false }) { Text("OK") }
             }
         )
     }
@@ -1435,6 +1410,212 @@ private fun SettingsLanguageSelector(
             onLanguageSelected = onLanguageSelected,
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+@Composable
+private fun SettingsThemeRow(
+    title: String,
+    subtitle: String,
+    themeMode: String,
+    systemIsDark: Boolean,
+    onSystemClick: () -> Unit,
+    onAppearanceChange: (Boolean) -> Unit,
+    onPillBoundsChanged: (Rect) -> Unit
+) {
+    val normalizedMode = when (themeMode) {
+        "light" -> "light"
+        "dark" -> "dark"
+        else -> "system"
+    }
+    val resolvedDark = when (normalizedMode) {
+        "light" -> false
+        "dark" -> true
+        else -> systemIsDark
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIconBadge(Icons.Default.DarkMode)
+        Spacer(modifier = Modifier.width(13.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        ThemeSystemChoice(
+            selected = normalizedMode == "system",
+            onClick = onSystemClick
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        ThemeAppearancePill(
+            isDark = resolvedDark,
+            onValueChange = onAppearanceChange,
+            onBoundsChanged = onPillBoundsChanged
+        )
+    }
+}
+
+@Composable
+private fun ThemeSystemChoice(
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val background = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val content = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(background)
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = onClick
+            )
+            .padding(horizontal = 9.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = stringResource(R.string.theme_system),
+            style = MaterialTheme.typography.labelSmall,
+            color = content,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+private fun ThemeAppearancePill(
+    isDark: Boolean,
+    onValueChange: (Boolean) -> Unit,
+    onBoundsChanged: (Rect) -> Unit
+) {
+    val view = LocalView.current
+    val motion = LocalGebetaMotionScheme.current
+    val lightLabel = stringResource(R.string.theme_light)
+    val darkLabel = stringResource(R.string.theme_dark)
+    val appearanceLabel = if (isDark) darkLabel else lightLabel
+    val accessibilityLabel = "${stringResource(R.string.theme)} $appearanceLabel"
+    val thumbPosition by animateFloatAsState(
+        targetValue = if (isDark) 1f else 0f,
+        animationSpec = if (motion.animationsEnabled) {
+            tween(
+                durationMillis = (
+                    THEME_SWITCH_MORPH_DURATION_MILLIS * motion.systemAnimatorDurationScale
+                ).roundToInt().coerceAtLeast(1),
+                easing = FastOutSlowInEasing
+            )
+        } else {
+            snap()
+        },
+        label = "theme-appearance-pill"
+    )
+
+    Box(
+        modifier = Modifier
+            .width(66.dp)
+            .height(36.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .onGloballyPositioned { coordinates ->
+                val topLeftInWindow = coordinates.localToWindow(Offset.Zero)
+                val bottomRightInWindow = coordinates.localToWindow(
+                    Offset(
+                        x = coordinates.size.width.toFloat(),
+                        y = coordinates.size.height.toFloat()
+                    )
+                )
+                val viewLocationOnScreen = IntArray(2)
+                view.getLocationOnScreen(viewLocationOnScreen)
+                onBoundsChanged(
+                    Rect(
+                        left = topLeftInWindow.x + viewLocationOnScreen[0],
+                        top = topLeftInWindow.y + viewLocationOnScreen[1],
+                        right = bottomRightInWindow.x + viewLocationOnScreen[0],
+                        bottom = bottomRightInWindow.y + viewLocationOnScreen[1]
+                    )
+                )
+            }
+            .semantics {
+                contentDescription = accessibilityLabel
+                stateDescription = appearanceLabel
+            }
+            .toggleable(
+                value = isDark,
+                role = Role.Switch,
+                onValueChange = onValueChange
+            ),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = 30.dp * thumbPosition)
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LightMode,
+                    contentDescription = null,
+                    tint = if (isDark) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onPrimary
+                    },
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DarkMode,
+                    contentDescription = null,
+                    tint = if (isDark) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
     }
 }
 
