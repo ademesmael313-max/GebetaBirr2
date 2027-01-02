@@ -111,6 +111,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: String) {
+        _uiState.update { it.copy(themeMode = mode) }
         viewModelScope.launch { prefs.setThemeMode(mode) }
     }
 

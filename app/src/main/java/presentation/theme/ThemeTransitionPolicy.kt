@@ -34,8 +34,8 @@ internal fun shouldAnimateThemeChange(
 
 internal enum class ThemeTransitionDecision {
     APPLY_INSTANTLY,
-    START_CIRCULAR_REVEAL,
-    CANCEL_AND_APPLY
+    START_ORGANIC_INK_WIPE,
+    IGNORE_WHILE_RUNNING
 }
 
 internal fun decideThemeTransition(
@@ -45,10 +45,10 @@ internal fun decideThemeTransition(
     animationsEnabled: Boolean,
     transitionAlreadyRunning: Boolean
 ): ThemeTransitionDecision = when {
-    transitionAlreadyRunning -> ThemeTransitionDecision.CANCEL_AND_APPLY
+    transitionAlreadyRunning -> ThemeTransitionDecision.IGNORE_WHILE_RUNNING
     !animationsEnabled || !shouldAnimateThemeChange(currentMode, requestedMode, systemIsDark) ->
         ThemeTransitionDecision.APPLY_INSTANTLY
-    else -> ThemeTransitionDecision.START_CIRCULAR_REVEAL
+    else -> ThemeTransitionDecision.START_ORGANIC_INK_WIPE
 }
 
 /** Radius needed for a circle at [centerX], [centerY] to reach every corner of the view. */

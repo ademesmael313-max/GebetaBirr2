@@ -12,7 +12,7 @@ class ThemeTransitionPolicyTest {
         assertTrue(shouldAnimateThemeChange("light", "dark", systemIsDark = false))
         assertTrue(shouldAnimateThemeChange("dark", "light", systemIsDark = true))
         assertEquals(
-            ThemeTransitionDecision.START_CIRCULAR_REVEAL,
+            ThemeTransitionDecision.START_ORGANIC_INK_WIPE,
             decideThemeTransition(
                 currentMode = "light",
                 requestedMode = "dark",
@@ -37,9 +37,9 @@ class ThemeTransitionPolicyTest {
     }
 
     @Test
-    fun `rapid selection cancels the active reveal instead of stacking another`() {
+    fun `rapid selection is ignored while an ink wipe is active`() {
         assertEquals(
-            ThemeTransitionDecision.CANCEL_AND_APPLY,
+            ThemeTransitionDecision.IGNORE_WHILE_RUNNING,
             decideThemeTransition(
                 currentMode = "light",
                 requestedMode = "dark",
@@ -103,15 +103,12 @@ class ThemeTransitionPolicyTest {
     }
 
     @Test
-    fun `a newer tap or cancellation invalidates older completion`() {
+    fun `cancellation invalidates the active completion callback`() {
         val generation = ThemeTransitionGeneration()
-        val firstTap = generation.start()
-        val secondTap = generation.start()
+        val activeTransition = generation.start()
 
-        assertFalse(generation.isCurrent(firstTap))
-        assertTrue(generation.isCurrent(secondTap))
-
+        assertTrue(generation.isCurrent(activeTransition))
         generation.invalidate()
-        assertFalse(generation.isCurrent(secondTap))
+        assertFalse(generation.isCurrent(activeTransition))
     }
 }
